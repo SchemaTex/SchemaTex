@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { parseNetlist } from '../../src/diagrams/circuit/netlist';
-import { boxOf, schematicNetlistLayout } from '../../src/diagrams/circuit/schematic-layout';
+import { boxOf, routeNet, schematicNetlistLayout } from '../../src/diagrams/circuit/schematic-layout';
 import { effectiveSymbolDef } from '../../src/diagrams/circuit/symbols';
 
 test.each([2, 3, 5])('parallel devices retain visible clearance around their bodies (%i loads)', count => {
@@ -19,6 +19,30 @@ test.each([2, 3, 5])('parallel devices retain visible clearance around their bod
       if(a.y<b.minY) expect(b.minY-a.y).toBeGreaterThanOrEqual(8);
       if(a.y>b.maxY) expect(a.y-b.maxY).toBeGreaterThanOrEqual(8);
     }
+  }
+});
+
+test.each(['opamp', 'comparator'])('routes to each %s input without following its shared body edge', type => {
+  const ast = parseNetlist(`Vinput signal GND 1V
+Vreference reference GND 5V
+Voffset offset GND 2V
+Rin signal feedback 1k
+Rf output feedback 10k
+Amplifier bias feedback output type=${type}
+Rbias bias GND 100k`);
+  const layout = schematicNetlistLayout(ast)!;
+  const {plus, minus} = layout.items.find(item => item.component.id === 'Amplifier')!.anchors;
+  const feedback = layout.routes.filter(route => routeNet(route.netId, ast.nets.map(net => net.id)) === 'feedback');
+  const connected = feedback.find(route => route.points.includes(minus));
+  expect(connected).toBeDefined();
+  const points = connected!.points[0] === minus ? connected!.points : [...connected!.points].reverse();
+  expect(points[1]!.y).toBe(minus.y);
+  expect(points[1]!.x).toBeLessThan(minus.x);
+  for (const {points} of feedback) for (const [i, a] of points.slice(0, -1).entries()) {
+    const b = points[i + 1]!;
+    const touchesOtherInput = plus.x >= Math.min(a.x, b.x) && plus.x <= Math.max(a.x, b.x)
+      && plus.y >= Math.min(a.y, b.y) && plus.y <= Math.max(a.y, b.y);
+    expect(touchesOtherInput).toBe(false);
   }
 });
 

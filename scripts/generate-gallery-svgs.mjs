@@ -182,6 +182,16 @@ S2 switched traveler_a traveler_b type=switch_spdt label="S2"
 L1 switched neutral type=lamp label="Lamp"`,
   },
   {
+    file: 'examples/circuit/iec-bridge-rectifier-filter.svg',
+    text: `circuit "IEC Bridge Rectifier with LC Filter" netlist symbols iec
+V1 AC1 AC2 type=ac_source value="12 V AC"
+D1 AC1 AC2 RAW GND type=bridge_rectifier
+C1 RAW GND type=electrolytic_cap value="470 µF"
+L1 RAW OUT 10mH
+C2 OUT GND 100uF
+R1 OUT GND 1k`,
+  },
+  {
     file: 'examples/ladder/motor-start-stop.svg',
     text: `ladder "Motor Start/Stop"
 rung 1 "Seal-in circuit":

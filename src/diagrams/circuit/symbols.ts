@@ -34,7 +34,7 @@ export interface SymbolDef {
   /** Per-symbol adjustment for the renderer-owned component label. */
   labelOffset?: { dx?: number; dy?: number };
   /** SVG fragment drawn from (0,0); caller wraps in <g transform="translate()+rotate()">. */
-  svg: (label?: string, value?: string, attrs?: Record<string, string>) => string;
+  svg: (label?: string, value?: string, attrs?: Record<string, string>, pins?: Record<string, string>) => string;
 }
 
 // ─── Drawing helpers ────────────────────────────────────────────
@@ -525,6 +525,12 @@ const jfet_p: SymbolDef = {
 
 // ─── Opamp / Comparator ───────────────────────────────────────
 
+function amplifierSupplyLeads(pins?: Record<string, string>): string[] {
+  return (["supply+", "supply-"] as const).flatMap((pin, index) =>
+    pins?.[pin] ? [svgLine({ x1: 25, y1: index === 0 ? -10 : 10, x2: 25, y2: index === 0 ? -20 : 20,
+      class: "schematex-circuit-wire" })] : []);
+}
+
 const opamp: SymbolDef = {
   length: 50,
   netlistPins: ["plus", "minus", "out"],
@@ -537,9 +543,10 @@ const opamp: SymbolDef = {
     "supply+": { x: 25, y: -20 },
     "supply-": { x: 25, y: 20 },
   },
-  svg: () =>
+  svg: (_label, _value, _attrs, pins) =>
     [
       `<polygon points="0,-20 0,20 50,0" fill="white" ${BODY}/>`,
+      ...amplifierSupplyLeads(pins),
       `<text x="5" y="-6" class="schematex-circuit-pol">+</text>`,
       `<text x="5" y="14" class="schematex-circuit-pol">−</text>`,
     ].join(""),
@@ -555,9 +562,10 @@ const comparator: SymbolDef = {
     minus: { x: 0, y: 10 },
     out: { x: 50, y: 0 },
   },
-  svg: () =>
+  svg: (_label, _value, _attrs, pins) =>
     [
       `<polygon points="0,-20 0,20 50,0" fill="white" ${BODY}/>`,
+      ...amplifierSupplyLeads(pins),
       `<text x="5" y="-6" class="schematex-circuit-pol">+</text>`,
       `<text x="5" y="14" class="schematex-circuit-pol">−</text>`,
       `<circle cx="48" cy="0" r="3" fill="white" ${BODY}/>`,
