@@ -298,7 +298,9 @@ CB2 -> L2 [cable: "3#4 AWG"]`} height={400} />
 ```text
 document      = header NEWLINE ( blank | comment | node-def | connection )*
 
-header        = "sld" ( WS quoted-string )? NEWLINE
+header        = "sld" ( WS quoted-string )? ( WS symbol-set | WS standard )? NEWLINE
+symbol-set    = "symbols" WS ( "ansi" | "ieee" | "iec" )
+standard      = "[standard:" WS ( "ansi" | "iec" | "abnt" | "as-nzs" ) "]"
 quoted-string = '"' any-char-but-quote* '"'
 
 node-def      = id WS "=" WS node-type ( WS "[" attr-list "]" )? NEWLINE
@@ -343,6 +345,8 @@ Authoritative source: `src/diagrams/sld/parser.ts`. If this diverges from the pa
 ## 9. Standard compliance
 
 Schematex SLDs follow **IEEE Std 315 (ANSI Y32.2)** graphic symbol conventions for switching equipment, transformers, and sources. Transformer winding configuration variants (`transformer_dy`, `transformer_yy`, etc.) use **IEC 60617** Δ/Y notation. Protection relay device numbers follow **ANSI/IEEE C37.2**.
+
+Use `sld "Title" symbols iec` to select IEC symbols. `symbols ansi` and `symbols ieee` select the default artwork. The bracketed `[standard: iec]` syntax also selects IEC, and `[standard: abnt]` and `[standard: as-nzs]` select regional standards.
 
 What is implemented today:
 

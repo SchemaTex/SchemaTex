@@ -6,7 +6,7 @@ title: Circuit schematic
 
 A **circuit schematic** is the standard graphical representation of an electronic circuit — components drawn as standardized symbols, connected by wires, with enough information to build or simulate the circuit. Electronics engineers use them throughout the product lifecycle: from initial concept to PCB layout review and datasheet documentation. Schematex follows **[IEEE Std 315-1975 / ANSI Y32.2](https://standards.ieee.org/ieee/315/738/)** and **[IEC 60617](https://webstore.iec.ch/publication/2765)** for component symbols.
 
-The DSL has two modes. **Netlist mode (recommended)** is SPICE-style: you list components and the nodes they connect to, and the engine lays everything out automatically — each line is self-contained, with no spatial state to track. **Positional mode** is for hand-drawing: components chain in a direction like Schemdraw. Both produce the same SVG. **For generated diagrams (e.g. by an LLM), always use netlist mode** — it has by far the smaller error surface.
+The DSL has two modes. **Netlist mode (recommended)** is SPICE-style: you list components and the nodes they connect to, and the engine lays everything out automatically — each line is self-contained, with no spatial state to track. **Positional mode** is for hand-drawing: components chain in a direction like Schemdraw. Both support the same symbol sets. **For generated diagrams (e.g. by an LLM), always use netlist mode** — it has by far the smaller error surface.
 
 When the input is a plain-language circuit description rather than a netlist, [CircuitMaker.ai's schematic maker](https://circuitmaker.ai/schematic-maker) can generate the first schematic with this engine.
 
@@ -37,6 +37,18 @@ Three rules cover ~90% of netlist usage:
 The component-id prefix sets the symbol: `R*`→resistor, `C*`→capacitor, `L*`→inductor, `V*`→voltage source, `D*`→diode, `Q*`→BJT. When the prefix is ambiguous, add `type=` (e.g. `X1 a b type=opamp`). You never compute coordinates — the engine derives placement from the connectivity.
 
 > Comments must start with `#` on their own line.
+
+### Symbol sets
+
+Use `symbols iec` on the circuit header to draw the IEC 60617 variants. The existing artwork is the default, also selectable with `symbols ansi` or `symbols ieee`. Both netlist and positional circuits accept the selector. It changes the artwork while preserving pin locations, connectivity and layout. Components with shared conventions, including the existing IEC industrial-control symbols, use the same artwork in both sets.
+
+<Playground initial={`circuit "IEC Bridge Rectifier with LC Filter" netlist symbols iec
+V1 AC1 AC2 type=ac_source value="12 V AC"
+D1 AC1 AC2 RAW GND type=bridge_rectifier
+C1 RAW GND type=electrolytic_cap value="470 µF"
+L1 RAW OUT 10mH
+C2 OUT GND 100uF
+R1 OUT GND 1k`} height={440} />
 
 ---
 
@@ -614,7 +626,8 @@ C1: capacitor down at=R1.end value="100n"
 document        = header statement*
 
 -- Positional mode --
-header          = "circuit" ( WS quoted-string )? NEWLINE
+header          = "circuit" ( WS quoted-string )? ( WS symbol-set )? NEWLINE
+symbol-set      = "symbols" WS ( "ansi" | "ieee" | "iec" )
 statement       = blank | comment | component | wire | at | net-decl | label-stmt
 
 component       = ( id ":" WS )? type WS direction? attrs* NEWLINE
@@ -637,7 +650,7 @@ direction       = "right" | "left" | "up" | "down"
 type            = // any value from §2 component tables
 
 -- Netlist mode --
-netlist-header  = "circuit" ( WS quoted-string )? WS "netlist" NEWLINE
+netlist-header  = "circuit" ( WS quoted-string )? WS "netlist" ( WS symbol-set )? NEWLINE
 netlist-stmt    = id WS net-ref+ ( WS kv-pair )* NEWLINE
                 | comment
 net-ref         = id | "0"                    // net name or ground alias

@@ -42,3 +42,33 @@ describe("circuit positional mode rejects unknown component types", () => {
     expect(validateDsl("circuit", netlist).ok).toBe(true);
   });
 });
+
+describe("circuit header symbol sets", () => {
+  test.each([["iec", "iec"], ["ansi", "ansi"], ["ieee", "ansi"]])(
+    "accepts %s in positional and netlist diagrams",
+    (name, expected) => {
+      expect(parseCircuit(`circuit "Filter" symbols ${name}\nR1: resistor right`)).toMatchObject({
+        mode: "positional", symbols: expected,
+      });
+      expect(parseCircuit(`circuit "Filter" netlist symbols ${name}\nR1 IN OUT 1k`)).toMatchObject({
+        mode: "netlist", symbols: expected, pinMap: { R1: { start: "IN", end: "OUT" } },
+      });
+    },
+  );
+
+  test("reads header options outside quoted titles and in either order", () => {
+    expect(parseCircuit('circuit “symbols iec netlist”\nR1: resistor right')).toMatchObject({
+      title: "symbols iec netlist", mode: "positional",
+    });
+    expect(parseCircuit('circuit "Filter" symbols IEC netlist\nR1 IN OUT 1k')).toMatchObject({
+      mode: "netlist", symbols: "iec",
+    });
+  });
+
+  test.each(["symbols", "symbols american", "symbols iec symbols ansi"])(
+    "rejects malformed symbol options (%s)",
+    (options) => {
+      expect(() => parseCircuit(`circuit "Filter" netlist ${options}\nR1 IN OUT 1k`)).toThrow(CircuitParseError);
+    },
+  );
+});

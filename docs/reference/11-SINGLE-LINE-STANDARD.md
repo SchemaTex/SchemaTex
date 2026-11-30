@@ -15,6 +15,11 @@
 
 ## 1. Symbol Set
 
+Use `sld "Title" symbols iec` to select the IEC variant on the header.
+`symbols ansi` and `symbols ieee` explicitly choose the default. The
+`[standard: ...]` option also accepts regional standards such as
+`abnt` and `as-nzs`.
+
 ### 1.1 Power Sources
 
 #### Utility / Grid Connection

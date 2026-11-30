@@ -12,6 +12,19 @@
 
 ## 1. Component Symbol Set
 
+Choose IEC 60617 artwork with `circuit "Title" netlist symbols iec` or
+`circuit "Title" symbols iec` in positional mode. The existing artwork is the
+default. `symbols ansi` and `symbols ieee` are explicit names for it. Both
+sets share the same connectivity, pin coordinates, symbols' footprints and
+routing. The current industrial-control symbols already use IEC conventions
+and are shared.
+
+IEC variants include the rectangular resistor (S00555), polarized capacitor
+with parallel plates (S00571), four-arc inductor (S00583), open rectifier
+triangle (S00641) and full-wave bridge with its diode on the DC axis (S00895).
+The selector applies to the drawing after layout, including for positional
+circuits and manual pin overrides.
+
 ### 1.1 DSL Approach: Positional + Declarative 混合
 
 Circuit schematic 的 layout 与树/图类型有根本不同：
@@ -304,7 +317,8 @@ Circuit schematics are communication artifacts first. The auto-layout should the
 
 ```ebnf
 document      = header? statement*
-header        = "circuit" quoted_string? NEWLINE
+header        = "circuit" quoted_string? symbols? NEWLINE
+symbols       = "symbols" ("ansi" | "ieee" | "iec")
 
 statement     = comment | component_stmt | wire_stmt | net_stmt | at_stmt | label_stmt
 

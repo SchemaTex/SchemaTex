@@ -1,0 +1,27 @@
+---
+title: IEC bridge rectifier with LC filter
+description: A full-wave bridge and LC filter using IEC 60617 circuit symbols.
+diagram: circuit
+standard: IEC 60617
+industry: [hardware, education]
+persona: For the power electronics engineer
+complexity: 2
+tags: [iec, rectifier, power-supply, filter]
+featured: false
+relatedLink:
+  label: Circuit syntax
+  href: /docs/circuit
+status: published
+dsl: |
+  circuit "IEC Bridge Rectifier with LC Filter" netlist symbols iec
+  V1 AC1 AC2 type=ac_source value="12 V AC"
+  D1 AC1 AC2 RAW GND type=bridge_rectifier
+  C1 RAW GND type=electrolytic_cap value="470 µF"
+  L1 RAW OUT 10mH
+  C2 OUT GND 100uF
+  R1 OUT GND 1k
+---
+
+The AC source feeds the two side terminals of the bridge. The top terminal supplies positive DC and the bottom terminal is the return. The capacitors and inductor filter ripple before the load resistor.
+
+The header's `symbols iec` option selects the IEC rectifier, polarized capacitor, inductor and resistor artwork.

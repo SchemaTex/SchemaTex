@@ -1,7 +1,7 @@
 import { boxOf, flagBoxes, labelBox, placeLabels, routeNet } from "./schematic-layout";
 import { labelLeader } from "../../core/label-placement";
 import { estimateTextWidth } from "../../core/text-metrics";
-import type { CircuitAST, RenderConfig, SceneItem } from "../../core/types";
+import type { CircuitAST, CircuitSymbolSet, RenderConfig, SceneItem } from "../../core/types";
 import { componentCaption, layoutCircuit, type LaidOutComponent, type CircuitLayoutResult } from "./layout";
 import {
   RAIL_LABEL,
@@ -10,6 +10,7 @@ import {
   type RoutedWire,
   type SupplyFlagMark,
 } from "./autolayout";
+import { IEC_SYMBOLS } from "./iec-symbols";
 import { effectiveSymbolDef } from "./symbols";
 import {
   svgRoot,
@@ -95,6 +96,7 @@ function renderItem(
   offX: number,
   offY: number,
   topOff: number,
+  symbols: CircuitSymbolSet | undefined,
   pins: Record<string, string> | undefined,
   scene?: SceneItem[]
 ): string {
@@ -165,7 +167,9 @@ function renderItem(
 
   const sym = effectiveSymbolDef(comp.componentType, comp.attrs);
 
-  const body = sym.svg(comp.label, comp.value, comp.attrs, pins);
+  // Layout and bounds always use the base symbol geometry.
+  const draw = (symbols === "iec" ? IEC_SYMBOLS[comp.componentType] : undefined) ?? sym.svg;
+  const body = draw(comp.label, comp.value, comp.attrs, pins);
   const transform = it.mirrorX
     ? `translate(${tx + it.length}, ${ty}) scale(-1, 1)`
     : `translate(${tx}, ${ty}) rotate(${it.rotation})`;
@@ -390,7 +394,7 @@ export function renderCircuit(ast: CircuitAST, config?: RenderConfig): string {
     .map((r, index) => renderRoute(r, offsetX, offsetY, index, ast, layout.items, config?.__scene))
     .join("");
   const items = layout.items.map((it) =>
-    renderItem(it, offsetX, offsetY, topOff, ast.pinMap?.[it.component.id], config?.__scene)).join("");
+    renderItem(it, offsetX, offsetY, topOff, ast.symbols, ast.pinMap?.[it.component.id], config?.__scene)).join("");
 
   // Local supply marks. These are decoration, not parts: they carry no
   // component identity, so they are drawn straight from their glyph and never
@@ -398,10 +402,11 @@ export function renderCircuit(ast: CircuitAST, config?: RenderConfig): string {
   const flagSvg = (layout.flags ?? [])
     .map((f: SupplyFlagMark) => {
       const sym = effectiveSymbolDef(f.kind, undefined);
+      const draw = (ast.symbols === "iec" ? IEC_SYMBOLS[f.kind] : undefined) ?? sym.svg;
       const rot = f.kind === "ground" ? 90 : 270;
       const x = f.at.x + offsetX;
       const y = f.at.y + offsetY + topOff;
-      const glyph = f.kind === "label" ? "" : `<g transform="translate(${x}, ${y}) rotate(${rot})">${sym.svg()}</g>`;
+      const glyph = f.kind === "label" ? "" : group({ transform: `translate(${x}, ${y}) rotate(${rot})` }, [draw()]);
       if (!f.label) return glyph;
       return (
         glyph +

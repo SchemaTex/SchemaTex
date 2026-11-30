@@ -7,6 +7,7 @@ import type {
 } from "../../core/types";
 import { matchQuotedTitle } from "../../core/quotes";
 import { stripLineComment, type CommentMarker } from "../../core/dsl-preprocess";
+import { findFirstQuotedRange } from "../../core/source-range";
 
 /** Line-comment markers this grammar recognises. */
 const COMMENT_MARKERS: readonly CommentMarker[] = ["#", "//", "%%"];
@@ -157,14 +158,26 @@ export function parseSLDDSL(text: string): SLDAST {
     const line = raw.trim();
     if (!line) continue;
 
-    // Header: sld "title" [standard: iec]
+    // Header: sld "title" symbols iec, or sld "title" [standard: iec]
     if (/^sld\b/i.test(line)) {
       const t = matchQuotedTitle(line);
       if (t !== undefined) title = t;
-      const bracket = line.match(/\[([^\]]*)\]/);
+      const header = line.slice(3).trimStart();
+      const titleRange = findFirstQuotedRange(header);
+      const options = titleRange?.start === 0 ? header.slice(titleRange.end) : header;
+      const selector = /^\s*symbols\b(?:\s+(\S+))?/i.exec(options);
+      if (selector) {
+        const name = selector[1]?.toLowerCase();
+        if (name !== "iec" && name !== "ansi" && name !== "ieee") {
+          throw new SLDParseError("Expected symbols ansi|ieee|iec on the SLD header", i + 1, line);
+        }
+        standard = name === "iec" ? "iec" : "ansi";
+      }
+      const bracket = options.match(/\[([^\]]*)\]/);
       if (bracket) {
         for (const [k, v] of splitAttrs(bracket[1])) {
           if (k.toLowerCase() === "standard") {
+            if (selector) throw new SLDParseError("Declare the SLD standard only once", i + 1, line);
             const s = v.trim().toLowerCase();
             if (s === "ansi" || s === "iec" || s === "abnt" || s === "as-nzs") {
               standard = s;

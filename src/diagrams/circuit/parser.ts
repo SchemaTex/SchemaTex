@@ -4,6 +4,7 @@ import type {
   CircuitComponentType,
   CircuitDirection,
   CircuitNet,
+  CircuitSymbolSet,
   SchematexDiagnostic,
 } from "../../core/types";
 import { parseNetlist } from "./netlist";
@@ -134,20 +135,30 @@ function parseAttrs(
 export function parseCircuit(text: string): CircuitAST {
   const locator = createSourceLocator(text);
   const rawLines = text.split("\n");
-  const firstMeaningful = rawLines
-    .map((l) => l.replace(/[#;].*$/, "").trim())
-    .find((l) => l.length > 0) ?? "";
-
-  if (/^circuit\b.*\bnetlist\s*$/i.test(firstMeaningful)) {
-    const netlistTitle = matchQuotedTitle(firstMeaningful);
-    let headerIdx = -1;
-    for (let i = 0; i < rawLines.length; i++) {
-      const s = rawLines[i].replace(/[#;].*$/, "").trim();
-      if (s.length > 0) {
-        headerIdx = i;
-        break;
+  const meaningful = rawLines.map((line) => line.replace(/[#;].*$/, "").trim());
+  const headerIdx = meaningful.findIndex((line) => line.length > 0);
+  const firstMeaningful = meaningful[headerIdx] ?? "";
+  let symbols: CircuitSymbolSet | undefined;
+  let netlist = false;
+  if (/^circuit\b/i.test(firstMeaningful)) {
+    const title = findFirstQuotedRange(firstMeaningful);
+    const options = (title
+      ? firstMeaningful.slice(0, title.start) + firstMeaningful.slice(title.end)
+      : firstMeaningful).toLowerCase().trim().split(/\s+/).slice(1);
+    for (let i = 0; i < options.length; i++) {
+      if (options[i] === "netlist") netlist = true;
+      if (options[i] !== "symbols") continue;
+      if (symbols) throw new CircuitParseError("Declare the circuit symbol set only once");
+      const name = options[++i];
+      if (name !== "ansi" && name !== "ieee" && name !== "iec") {
+        throw new CircuitParseError('Expected symbols ansi|ieee|iec on the circuit header');
       }
+      symbols = name === "iec" ? "iec" : "ansi";
     }
+  }
+
+  if (netlist) {
+    const netlistTitle = matchQuotedTitle(firstMeaningful);
     const body = rawLines.slice(headerIdx + 1).join("\n");
     const ast = parseNetlist(body, netlistTitle, headerIdx + 1);
     const header = rawLines[headerIdx]!.replace(/\r$/, "");
@@ -174,6 +185,7 @@ export function parseCircuit(text: string): CircuitAST {
       }
       sourceOffset += line.length + 1;
     }
+    if (symbols) ast.symbols = symbols;
     return ast;
   }
 
@@ -373,6 +385,7 @@ export function parseCircuit(text: string): CircuitAST {
 
   return {
     type: "circuit",
+    ...(symbols ? { symbols } : {}),
     title,
     titleSourceRange,
     components,
