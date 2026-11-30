@@ -95,6 +95,7 @@ function renderItem(
   offX: number,
   offY: number,
   topOff: number,
+  pins: Record<string, string> | undefined,
   scene?: SceneItem[]
 ): string {
   const comp = it.component;
@@ -164,7 +165,7 @@ function renderItem(
 
   const sym = effectiveSymbolDef(comp.componentType, comp.attrs);
 
-  const body = sym.svg(comp.label, comp.value, comp.attrs);
+  const body = sym.svg(comp.label, comp.value, comp.attrs, pins);
   const transform = it.mirrorX
     ? `translate(${tx + it.length}, ${ty}) scale(-1, 1)`
     : `translate(${tx}, ${ty}) rotate(${it.rotation})`;
@@ -388,7 +389,8 @@ export function renderCircuit(ast: CircuitAST, config?: RenderConfig): string {
   const routeSvg = (layout.routes ?? [])
     .map((r, index) => renderRoute(r, offsetX, offsetY, index, ast, layout.items, config?.__scene))
     .join("");
-  const items = layout.items.map((it) => renderItem(it, offsetX, offsetY, topOff, config?.__scene)).join("");
+  const items = layout.items.map((it) =>
+    renderItem(it, offsetX, offsetY, topOff, ast.pinMap?.[it.component.id], config?.__scene)).join("");
 
   // Local supply marks. These are decoration, not parts: they carry no
   // component identity, so they are drawn straight from their glyph and never
