@@ -1,4 +1,5 @@
 import type { InlineToken } from "../../core/types";
+import { isFullWidth } from "../../core/text-metrics";
 
 /**
  * Inline markdown tokenizer for mindmap labels.
@@ -124,6 +125,14 @@ const EM_BOLD = 0.62;
 const EM_CODE = 0.62;
 const CHECKBOX_EM = 1.05; // checkbox + trailing space, in units of fontSize
 
+function estimateRunWidth(text: string, fontSize: number, em: number): number {
+  let fullWidthCount = 0;
+  for (const ch of text) {
+    if (isFullWidth(ch)) fullWidthCount++;
+  }
+  return (text.length - fullWidthCount) * fontSize * em + fullWidthCount * fontSize;
+}
+
 export function measureTokens(tokens: readonly InlineToken[], fontSize: number): number {
   let w = 0;
   for (const t of tokens) {
@@ -132,15 +141,15 @@ export function measureTokens(tokens: readonly InlineToken[], fontSize: number):
   return w;
 }
 
-function tokenWidth(t: InlineToken, fs: number): number {
+export function tokenWidth(t: InlineToken, fs: number): number {
   switch (t.kind) {
     case "text": {
       const em = t.bold ? EM_BOLD : EM_REGULAR;
-      return t.value.length * fs * em;
+      return estimateRunWidth(t.value, fs, em);
     }
     case "code":
       // +4px for code background horizontal padding (2px each side)
-      return t.value.length * fs * EM_CODE + 4;
+      return estimateRunWidth(t.value, fs, EM_CODE) + 4;
     case "link":
       return measureTokens(t.value, fs);
     case "checkbox":
