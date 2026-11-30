@@ -17,6 +17,7 @@
 
 import { circle, el, line, path, polygon, rect, text as textEl } from "../../core/svg";
 import { estimateTextWidth } from "../../core/text-metrics";
+import { imperialStairs, lStairs, spiralStairs, splitStairs, straightStairs, tStairs, uStairs } from "./stairs";
 import type { FurnitureType, SymbolDef, SymbolDrawCtx } from "./types";
 
 // Chair footprint (m): seat width × depth, used by all auto-seating.
@@ -228,200 +229,6 @@ function roundTable(seats: number, diaM: number): SymbolDef {
 
 function tableDraw(top: boolean, bottom: boolean) {
   return (c: SymbolDrawCtx): string => box(c) + edgeChairs(c, top, bottom, c.seats);
-}
-
-// ─── Stairs (research-backed conventions, spec §2.4) ─────────────
-// Tread depth 0.28 m (11" — safe under both IRC and IBC), direction arrow
-// from the lowest tread with an "UP" label, and a 45° zigzag break line at
-// the imaginary 4 ft cut plane (~6–7 treads up). Treads beyond the break
-// render dashed.
-
-const TREAD = 0.28;
-
-/** Perpendicular tread lines along a straight run; returns SVG parts. */
-function treadLines(
-  c: SymbolDrawCtx,
-  vert: boolean,
-  fixed0: number,
-  fixed1: number,
-  from: number,
-  to: number,
-  dashedFrom?: number
-): string {
-  const parts: string[] = [];
-  const dir = to >= from ? 1 : -1;
-  for (let d = from; dir > 0 ? d <= to : d >= to; d += TREAD * dir) {
-    const dashed = dashedFrom !== undefined && (dir > 0 ? d > dashedFrom : d < dashedFrom);
-    const cls = dashed ? "sx-fp-furn-dash" : "sx-fp-furn-line";
-    if (vert) parts.push(line({ class: cls, x1: c.px(fixed0), y1: c.px(d), x2: c.px(fixed1), y2: c.px(d) }));
-    else parts.push(line({ class: cls, x1: c.px(d), y1: c.px(fixed0), x2: c.px(d), y2: c.px(fixed1) }));
-  }
-  return parts.join("");
-}
-
-/** 45° zigzag break line across a run (the drafting cut-plane symbol). */
-function breakLine(c: SymbolDrawCtx, vert: boolean, lo: number, hi: number, at: number): string {
-  const span = hi - lo;
-  const offsets: [number, number][] = [[0, 0.18], [0.42, 0.03], [0.46, -0.10], [0.52, 0.13], [0.56, -0.01], [1, -0.18]];
-  const pts = offsets.map(([fraction, offset]) => vert
-    ? [lo + fraction * span, at + offset * span]
-    : [at + offset * span, lo + fraction * span]);
-  const d = pts.map(([a, b], i) => `${i === 0 ? "M" : "L"} ${c.px(a!)} ${c.px(b!)}`).join(" ");
-  return path({ class: "sx-fp-stair-break", d });
-}
-
-/** Direction arrow: small circle at the start, shaft, solid arrowhead. */
-function dirArrow(c: SymbolDrawCtx, points: Array<[number, number]>, labelText: string): string {
-  const parts: string[] = [];
-  const [sx, sy] = points[0]!;
-  parts.push(circle({ class: "sx-fp-furn-line", cx: c.px(sx), cy: c.px(sy), r: c.px(0.05) }));
-  const d = points.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${c.px(x)} ${c.px(y)}`).join(" ");
-  parts.push(path({ class: "sx-fp-furn-line", d }));
-  const [ex, ey] = points[points.length - 1]!;
-  const [px2, py2] = points[points.length - 2]!;
-  const ang = Math.atan2(ey - py2, ex - px2);
-  const hs = 0.11;
-  const a1 = ang + Math.PI - 0.5;
-  const a2 = ang + Math.PI + 0.5;
-  parts.push(
-    polygon({
-      class: "sx-fp-furn-dot",
-      points: `${c.px(ex)},${c.px(ey)} ${c.px(ex + hs * Math.cos(a1))},${c.px(ey + hs * Math.sin(a1))} ${c.px(ex + hs * Math.cos(a2))},${c.px(ey + hs * Math.sin(a2))}`,
-    })
-  );
-  // label rides beside the shaft, a step in from the start (haloed in CSS)
-  const [nx, ny] = points[1]!;
-  const segLen = Math.hypot(nx - sx, ny - sy) || 1;
-  const ux = (nx - sx) / segLen;
-  const uy = (ny - sy) / segLen;
-  const lx = sx + ux * 0.42 - uy * 0.16;
-  const ly = sy + uy * 0.42 + ux * 0.16;
-  parts.push(
-    textEl(
-      {
-        class: "sx-fp-furn-text",
-        x: c.px(lx),
-        y: c.px(ly),
-        "text-anchor": "middle",
-        "dominant-baseline": "central",
-        "font-size": c.px(0.18),
-      },
-      labelText
-    )
-  );
-  return parts.join("");
-}
-
-function straightStairs(c: SymbolDrawCtx): string {
-  const vert = c.h >= c.w;
-  const len = vert ? c.h : c.w;
-  const breakAt = Math.min(7 * TREAD, len * 0.62);
-  // run ascends from the box's bottom/left end toward the break
-  const parts: string[] = [box(c, "sx-fp-furn-nofill")];
-  if (vert) {
-    parts.push(treadLines(c, true, 0, c.w, c.h - TREAD, 0.02, c.h - breakAt));
-    parts.push(breakLine(c, true, 0, c.w, c.h - breakAt));
-    parts.push(dirArrow(c, [[c.w / 2, c.h - 0.18], [c.w / 2, c.h - breakAt + 0.28]], c.label ?? "UP"));
-  } else {
-    parts.push(treadLines(c, false, 0, c.h, TREAD, c.w - 0.02, breakAt));
-    parts.push(breakLine(c, false, 0, c.h, breakAt));
-    parts.push(dirArrow(c, [[0.18, c.h / 2], [breakAt - 0.28, c.h / 2]], c.label ?? "UP"));
-  }
-  return parts.join("");
-}
-
-function lStairs(c: SymbolDrawCtx): string {
-  // vertical run up the left edge to a top-left landing, then right —
-  // the symbol's outline is the L itself, not the bounding box
-  const rw = Math.min(c.w, c.h) * 0.45;
-  const parts: string[] = [
-    path({
-      class: "sx-fp-furn-nofill",
-      d: `M 0 0 L ${c.px(c.w)} 0 L ${c.px(c.w)} ${c.px(rw)} L ${c.px(rw)} ${c.px(rw)} L ${c.px(rw)} ${c.px(c.h)} L 0 ${c.px(c.h)} Z`,
-    }),
-  ];
-  // landing divider
-  parts.push(line({ class: "sx-fp-furn-line", x1: c.px(rw), y1: 0, x2: c.px(rw), y2: c.px(rw) }));
-  // run 1 (vertical, below landing): solid treads
-  parts.push(treadLines(c, true, 0, rw, c.h - TREAD, rw + 0.05));
-  // run 2 (horizontal, right of landing): treads to the break, dashed beyond
-  const breakAt = rw + (c.w - rw) * 0.55;
-  parts.push(treadLines(c, false, 0, rw, rw + TREAD, c.w - 0.02, breakAt));
-  parts.push(breakLine(c, false, 0, rw, breakAt));
-  parts.push(
-    dirArrow(
-      c,
-      [
-        [rw / 2, c.h - 0.18],
-        [rw / 2, rw / 2],
-        [breakAt - 0.24, rw / 2],
-      ],
-      c.label ?? "UP"
-    )
-  );
-  return parts.join("");
-}
-
-function uStairs(c: SymbolDrawCtx): string {
-  // two parallel vertical runs + a full-width landing at the top
-  const lh = Math.min(c.h * 0.3, Math.max(0.9, c.w / 2));
-  const mid = c.w / 2;
-  const parts: string[] = [box(c, "sx-fp-furn-nofill")];
-  parts.push(line({ class: "sx-fp-furn-line", x1: 0, y1: c.px(lh), x2: c.px(c.w), y2: c.px(lh) }));
-  parts.push(line({ class: "sx-fp-furn-line", x1: c.px(mid), y1: c.px(lh), x2: c.px(mid), y2: c.px(c.h) }));
-  // ascending run (right): solid treads up to the landing
-  parts.push(treadLines(c, true, mid, c.w, c.h - TREAD, lh + 0.05));
-  // upper run (left, above the cut plane): break early, dashed beyond
-  const breakAt = lh + (c.h - lh) * 0.4;
-  parts.push(treadLines(c, true, 0, mid, lh + TREAD, c.h - 0.02, breakAt));
-  parts.push(breakLine(c, true, 0, mid, breakAt));
-  parts.push(
-    dirArrow(
-      c,
-      [
-        [mid + mid / 2, c.h - 0.18],
-        [mid + mid / 2, lh / 2],
-        [mid / 2, lh / 2],
-        [mid / 2, breakAt - 0.24],
-      ],
-      c.label ?? "UP"
-    )
-  );
-  return parts.join("");
-}
-
-function spiralStairs(c: SymbolDrawCtx): string {
-  const r = Math.min(c.w, c.h) / 2 - 0.02;
-  const cx = c.w / 2;
-  const cy = c.h / 2;
-  const parts: string[] = [
-    circle({ class: "sx-fp-furn", cx: c.px(cx), cy: c.px(cy), r: c.px(r) }),
-    circle({ class: "sx-fp-furn-line", cx: c.px(cx), cy: c.px(cy), r: c.px(0.08) }),
-  ];
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * 2 * Math.PI;
-    parts.push(
-      line({
-        class: "sx-fp-furn-line",
-        x1: c.px(cx + 0.08 * Math.cos(a)),
-        y1: c.px(cy + 0.08 * Math.sin(a)),
-        x2: c.px(cx + r * Math.cos(a)),
-        y2: c.px(cy + r * Math.sin(a)),
-      })
-    );
-  }
-  // ascending sweep arrow on the walkline
-  const wr = r * 0.62;
-  const a0 = Math.PI * 0.75;
-  const a1 = Math.PI * 1.9;
-  const steps = 5;
-  const pts: Array<[number, number]> = [];
-  for (let i = 0; i <= steps; i++) {
-    const a = a0 + ((a1 - a0) * i) / steps;
-    pts.push([cx + wr * Math.cos(a), cy + wr * Math.sin(a)]);
-  }
-  parts.push(dirArrow(c, pts, c.label ?? "UP"));
-  return parts.join("");
 }
 
 type SwitchVariant = "single" | "3way" | "4way" | "dimmer";
@@ -1189,6 +996,12 @@ export const FLOORPLAN_SYMBOLS: Record<FurnitureType, SymbolDef> = {
   "stairs-l": { w: 2.2, h: 2.2, consumesLabel: true, draw: lStairs },
   "stairs-u": { w: 2.0, h: 3.0, consumesLabel: true, draw: uStairs },
   "spiral-stairs": { w: 1.5, h: 1.5, consumesLabel: true, draw: spiralStairs },
+  // split-level entry: landing + one flight up and one flight down, side by side
+  "stairs-split": { w: 2.0, h: 2.4, consumesLabel: true, draw: splitStairs },
+  // bifurcated: central flight to a landing, then left and right flights
+  "stairs-t": { w: 4.0, h: 3.0, consumesLabel: true, draw: tStairs },
+  // imperial: central flight to a landing, then two return flights alongside
+  "stairs-imperial": { w: 3.6, h: 3.4, consumesLabel: true, draw: imperialStairs },
   elevator: {
     w: 1.6,
     h: 1.5,

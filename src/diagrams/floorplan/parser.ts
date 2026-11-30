@@ -47,6 +47,7 @@ import type {
 import type { LegendOverrides } from "../../core/types";
 import { parseLegendDirective } from "../../core/legend-parser";
 import { FURNITURE_TYPES } from "./catalog";
+import { STAIR_TYPES, STAIR_VIEW_WORDS } from "./stairs";
 import { createSourceLocator, findFirstQuotedRange } from "../../core/source-range";
 import {
   SAFETY_ALIASES,
@@ -204,6 +205,11 @@ const STAGE_KIND_ALIASES: Record<string, StageEquipmentKind> = {
 };
 
 export const FURNITURE_ALIASES: Record<string, FurnitureType> = {
+  "split-stairs": "stairs-split",
+  "split-level-stairs": "stairs-split",
+  "bifurcated-stairs": "stairs-t",
+  "t-stairs": "stairs-t",
+  "imperial-stairs": "stairs-imperial",
   section: "sectional",
   sectional_sofa: "sectional",
   cabinet: "wall-cabinet",
@@ -755,15 +761,39 @@ function parseFurniture(
 ): void {
   const type = parseFurnitureType(tok.shift(), ln);
   const f: FloorplanFurniture = { type, x: 0, y: 0, rotate: 0, floor, line: ln };
+  const isStair = STAIR_TYPES.has(type);
   let placementForm: "at" | "fit" | undefined;
   const instance = tok[0];
-  if (isWord(instance) && !FURNITURE_INSTANCE_KEYWORDS.has(instance.word)) {
+  if (
+    isWord(instance) &&
+    !FURNITURE_INSTANCE_KEYWORDS.has(instance.word) &&
+    !(isStair && (instance.word in STAIR_VIEW_WORDS || instance.word === "direction"))
+  ) {
     f.instanceId = instance.word;
     tok.shift();
   }
+  const setView = (word: string): void => {
+    const view = STAIR_VIEW_WORDS[word.toLowerCase()];
+    if (!view) throw new FloorplanParseError(`stair direction must be up|down|both, got "${word}"`, ln);
+    if (!isStair) {
+      throw new FloorplanParseError(`"${word}" is a stair direction; ${type} is not a stair`, ln);
+    }
+    if (type === "stairs-split" && view !== "both") {
+      throw new FloorplanParseError(
+        `stairs-split always shows one flight up and one down; use stairs or stairs-u for a single "${view}" flight`,
+        ln
+      );
+    }
+    if (f.stair && f.stair !== view) {
+      throw new FloorplanParseError(`stair direction given twice ("${f.stair}" and "${view}")`, ln);
+    }
+    f.stair = view;
+  };
   while (tok.length) {
     const t = tok.shift()!;
     if (isStr(t)) f.label = t.str;
+    else if (t.word.toLowerCase() in STAIR_VIEW_WORDS) setView(t.word);
+    else if (t.word === "direction") setView(parseId(tok.shift(), "up|down|both after direction", ln));
     else if (t.word === "in") f.room = parseId(tok.shift(), `a room id after "in"`, ln);
     else if (t.word === "on") {
       const side = parseId(tok.shift(), "a wall side", ln);
@@ -829,6 +859,17 @@ function parseFurniture(
       `wall anchors use "fixture", not "furniture"`,
       ln
     );
+  }
+  // A bare "UP" / "DN" label on a stair is its direction, not free text.
+  const labelView = isStair && f.label !== undefined
+    ? STAIR_VIEW_WORDS[f.label.trim().toLowerCase()]
+    : undefined;
+  if (labelView && labelView !== "both") {
+    if (f.stair && f.stair !== labelView) {
+      throw new FloorplanParseError(`stair label "${f.label}" contradicts direction "${f.stair}"`, ln);
+    }
+    setView(labelView);
+    f.label = undefined;
   }
   ast.furniture.push(f);
 }

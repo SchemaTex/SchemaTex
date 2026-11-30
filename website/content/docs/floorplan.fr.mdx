@@ -111,7 +111,7 @@ Le catalogue couvre l'habitat, le commerce et les aménagements extérieurs (les
 | Commerce / entrepôt | `shelving` `checkout` `clothing-rack` `fitting-room` `pallet-rack` `loading-dock` `forklift` |
 | Salon / salle de sport | `salon-chair` `shampoo-bowl` `manicure-table` `treadmill` `weight-bench` `power-rack` `yoga-mat` |
 | Restaurant / cuisine professionnelle | `booth` `prep-table` `range` `walk-in` `commercial-sink` `fryer` |
-| Escaliers / structurel | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `elevator` `column` |
+| Escaliers / structurel | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `stairs-split` `stairs-t` `stairs-imperial` `elevator` `column` |
 | Extérieur / site | `tree` `car` |
 
 **La disposition automatique des sièges** est intégrée : `round-table-8` dessine 8 chaises sur sa circonférence (plateau 60″ ; `round-table-10` utilise 72″), `dining-table` / `banquet-table` / `conference-table` placent des chaises sur les deux longs bords à raison d'une chaise par 0,65 m, `head-table` place une rangée face à la salle, `manicure-table` place un client et un technicien, et `row-chairs` place une rangée de théâtre à un pas de 0,55 m. `rug`, `dance-floor`, `yoga-mat`, `counter`, `island`, `wall-cabinet`, `range-hood` et `ceiling-fan` sont des revêtements/éléments en hauteur — les autres meubles peuvent les chevaucher sans avertissement de collision.
@@ -128,6 +128,8 @@ Les chaises sans nom restent vides ; les noms supplémentaires au-delà du nombr
 `tree` et `car` sont dimensionnés pour l'extérieur (disque de canopée, empreinte de place de stationnement), donc un **plan de site** est simplement des zones carrelées comme des pièces adjacentes — jardin de devant, empreinte de la maison, allée, jardin de derrière — avec des arbres et des voitures garées placés dessus.
 
 **Les escaliers** suivent les conventions de dessin : lignes de marches à 0,28 m (11″), une flèche de direction partant de la marche la plus basse étiquetée `UP` (donnez un label `"DN"` à l'élément pour une volée descendante), et la ligne de coupe en zigzag à 45° au plan de coupe imaginaire de 4 pieds, avec des marches en pointillés au-delà. `stairs` est une volée droite (orientez avec `size`/`rotate`), `stairs-l` tourne à 90° sur un palier, `stairs-u` fait demi-tour à 180°, `spiral-stairs` est un cercle avec des marches radiales et un poteau central.
+
+Ajoutez `up` (par défaut), `down` ou `both` après l'escalier pour le dessiner depuis l'étage représenté : à l'étage le plus bas en montée, au dernier étage en descente sans ligne de coupe, à un étage intermédiaire dans les deux sens avec une double ligne de coupe. `stairs-split` est une entrée à mi-niveau avec une volée montante et une volée descendante côte à côte ; `stairs-t` et `stairs-imperial` sont des escaliers à deux volées divergentes.
 
 ---
 

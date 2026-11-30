@@ -49,7 +49,7 @@
 |---|---|---|
 | `room` | Rectangular space; walls drawn as solid poché (filled) bands centered on the room boundary; adjacent rooms share a single merged wall | ✅ |
 | `extend` | L/T/U-shaped rooms as a union of axis-aligned rects (`extend <room> at x,y size WxH`); extension must share an edge; walls merge along the seam, area sums, label centers on the largest part. Mirrors how pros measure L-rooms (split into rectangles, sum). | ✅ |
-| stairs | `stairs` / `stairs-l` / `stairs-u` / `spiral-stairs` furniture symbols — 0.28 m tread lines, direction arrow from the lowest tread with `UP` (label override for `DN`), 45° zigzag break line at the 4 ft cut plane, dashed treads beyond; landings blank. `elevator` = shaft with X. | ✅ |
+| stairs | `stairs` / `stairs-l` / `stairs-u` / `spiral-stairs` plus the two-way shapes `stairs-split` (split-level landing, one flight up and one down side by side), `stairs-t` (bifurcated: one flight splitting left and right) and `stairs-imperial` (bifurcated with two return flights) — 0.28 m tread lines, walking line from a start circle to an arrowhead labelled `UP`/`DN`, 45° zigzag break line at the 4 ft cut plane, dashed treads beyond; every shape drawn `up` / `down` / `both` (§2.7); landings blank. `elevator` = shaft with X. | ✅ |
 | room label | Name + auto-computed area (m² or sq ft), placed deterministically away from furniture and door swings; constrained rooms use a one-line compact label | ✅ |
 | `door` (single swing) | Wall gap + door leaf + quarter-circle swing arc; hinge side and swing direction explicit | ✅ |
 | `door` double / French | Two mirrored quarter-arcs | ✅ |
@@ -71,7 +71,7 @@ Full vocabulary specified now (DSL/types never change to add more); **v0.1 colum
 **Kitchen / bath** — all ✅: `counter` (run, dashed front edge) `wall-cabinet` (dashed — above cut plane) `kitchen-sink` (double-bowl) `stove` (4-burner) `range-hood` (dashed trapezoid) `fridge` `dishwasher` `island` `bar-stool` `toilet` `sink` (lavatory) `vanity` (double-basin) `bidet` `urinal` `bathtub` `shower` `washer` `dryer`.
 **Classroom / office** — all ✅: `desk-chair` (student unit) `desk` (office desk, auto chair) `teacher-desk` (front-facing lectern/worktop, no auto chair) `desk-l` (corner workstation) `chair` `easel` `whiteboard` (wall-mounted run) `smartboard` `bookcase` `cubbies` (= labeled `counter`) `filing-cabinet` `lockers` `toy-box` `kidney-table` `round-table-4/6/8/10` `conference-table`.
 **Event / banquet** — all ✅ v0.1: `round-table-6` (60″ default) `round-table-8` (60″) `round-table-10` (72″) `banquet-table` (8′ rect, seats both sides) `head-table` `stage` `dance-floor` (diagonal hatch) `bar` `dj-booth` `cocktail-table` (30″ high-top, no chairs) `podium` `row-chairs` (theater seating strip).
-**Stairs / structural** — all ✅: `stairs` `stairs-l` `stairs-u` `spiral-stairs` `elevator` `column`.
+**Stairs / structural** — all ✅: `stairs` `stairs-l` `stairs-u` `spiral-stairs` `stairs-split` `stairs-t` `stairs-imperial` `elevator` `column`.
 **Retail / warehouse** — all ✅ (0.9.3): `shelving` (gondola run, back-to-back spine + bays) `checkout` (POS counter + register) `clothing-rack` (round rail) `fitting-room` (booth + bench + curtain) `pallet-rack` (open frame, X-braced bays) `loading-dock` (roll-up door + bumpers) `forklift`.
 **Salon / gym** — all ✅ (0.9.3): `salon-chair` (styling station + mirror) `shampoo-bowl` (backwash unit) `manicure-table` (auto-seats client + technician) `treadmill` `weight-bench` (auto barbell) `power-rack` `yoga-mat` (underlay).
 **Restaurant / commercial kitchen** — ✅ (0.9.9, expanded from production evidence): `booth` (two facing benches + table between, restaurant booth) `prep-table` (stainless work table, dashed under-shelf) `range` (commercial 6-burner + oven) `walk-in` (insulated double-wall cooler/freezer + door) `commercial-sink` (three-compartment sink) `fryer` (twin fry vats) `grill` (0.9 m-deep charbroiler/griddle with grate and control strip). Targets `restaurant floor plan` / `commercial kitchen layout` (Google Ads US: ~2.4K / ~850 mo, the head commercial-floorplan terms).
@@ -128,7 +128,7 @@ floor 1 "First Floor"
 
 - `floor <integer> "<label>"` starts a plate. Labels are optional; levels may be negative.
 - `stack horizontal|vertical` selects plate assembly. All plates share one pixels-per-metre scale.
-- A stair `id` is its cross-floor identity. The lowest occurrence is labelled `UP`; every higher occurrence is labelled `DN`, unless the author supplied an explicit label.
+- A stair `id` is its cross-floor identity. The lowest occurrence is drawn `up`, the highest `down`, and every occurrence in between `both` (§2.7), unless the author gave that occurrence a direction word or a label. `stairs-split` always shows both flights and is not re-derived.
 - Matching vertical-circulation ids whose world coordinates differ by more than 0.1 m produce an alignment warning.
 - Structural and opening references never cross a floor boundary. A reference to an id that exists only on another floor is an error naming both levels.
 - A one-floor level-0 document keeps the legacy SVG path byte-for-byte: no plate wrapper or plate title is introduced.
@@ -165,6 +165,33 @@ The exact coordinate-sign form is `[safety] kind [id] (in room at x,y | outside 
 
 Signs remain pictogram-first: safe-condition plates are green, firefighting-equipment plates red, and no text is required for the mark to read. `exit-direction` is the E001/E002 running-person sign combined with the ISO 3864-3 supplementary direction arrow; the arrow is not represented as a free-standing ISO 7010 E-code. The Tier-M legend is always on and derives entries only from route styles, signs, and rated-door marks actually used. See [53 — Evacuation / Escape Plan Standard Reference](53-EVACUATION-PLAN-STANDARD.md) for the complete catalog and validation profiles.
 
+### 2.7 Stairs drawn from each floor; two-way stairs (#106)
+
+A plan is a horizontal section about 1.2 m (4 ft) above its own floor, so one stairwell looks different on every floor it serves. The engine draws each stair from the plan's floor:
+
+| View | Where | Drawing |
+| --- | --- | --- |
+| `up` (default) | lowest floor | treads solid up to the 45° zigzag break line at the cut plane, dashed beyond (above the cut); UP at the start |
+| `down` | top floor | nothing is cut, the whole flight is visible below: every tread solid, no break line; the walking line starts at the top of the flight, DN |
+| `both` | any floor in between | the upward flight ends at the break line; beyond a second, parallel break line the flight from the floor below is seen from above, solid, with DN from this floor. Both arrows start where the reader stands. |
+
+**Conventions followed, and their sources.**
+- Cut plane, break line, solid-below / dashed-above: Architectural Graphic Standards (plan as a section at about 4 ft); the 45° double-line break across the run matches DIN 1356-1, which cuts at 1.0 m. Tread lines that meet a break line are split exactly at it.
+- Walking line: DIN 1356-1 — a small circle at the start, an arrowhead at the end. Its start is the floor of this plan, so on a top floor it starts at the top of the flight and points down; the `UP`/`DN` word sits at that start (AGS / US drafting practice, where the label marks where the reader stands).
+- Middle floors: the stacked-stair and switchback convention of a double break line — the up flight ends at one, the flight below disappears under the up flight at the other, and an UP and a DN arrow leave the same floor landing. A spiral stair's treads are too narrow for a double line, so its middle-floor view has one radial break line with UP and DN sweeping to it from either side.
+- Split-level entry: the landing at the entry edge with the up and down flights leaving it side by side, separated by a divider (the "U stair with the landing at the entry" construction used for split-foyer entries). The down flight is wholly visible below the cut, so it has no break line; only the up flight breaks.
+- Bifurcated stairs: one central flight to a landing, then two flights — perpendicular left and right (`stairs-t`) or returning alongside the central flight (`stairs-imperial`) — each broken at the cut like the second flight of `stairs-u`.
+
+**Text.** UP/DN sit in the first tread beside the start circle, or on the landing for `stairs-split`, never across tread lines, and stay upright and unmirrored under any `rotate`/`mirror` (the glyph's own transform is undone around the text anchor). Type size 0.18 m and stroke weights are shared by every stair.
+
+**DSL.** One trailing word on the stair, `up | down | both` (`dn` and a leading `direction` are accepted), plus three symbol names. `"UP"` / `"DN"` labels mean the same as the words, so older plans that labelled a descending flight `"DN"` now get the correct top-floor drawing. A stair that prints both words ignores a custom label and says so (`floorplan/stair-label-ignored`). Rejected alternatives:
+- *Encode the view in the type name* (`stairs-down`, `stairs-u-both`, …): 7 shapes × 3 views is 21 names in the prompt vocabulary, and the multi-floor registration could no longer switch the view of the same stair id between floors.
+- *A flight-by-flight statement* (`stair hall up 6 landing down 6`): it asks the author for tread counts and flight geometry the engine owns, and a split-level reduces to one symbol anyway. The engine draws as many 0.28 m treads as the size holds.
+
+**Validation.** The new shapes use their bounding box for room containment, collision and door-swing checks, like `stairs-l`. Footprints: `stairs-split` 2.0 × 2.4 m (landing ≈ 0.36 of the length, at least 0.6 m), `stairs-t` 4.0 × 3.0 m, `stairs-imperial` 3.6 × 3.4 m.
+
+**Not covered.** Scissor stairs (two interlocking flights in one fire shaft), winder treads, and a converging stair (two flights merging into one going up) are not separate shapes; draw them with two `stairs` items or request them.
+
 ---
 
 ## 3. DSL Grammar
@@ -192,8 +219,9 @@ door      ::= "door" (wallref | "between" id id) opening-placement
 window    ::= "window" wallref opening-placement ("width" num)? ("type" ("fixed"|"sliding"|"casement"|"bay"))? ("id" id)?
 opening   ::= "opening" (wallref | "between" id id) opening-placement ("width" num)? ("id" id)?
 furniture ::= "furniture" type id? ("in" id) ("at" coord | "fit" ("margin" num)?)
-              ("size" dims)? ("rotate" num)? ("mirror" ("x"|"y"))?
+              ("size" dims)? ("rotate" num)? ("mirror" ("x"|"y"))? stair-view?
               string? ("seats" string+)?
+stair-view ::= "direction"? ("up" | "down" | "dn" | "both")   (* stair types only, §2.7 *)
 fixture   ::= "fixture" type id? "in" id "on" wallside "at" pct ("size" dims)? string?
 zone      ::= "zone" id string? "in" id "at" coord "size" dims ("keep-clear")?
 array     ::= ("grid"|"row"|"arc") type "in" id
@@ -243,7 +271,7 @@ grid desk-chair in class rows 5 cols 6 count 27 centers 5,7 25,23   # explicit f
 2. **Walls.** Thickness 0.2 m default. Optional exterior/interior/per-room-pair rules resolve into deduplicated wall segments centered on room boundary lines. Two adjacent rooms still share one band, and each opening inherits that segment's thickness.
 3. **Openings.** Punch a white gap in the wall band, then draw the symbol: door = leaf line + quarter arc (90°) from hinge jamb, swing into the owning room by default; window = 3 glazing lines + jamb caps; archway = jamb lines only. Opening width clamps to fit its wall segment minus 0.05 m margins.
 4. **Z-order.** room fills → furniture → walls → opening symbols → labels → dimension lines. (Walls over furniture keeps poché crisp when furniture abuts a wall.)
-5. **Labels.** Layout scores a stable center-out candidate grid against furniture envelopes and door-swing sectors. Constrained rooms render the name only; larger rooms keep name + area. `label-role primary|normal|secondary|hidden` expresses semantic hierarchy; `nolabel` remains the explicit hidden shorthand.
+5. **Labels.** Layout scores a stable center-out candidate grid against furniture envelopes and door-swing sectors. Constrained rooms render the name only; larger rooms keep name + area. `label-role primary|normal|secondary|hidden` expresses semantic hierarchy; `nolabel` remains the explicit hidden shorthand. When the best spot would still cover a symbol with more than a third of the label, the label moves. Its text and halo are measured as rendered and kept off every symbol, hinged-door swing, zone caption and wall face (each wall's real half-thickness). Formats that keep the area come first — normal size, then small type on two lines, then small type on one line ("Bedroom 2  7.5 m²") — at the spot nearest the room centre with 0.08 m clear, then with 0.04 m, then at the clearest spot where the text touches nothing; only then the name alone, in the same passes. When no spot touches nothing, the clearest small-type spot is used if its text at most touches a line (the halo masks it). If even that fails and only stairs lie under the label, the room is a stairwell its stair fills and the stair symbol names it: the room name is not printed (escape plans keep it).
 6. **Dimension lines.** Overall W and H always; per-room segment dims for rooms touching the top/left exterior. `unit ft` formats as `15'1"`.
 7. **Areas.** `w × h` of the room rect (interior measure), 1 decimal in m², integer sq ft.
 8. **Semantic SVG.** `<title>`, `<desc>` (room count + total area), `data-room`, `data-furniture`, `data-fixture`, and `data-zone` attrs, theme classes per element family. Scene keys are floor-qualified whenever multiple plates exist. No inline styles (house rule).
@@ -285,6 +313,7 @@ Every error names the offending ids and a fix direction:
 11. **Protected-zone obstruction** — any furniture envelope crossing a `keep-clear` zone is an error naming both entities.
 12. **Door-swing obstruction** — furniture crossing a single/double hinged door's swept sector emits `floorplan/door-swing-obstructed`; sliding, pocket, and bifold doors do not claim a quarter-circle sector.
 13. **Capability mismatch** — curved boundaries and MEP routes are rejected by the public capability contract; they are never silently approximated with rectangles or furniture points.
+14. **Stair label not drawn** — `floorplan/stair-label-ignored` when a stair that prints both UP and DN (`both`, `stairs-split`) carries a custom label; the label is reported rather than dropped silently.
 
 Layout emits stable typed diagnostics (`code`, `phase`, `line`, `floor`, `entityIds`, `hint`). Human-readable `errors`/`warnings` are compatibility views, not strings that callers must regex-classify.
 
@@ -297,7 +326,7 @@ Layout emits stable typed diagnostics (`code`, `phase`, `line`, `floor`, `entity
 3. **120-guest wedding reception**: 15 × `round-table-8` via two grids + one row, `dance-floor`, `head-table`, two south doors. Asserts: 15×8 = 120 chairs total; **no furniture-collision warnings** at the documented spacing; collision warning *does* fire when the grid area is squeezed below the chair-ring envelope spacing (negative test).
 4. **Mixed validation plan**: overlapping rooms + door between non-adjacent rooms + desk placed outside room → exactly 2 structural errors and 1 furniture warning, each with a quantified overlap/gap/overshoot.
 5. **Minimal smoke**: one room, one door, one window, no furniture — parses, renders, `<desc>` reports "1 room, 12.0 m²".
-6. **Two-storey villa**: two labelled floor plates with a shared stair id. Asserts: shared scale, inferred `UP`/`DN`, 1.5 m plate gap, cross-floor reference error, duplicate-level error, alignment warning above 0.1 m, and no warning at exactly 0.1 m. A separate regression asserts a level-0 single-floor SVG is byte-identical to the pre-1.0.2 output.
+6. **Two-storey villa**: two labelled floor plates with a shared stair id. Asserts: shared scale, inferred `up`/`down` views (and `both` on every middle floor of a taller stack), 1.5 m plate gap, cross-floor reference error, duplicate-level error, alignment warning above 0.1 m, and no warning at exactly 0.1 m. A separate regression asserts a level-0 single-floor SVG is byte-identical to the pre-1.0.2 output.
 
 Working POC (parser + renderer + the three scenario renders, zero-dep JS): `../CoCEO/daily/2026-06-09-floorplan-poc/` — reference implementation for geometry (wall merge, arc direction, dim lines), **not** for code style (it predates this spec; no svg.ts builder, no theme classes, no collision validation).
 
@@ -307,6 +336,6 @@ Working POC (parser + renderer + the three scenario renders, zero-dep JS): `../C
 
 - **Auto-layout from adjacency constraints only** ("kitchen next to living, no coordinates") — this is the "derive the shell" case §0 rules out, and it stays out. v0.1 is explicit dimensions plus relative placement, which covers the observed demand.
 - **Polygon-vertex rooms** — `extend` (rect union) covers rectilinear L/T/U natively; a `polygon` vertex-list escape hatch (rectilinear-validated, later relaxed to 45°) is reserved syntax for a fast-follow. **Diagonal (45°) walls** = fast-follow; **curved/arc walls** = deferred — evidence: the RPLAN corpus (80k real residential plans) is fully axis-aligned, and RoomSketcher gates curved walls behind its Pro tier. Bay windows (the most common curved-ish feature) are covered by `window … type bay`.
-- **HVAC/plumbing runs**, **3D/isometric**, **furniture clearance codes** (ADA/fire egress) — all deferred. Multi-floor plate assembly and stair registration are implemented in 1.0.2.
+- **HVAC/plumbing runs**, **3D/isometric**, **furniture clearance codes** (ADA/fire egress) — all deferred. Multi-floor plate assembly and stair registration are implemented in 1.0.2; per-floor stair views and two-way stair shapes in §2.7.
 - **Electrical wiring design** — conductor runs, home runs back to the panel, circuit numbering, and load calculations are not supported. `controls` shows which switch operates which luminaire; it does not say how cable is pulled. Panel internals and schedules remain `sld` / `circuit` territory.
 - **Photorealism** — permanently out of scope; that is the image-model lane.

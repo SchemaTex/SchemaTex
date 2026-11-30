@@ -141,7 +141,7 @@ furniture stairs-l S1 in stairwell fit margin 0.10 size 2.4x3.2 rotate 90 mirror
 | 零售/仓库 | `shelving` `checkout` `clothing-rack` `fitting-room` `pallet-rack` `loading-dock` `forklift` |
 | 沙龙/健身房 | `salon-chair` `shampoo-bowl` `manicure-table` `treadmill` `weight-bench` `power-rack` `yoga-mat` |
 | 餐厅/商业厨房 | `booth` `prep-table` `range` `walk-in` `commercial-sink` `fryer` |
-| 楼梯/结构 | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `elevator` `column` |
+| 楼梯/结构 | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `stairs-split` `stairs-t` `stairs-imperial` `elevator` `column` |
 | 场地/室外 | `tree` `car` |
 
 **自动排座**已内置：`round-table-8` 在圆周上绘制 8 把椅子（60 英寸桌面；`round-table-10` 使用 72 英寸），`dining-table` / `banquet-table` / `conference-table` 按每 0.65 m 一把椅子的间距在两侧长边排座，`head-table` 在面向房间的一侧排座，`manicure-table` 排一位顾客和一位技师，`row-chairs` 按 0.55 m 间距布置剧院排椅。`rug`、`dance-floor`、`yoga-mat`、`counter`、`island`、`wall-cabinet`、`range-hood` 和 `ceiling-fan` 是底层/顶层装饰——其他家具可与其重叠而不触发碰撞警告。
@@ -158,6 +158,8 @@ furniture head-table "Head Table" in hall at 5,0.6 size 6x0.9 seats "Bride" "Gro
 `tree` 和 `car` 为室外设计（树冠圆盘、停车位占地），因此**场地规划**只需将相邻区域铺排为毗邻房间——前院、建筑占地、车道、后院——再在上面放置树木和停放的汽车即可。
 
 **楼梯**遵循制图规范：踏步线间距 0.28 m（11 英寸），方向箭头从最低踏步开始标注 `UP`（给元素一个 `"DN"` 标签表示下行），以及在假想 4 英尺截面处的 45° 折线断开线，截面以外的踏步用虚线表示。`stairs` 为直跑楼梯（用 `size`/`rotate` 定向），`stairs-l` 经过平台转 90°，`stairs-u` 转回 180°，`spiral-stairs` 为带放射状踏步和中心柱的圆形楼梯。
+
+在楼梯后加 `up`（默认）、`down` 或 `both`，按本层平面的视角绘制：最底层画上行，最顶层画下行且没有折断线，中间层用双折断线同时画上行和下行。`stairs-split` 是错层入口：平台旁并列一跑上行、一跑下行；`stairs-t` 和 `stairs-imperial` 是分叉楼梯。
 
 房间标签不需要额外 syntax。布局会用稳定的 center-out candidates 避让家具的完整可见 envelope（包括餐桌自动生成的椅子）、MEP symbols、hinged-door swing sectors 和 protected-zone captions。狭小的 WC、储物间等自动使用只显示名称的 compact label。
 

@@ -42,6 +42,15 @@ export type ArrayPlacement = "centers" | "within";
 export type FloorplanLabelRole = "normal" | "primary" | "secondary" | "hidden";
 export type FloorplanMirrorAxis = "x" | "y";
 
+/**
+ * Which way a stair symbol is seen from the plan's own floor (§2.1 stairs):
+ * `up` — lowest floor, the flight rises to the cut-plane break line;
+ * `down` — top floor, the whole flight is visible below, DN arrow from the top;
+ * `both` — a middle floor, UP to the break line and the flight below seen
+ * beyond it with a DN arrow (double break line).
+ */
+export type StairDirection = "up" | "down" | "both";
+
 export type CompliancePolicy = "iso" | "nfpa" | "uae";
 
 export type EvacuationSheetSize =
@@ -256,6 +265,9 @@ export type FurnitureType =
   | "stairs-l"
   | "stairs-u"
   | "spiral-stairs"
+  | "stairs-split"
+  | "stairs-t"
+  | "stairs-imperial"
   | "elevator"
   // structural
   | "column"
@@ -443,6 +455,8 @@ export interface FloorplanFurniture {
   rotate: number;
   /** Reflect symbol geometry around its local center without changing its footprint. */
   mirror?: FloorplanMirrorAxis;
+  /** Stair view direction; absent = derived (multi-floor) or `up`. */
+  stair?: StairDirection;
   /** Center and scale the item down until its rotated envelope fits the room. */
   fit?: { margin: number };
   label?: string;
@@ -683,6 +697,12 @@ export interface RoomBox {
   labelY?: number;
   /** Constrained rooms render the name only so the area line cannot hit walls/fixtures. */
   compactLabel?: boolean;
+  /** The name moved off a symbol into a narrow free band, set smaller. */
+  tightLabel?: boolean;
+  /** A small-type label with name and area on one line. */
+  inlineArea?: boolean;
+  /** A stair fills the room with no free spot left: the stair symbol names it. */
+  labelYields?: boolean;
   positionMode: "free" | "move-x" | "move-y";
   floor: number;
 }
@@ -727,6 +747,8 @@ export interface ItemGeom {
   /** Rotation degrees clockwise about the box center. */
   rotate: number;
   mirror?: FloorplanMirrorAxis;
+  /** Stair view direction (explicit, or derived across floors). */
+  stair?: StairDirection;
   label?: string;
   labelSourceRange?: import("../../core/types").SourceRange;
   positionSourceRange?: import("../../core/types").SourceRange;
@@ -1012,6 +1034,19 @@ export interface SymbolDrawCtx {
   label?: string;
   /** Per-seat occupant names for auto-seating tables (§2.5). */
   seats?: string[];
+  /** Stair view direction; stairs default to `up`. */
+  stair?: StairDirection;
+  /**
+   * The item's placement transform. Symbols that print text inside their
+   * glyph counter-rotate it so it stays upright and unmirrored on the sheet.
+   */
+  rotate?: number;
+  mirror?: FloorplanMirrorAxis;
+  /**
+   * Whether an upright w×h label (meters) centred on this local point of the
+   * glyph stands on free floor of its room. Absent when no layout is known.
+   */
+  freeSpot?: (local: [number, number], w: number, h: number) => boolean;
 }
 
 export interface SymbolDef {
