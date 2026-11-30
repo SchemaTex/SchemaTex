@@ -1,6 +1,6 @@
 ---
 title: Inverting op-amp amplifier
-description: A practical inverting op-amp stage rendered from a SPICE-style netlist with feedback and input resistors, split supply rails, and a labelled output node.
+description: An inverting op-amp signal stage rendered from a SPICE-style netlist with feedback and input resistors.
 diagram: circuit
 standard: IEEE 315
 industry: [hardware, education]
@@ -14,13 +14,11 @@ relatedLink:
 status: published
 dsl: |
   circuit "Inverting Op-Amp (netlist)" netlist
-  Vin vin 0 AC1V
+  Vin vin 0 type=ac value="1 V"
   Rin vin inv 10k
   Rf out inv 100k
   U1 noninv inv out type=opamp label="U1 TL072"
   Rbias noninv 0 10k
-  Vp vcc 0 +12V
-  Vn vee 0 -12V
 ---
 
 ## Scenario
@@ -29,7 +27,7 @@ An analog engineer documents a standard inverting gain stage before moving to PC
 
 ## Annotation key
 
-- `type=opamp` selects the three-pin op-amp symbol in netlist mode.
+- `type=opamp` selects the three-pin signal representation of the op-amp, with its supply connections omitted.
 - `Rin` and `Rf` are ordinary SPICE-style resistor lines.
 - `noninv`, `inv`, and `out` are named nets, not pixel coordinates.
 

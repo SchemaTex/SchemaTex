@@ -144,11 +144,11 @@ export const DIAGRAM_REGISTRY: readonly DiagramMeta[] = [
   {
     type: "circuit",
     name: "Circuit schematic",
-    tagline: "Positional circuit schematic with resistors, sources, transistors.",
+    tagline: "Circuit schematic with automatic netlist layout and ANSI or IEC symbols.",
     useWhen:
-      "Use for analogue/mixed-signal schematics — voltage/current sources, passives, diodes, BJT/MOSFET, op-amps. Uses an explicit positional DSL, not auto-layout.",
+      "Use for analogue, mixed-signal and industrial control schematics. Describe connectivity with a netlist for automatic placement and routing.",
     cluster: "electrical-industrial",
-    standard: "IEEE Std 315 / ANSI Y32.2",
+    standard: "IEEE Std 315 / ANSI Y32.2 · IEC 60617",
     syntaxKey: "circuit",
   },
   {
