@@ -32,7 +32,15 @@ describe("header parsing", () => {
   });
   test("[standard: iec] is parsed", () => {
     expect(parseSLDDSL(topo("iec")).standard).toBe("iec");
+    expect(parseSLDDSL(topo('"iec"').replace(' "Feeder"', '')).standard).toBe("iec");
   });
+  test.each([["iec", "iec"], ["ansi", "ansi"], ["ieee", "ansi"]])(
+    "symbols %s selects the same standard as the bracket option",
+    (name, standard) => {
+      const source = topo().replace('sld "Feeder"', `sld "Feeder" symbols ${name}`);
+      expect(parseSLDDSL(source)).toEqual(parseSLDDSL(topo(standard)));
+    },
+  );
   test("invalid standard throws", () => {
     expect(() => parseSLDDSL(topo("bogus"))).toThrow(/Unknown standard/);
   });

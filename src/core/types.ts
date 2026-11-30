@@ -1213,8 +1213,11 @@ export interface CircuitNet {
   conductors?: { id: string; label?: string; value?: string }[];
 }
 
+export type CircuitSymbolSet = "ansi" | "iec";
+
 export interface CircuitAST {
   type: "circuit";
+  symbols?: CircuitSymbolSet;
   groups?: CircuitGroup[];
   /** Directed functional flow between groups; feedback remains an ordinary net. */
   flow?: Array<[string, string]>;

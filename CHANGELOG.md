@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.8] — 2026-11-29
+
+### Added
+
+- Circuit diagrams accept `symbols iec` on the header. IEC 60617 artwork
+  keeps the existing pin locations and layout. ANSI / IEEE 315 remains the
+  default and is also available via `symbols ansi` or `symbols ieee` ([#80](https://github.com/SchemaTex/SchemaTex/issues/80)).
+
+### Fixed
+
+- Circuit routing keeps distinct amplifier inputs visually separate and draws
+  leads for connected op-amp supply pins ([#95](https://github.com/SchemaTex/SchemaTex/issues/95)).
+
 ## [1.1.7] — 2026-11-29
 
 ### Fixed

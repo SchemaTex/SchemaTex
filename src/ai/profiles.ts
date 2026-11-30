@@ -273,7 +273,7 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
     header: 'circuit "Title" netlist',
     mode: "SPICE-style netlist (recommended for generation)",
     keywords:
-      `header: circuit "name" netlist · ID net1 net2 [value] [key=value …] · ` +
+      `header: circuit "name" netlist [symbols ansi|ieee|iec] · ID net1 net2 [value] [key=value …] · ` +
       `id prefixes R(resistor) C(capacitor) L(inductor) D(diode) V(voltage_source) I(current_source) Q(BJT) M(MOSFET) J(jfet) S(switch) F(fuse) B(battery) K(relay coil) U/X(ic) W(wire) T(terminal) · ` +
       `ground nets 0/gnd/ground/earth/vss/agnd/dgnd · type=<name> override · pins="NAME:role,…" with roles input|output|bidirectional|power|return · named pin connection: Wlink NET Component.pin · ` +
       `group id "Label": C1 C2 · flow groupA -> groupB · bus NET,NET: C1 -> C2 · ` +
@@ -292,6 +292,7 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
     ],
     prefer: [
       'Always use netlist mode (`circuit "name" netlist`). Each line is one component; there is no cursor state to track.',
+      'Use `circuit "name" netlist symbols iec` when IEC 60617 symbols are requested. Omit the selector for the default IEEE 315 artwork, or explicitly use `symbols ansi` or `symbols ieee`.',
       "Two components sharing a net name are wired together. Ground is `0`, `GND`, or an alias (`AGND`, `VSS`, `earth`); all normalise to one GND rail.",
       "The id's first letter sets the type (R=resistor, C=capacitor, D=diode, V=voltage_source, Q=BJT, M=MOSFET). Add `type=` when the prefix is ambiguous or the part is one of the named types above.",
       "Declare electrical connectivity and pin identity only. Placement, wire routing, bends, spacing and pin sides belong to the engine — never add coordinates, dimensions, `dir=` overrides or route hints, and never change a pin's electrical role to move its drawing.",
@@ -382,7 +383,7 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
     header: 'sld "Title"',
     mode: "equipment declarations + directed power-flow edges",
     keywords:
-      'sld "title" [standard: ansi|iec|abnt|as-nzs] · ID = nodeType [label:"…" voltage:"…" rating:"…" device:"…" curve:"…" icn:"…" rcd_type:"…" sensitivity:"…"] · ID -> ID [cable:"…" cable_csa:"…" cable_length_m:"…" cable_insulation:"…" label:"…"] · sources: utility generator solar wind ups · transformers: transformer transformer_dy transformer_yd transformer_yy transformer_dd autotransformer transformer_3winding · buses: bus bus_tie hub consumer_unit · switching: breaker breaker_vacuum switch switch_load contactor ground_switch ats recloser sectionalizer fuse fuse_cl · protection: ct pt relay surge_arrester ground_fault rcd · loads: motor load capacitor_bank harmonic_filter vfd · metering: watthour_meter demand_meter · aliases: mcb/mccb->breaker rcd/rcbo/rccb->rcd isolator/disconnector->switch_load panel/consumer_unit/distribution_board->consumer_unit',
+      'sld "title" [symbols ansi|ieee|iec] · regional standards: [standard: abnt|as-nzs] · ID = nodeType [label:"…" voltage:"…" rating:"…" device:"…" curve:"…" icn:"…" rcd_type:"…" sensitivity:"…"] · ID -> ID [cable:"…" cable_csa:"…" cable_length_m:"…" cable_insulation:"…" label:"…"] · sources: utility generator solar wind ups · transformers: transformer transformer_dy transformer_yd transformer_yy transformer_dd autotransformer transformer_3winding · buses: bus bus_tie hub consumer_unit · switching: breaker breaker_vacuum switch switch_load contactor ground_switch ats recloser sectionalizer fuse fuse_cl · protection: ct pt relay surge_arrester ground_fault rcd · loads: motor load capacitor_bank harmonic_filter vfd · metering: watthour_meter demand_meter · aliases: mcb/mccb->breaker rcd/rcbo/rccb->rcd isolator/disconnector->switch_load panel/consumer_unit/distribution_board->consumer_unit',
     forms: [
       'sld "Utility + Generator Backup"',
       'UTIL = utility [voltage: "480V", label: "Utility"]',
@@ -405,7 +406,7 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
     avoid: [
       "Avoid nodeTypes not in the catalog — an unrecognised type renders as a flagged `?` placeholder. A PV/static inverter may use a generic `load [label: \"Grid-tie Inverter\"]`; reserve `vfd` for a motor drive.",
       "Avoid chained arrow syntax (`a -> b -> c`) — each connection must be its own line.",
-      "Avoid using `[standard: iec]` with ANSI-only devices (`recloser`, `sectionalizer`, `watthour_meter`) — they have no IEC symbol and render with a warning.",
+      "Avoid using `symbols iec` with ANSI-only devices (`recloser`, `sectionalizer`, `watthour_meter`) — they have no IEC symbol and render with a warning.",
     ],
     repair: [
       "'Connection references unknown node' -> declare the node with `id = nodeType` before the `->` line that names it.",
