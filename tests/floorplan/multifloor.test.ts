@@ -81,19 +81,43 @@ describe("floorplan multi-floor — layout", () => {
     );
   });
 
-  it("registers a shared stair id and derives UP/DN without overriding an explicit label", () => {
+  it("registers a shared stair id and derives the view from each floor without overriding the author", () => {
     const lay = layoutFloorplan(parseFloorplan(TWO_FLOORS));
     const stairs = lay.items.filter((item) => item.instanceId === "S1");
-    expect(stairs.map((item) => [item.floor, item.label])).toEqual([
-      [1, "UP"],
-      [2, "DN"],
+    expect(stairs.map((item) => [item.floor, item.stair])).toEqual([
+      [1, "up"],
+      [2, "down"],
     ]);
 
     const explicit = layoutFloorplan(parseFloorplan(TWO_FLOORS.replace(
       "furniture stairs S1 in stair at 0.3,0.3 size 2.4x3.4",
       'furniture stairs S1 in stair at 0.3,0.3 size 2.4x3.4 "KEEP"'
     )));
-    expect(explicit.items.find((item) => item.floor === 1 && item.instanceId === "S1")!.label).toBe("KEEP");
+    const kept = explicit.items.find((item) => item.floor === 1 && item.instanceId === "S1")!;
+    expect([kept.label, kept.stair]).toEqual(["KEEP", undefined]);
+  });
+
+  it("shows a middle floor's stair going both ways and leaves split-level stairs alone", () => {
+    const floor = (level: number, type = "stairs-u") => `floor ${level}
+room hall at 0,0 size 4x4
+furniture ${type} S1 in hall at 0.5,0.5 size 2.2x3`;
+    const derived = (source: string) => layoutFloorplan(parseFloorplan(source)).items.map((item) => [item.floor, item.stair]);
+    expect(derived(`floorplan\n${floor(0)}\n${floor(1)}\n${floor(2)}\n${floor(3)}`)).toEqual([
+      [0, "up"],
+      [1, "both"],
+      [2, "both"],
+      [3, "down"],
+    ]);
+    expect(derived(`floorplan\n${floor(0)}\n${floor(1).replace("size 2.2x3", "size 2.2x3 down")}\n${floor(2)}`)).toEqual([
+      [0, "up"],
+      [1, "down"],
+      [2, "down"],
+    ]);
+    expect(derived(`floorplan\n${floor(0)}\n${floor(1, "stairs-split")}\n${floor(2)}`)).toEqual([
+      [0, "up"],
+      [1, undefined],
+      [2, "down"],
+    ]);
   });
 
   it("warns once when registered stairs are misaligned by 0.50 m", () => {

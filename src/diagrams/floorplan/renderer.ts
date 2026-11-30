@@ -15,6 +15,7 @@ import { renderLegend } from "../../core/legend";
 import {
   desc as descEl,
   el,
+  escapeXml,
   group,
   line,
   path,
@@ -33,8 +34,9 @@ import {
   type ResolvedTheme,
 } from "../../core/theme";
 import { parseFloorplan } from "./parser";
-import { FLOORPLAN_CONST as C, formatArea, layoutFloorplan } from "./layout";
+import { FLOORPLAN_CONST as C, formatArea, freeFloorSpot, INLINE_AREA_GAP, layoutFloorplan } from "./layout";
 import { FLOORPLAN_SYMBOLS } from "./catalog";
+import { STAIR_TYPES } from "./stairs";
 import type { DimLineGeom, FloorplanLayoutResult, OpeningGeom } from "./types";
 import { resolveSceneTitle } from "../../core/title-scene";
 import { resolveSafetySymbol } from "./safety-symbols";
@@ -49,19 +51,13 @@ type EvacuationTheme = ResolvedTheme<EvacuationTokens>;
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 const EVAC_BODY_FONT = '"Noto Sans", "Noto Sans Arabic", sans-serif';
 const EVAC_DISPLAY_FONT = '"IBM Plex Sans", "Noto Sans", sans-serif';
-const EVAC_KEEP = new Set([
-  "stairs",
-  "stairs-l",
-  "stairs-u",
-  "spiral-stairs",
-  "elevator",
-  "column",
-]);
+const EVAC_KEEP = new Set<string>([...STAIR_TYPES, "elevator", "column"]);
 
 export function floorplanStylesheet(
   t: Theme,
   floorLabels = false,
-  evacuationTheme?: EvacuationTheme
+  evacuationTheme?: EvacuationTheme,
+  tightLabels = false
 ): string {
   const css = `
 .sx-fp { font-family: ${DEFAULT_FONT_FAMILY}; }
@@ -87,7 +83,7 @@ export function floorplanStylesheet(
 .sx-fp-jamb { fill: none; stroke: ${t.furnStroke}; stroke-width: 1.2; }
 .sx-fp-room-name { font: 600 13.5px sans-serif; fill: ${t.roomName}; paint-order: stroke; stroke: ${t.floorFill}; stroke-width: 3px; stroke-linejoin: round; }
 .sx-fp-room-name-primary { font-size: 18px; font-weight: 750; letter-spacing: -0.01em; }
-.sx-fp-room-name-secondary { font-size: 11px; font-weight: 500; }
+.sx-fp-room-name-secondary { font-size: 11px; font-weight: 500; }${tightLabels ? "\n.sx-fp-room-name-tight { font-size: 10.5px; }\n.sx-fp-room-area-tight { font-size: 9.5px; }" : ""}
 .sx-fp-room-area { font: 11px sans-serif; fill: ${t.roomArea}; paint-order: stroke; stroke: ${t.floorFill}; stroke-width: 3px; stroke-linejoin: round; }
 .sx-fp-zone { fill: none; stroke: ${t.rugStroke}; stroke-width: 1.4; stroke-dasharray: 7 4; }
 .sx-fp-zone-label { font: 700 10px sans-serif; fill: ${t.furnLabel}; paint-order: stroke; stroke: ${t.floorFill}; stroke-width: 3px; stroke-linejoin: round; letter-spacing: .03em; }
@@ -840,29 +836,35 @@ export function renderFloorplanLayout(lay: FloorplanLayoutResult, config?: Rende
     );
     floors.push(floorShape);
     layerFor(roomPlate, roomIndex).floors.push(floorShape);
-    if (!r.nolabel) {
+    if (!r.nolabel && !r.labelYields) {
       // Layout selects a collision-aware anchor; the largest-part center is
       // retained as a compatibility fallback for externally built layouts.
       const main = r.parts.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
       const cx = X(r.labelX ?? main.x + main.w / 2);
       const cy = Y(r.labelY ?? main.y + main.h / 2);
-      const name = textEl({
-        class: `sx-fp-room-name sx-fp-room-name-${r.labelRole}`,
+      const inline = r.inlineArea && !isEvacuation;
+      const nameAttrs = {
+        class: `sx-fp-room-name sx-fp-room-name-${r.labelRole}${r.tightLabel ? " sx-fp-room-name-tight" : ""}`,
         "data-label-placement": r.labelX !== undefined ? "auto" : undefined,
         x: cx,
-        y: r2(cy - 3),
+        // a tight single line is centred on its anchor (cap height ≈ 7.5 px)
+        y: r.tightLabel ? r2(r.compactLabel || inline ? cy + 3.8 : cy - 1.5) : r2(cy - 3),
         "text-anchor": "middle",
         "data-sx-owner": config?.__scene ? roomSceneKey(r) : undefined,
         "data-sx-role": config?.__scene && r.labelSourceRange ? "label" : undefined,
-      }, r.label);
+      };
+      // Name and area on one line, the way drafters write "Bedroom 2  7.5 m²".
+      const name = inline
+        ? el("text", nameAttrs, `${escapeXml(r.label)}${el("tspan", { class: "sx-fp-room-area sx-fp-room-area-tight", dx: INLINE_AREA_GAP }, escapeXml(r.areaText))}`)
+        : textEl(nameAttrs, r.label);
       const area = textEl({
-        class: "sx-fp-room-area",
+        class: r.tightLabel ? "sx-fp-room-area sx-fp-room-area-tight" : "sx-fp-room-area",
         x: cx,
-        y: r2(cy + 13),
+        y: r.tightLabel ? r2(cy + 9.5) : r2(cy + 13),
         "text-anchor": "middle",
         "data-sx-owner": config?.__scene ? roomSceneKey(r) : undefined,
       }, r.areaText);
-      if (isEvacuation || r.compactLabel) {
+      if (isEvacuation || r.compactLabel || inline) {
         labels.push(name);
         layerFor(roomPlate, roomIndex).labels.push(name);
       } else {
@@ -962,7 +964,7 @@ export function renderFloorplanLayout(lay: FloorplanLayoutResult, config?: Rende
       ? `item:furniture:${it.sourceLine ?? `${it.roomId}:${it.type}:${it.seq}`}`
       : `item:floor:${it.floor}:furniture:${it.sourceLine ?? `${it.roomId}:${it.type}:${it.seq}`}`;
     const canMove = it.positionSourceRange !== undefined && it.sourceX !== undefined && it.sourceY !== undefined;
-    const overlayLabel = it.mirror && def.consumesLabel ? (it.label ?? "UP") : it.label;
+    const overlayLabel = def.consumesLabel ? undefined : it.label;
     config?.__scene?.push({
       key: itemKey,
       kind: "node",
@@ -985,10 +987,13 @@ export function renderFloorplanLayout(lay: FloorplanLayoutResult, config?: Rende
       h: it.h,
       px,
       symbols: lay.symbols,
-      // Mirroring a glyph must not mirror human-readable text. Catalog symbols
-      // that normally consume their label hand it back to the overlay layer.
-      label: it.mirror && def.consumesLabel ? "" : it.label,
+      label: it.label,
       seats: it.seats,
+      stair: it.stair,
+      // Symbols that print their own text keep it upright and unmirrored.
+      rotate: it.rotate,
+      mirror: it.mirror,
+      freeSpot: STAIR_TYPES.has(it.type) ? freeFloorSpot(lay, idx) : undefined,
     })];
     if (warnSet.has(idx)) {
       children.push(rect({ class: "sx-fp-warn-item", x: -1, y: -1, width: r2(wpx + 2), height: r2(hpx + 2) }));
@@ -1012,7 +1017,7 @@ export function renderFloorplanLayout(lay: FloorplanLayoutResult, config?: Rende
       furniture.push(itemShape);
       itemLayer.furniture.push(itemShape);
     }
-    if (overlayLabel && (!def.consumesLabel || it.mirror)) {
+    if (overlayLabel) {
       const labelKey = legacySingle
         ? `label:furniture:${it.roomId}:${it.type}:${it.seq}`
         : `label:floor:${it.floor}:furniture:${it.roomId}:${it.type}:${it.seq}`;
@@ -1278,7 +1283,7 @@ export function renderFloorplanLayout(lay: FloorplanLayoutResult, config?: Rende
       el(
         "style",
         {},
-        floorplanStylesheet(t, lay.plates.length > 1, evacuationTheme)
+        floorplanStylesheet(t, lay.plates.length > 1, evacuationTheme, lay.rooms.some((room) => room.tightLabel))
       ),
       rect({ fill: t.bg, x: 0, y: 0, width: W, height: H }),
       ...(config?.__scene

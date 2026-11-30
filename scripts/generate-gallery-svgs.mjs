@@ -847,6 +847,65 @@ furniture smoke-detector SD2 in bedroom at 3.25,0.55
 controls BRSW -> BRL`,
   },
   {
+    file: 'examples/floorplan/split-level-house.svg',
+    text: `floorplan "Split-Level House — six steps up, six steps down" unit m stack horizontal
+north
+
+floor 0 "Lower Level (6 steps down)"
+room under "Lower Hall" at 5,0 size 3.4x4.6
+room den "Den" at 8.4,0 size 6x5
+room laundry "Laundry" below den align start size 2.8x3.4
+room wc "WC" right-of laundry align start size 3.2x3.4
+opening between under den at 35% width 1.0
+door between den laundry at 50%
+door between den wc at 50%
+window den north at 50% width 2.0
+furniture sectional in den at 2.6,1.0
+furniture washer in laundry at 0.3,2.6
+furniture dryer in laundry at 1.1,2.6
+furniture toilet in wc at 0.3,2.6
+furniture sink in wc at 1.6,2.85
+furniture stairs in under at 1.764,1.1 size 1.536x1.0 rotate 180
+
+floor 1 "Entry Level"
+room living "Living Room" at 0,0 size 5x4.6
+room dining "Kitchen / Dining" below living size 5x3.8
+room foyer "Foyer" right-of living align start size 3.4x4.6
+opening between living foyer at 70% width 1.6
+opening between living dining at 50% width 2.2
+door foyer south at 30% width 1.0
+window living north at 50% width 2.0
+window dining south at 40% width 1.6
+furniture sofa in living at 0.4,3.4
+furniture coffee-table in living at 1.0,2.4
+furniture armchair in living at 3.8,1.4 rotate 270
+furniture dining-table in dining at 2.4,1.6 size 1.6x0.9
+furniture counter in dining at 0.15,0.6 size 0.6x2.6
+furniture fridge in dining at 0.15,3.0
+furniture stairs-split S1 in foyer at 1.1,-0.1 size 2x2.4 rotate 90
+
+floor 2 "Upper Level (6 steps up)"
+room open "Open to Foyer" at 5,0 size 3.4x4.6
+room hall "Hall" at 8.4,0 size 1.2x8.4
+room bed1 "Primary Bedroom" right-of hall align start size 4.2x4.2
+room bed2 "Bedroom 2" below bed1 size 4.2x4.2
+room bath "Bath" right-of bed1 align start size 2.4x4.2
+opening between open hall at 13% width 1.0
+door between hall bed1 at 70%
+door between hall bed2 at 30%
+door between bed1 bath at 80%
+window bed1 north at 50% width 1.6
+window bed2 south at 50% width 1.6
+furniture bed-queen in bed1 at 1.2,0.3
+furniture wardrobe in bed1 at 0.4,3.4 size 1.8x0.6
+furniture bed-double in bed2 at 1.4,1.9
+furniture desk in bed2 at 0.4,0.3
+furniture bathtub in bath at 0.3,0.3
+furniture toilet in bath at 1.5,2.3
+furniture sink in bath at 1.5,3.4
+furniture stairs in open at 1.764,0.1 size 1.536x1.0 down`,
+  },
+  {
     file: 'examples/floorplan/apartment-electrical-iec.svg',
     text: `floorplan "Apartment Installatietekening" unit m symbols iec
 room living "Woonkamer" at 0,0 size 5x4

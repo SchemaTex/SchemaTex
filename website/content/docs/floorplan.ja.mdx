@@ -111,7 +111,7 @@ furniture counter "Cubbies" in class at 6,24.4 size 10x1.2
 | 小売 / 倉庫 | `shelving` `checkout` `clothing-rack` `fitting-room` `pallet-rack` `loading-dock` `forklift` |
 | サロン / ジム | `salon-chair` `shampoo-bowl` `manicure-table` `treadmill` `weight-bench` `power-rack` `yoga-mat` |
 | レストラン / 業務用キッチン | `booth` `prep-table` `range` `walk-in` `commercial-sink` `fryer` |
-| 階段 / 構造 | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `elevator` `column` |
+| 階段 / 構造 | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `stairs-split` `stairs-t` `stairs-imperial` `elevator` `column` |
 | サイト / 屋外 | `tree` `car` |
 
 **自動着席**が内蔵されています：`round-table-8` は円周に8脚の椅子を描き（60インチトップ；`round-table-10` は72インチを使用）、`dining-table` / `banquet-table` / `conference-table` は0.65mに1脚の割合で両長辺に着席、`head-table` は部屋を向いた片側に着席、`manicure-table` はクライアントと技術者の椅子を着席、`row-chairs` は0.55mピッチで劇場ストリップを配置。`rug`、`dance-floor`、`yoga-mat`、`counter`、`island`、`wall-cabinet`、`range-hood`、`ceiling-fan` はアンダーレイ/オーバーヘッドであり、他の家具は衝突警告なしにこれらと重なることができます。
@@ -128,6 +128,8 @@ furniture head-table "Head Table" in hall at 5,0.6 size 6x0.9 seats "Bride" "Gro
 `tree` と `car` は屋外用のサイズ（樹冠ディスク、駐車スペースのフットプリント）なので、**サイトプラン**は隣接する部屋としてタイル状に並べたゾーン — 前庭、建物のフットプリント、車道、裏庭 — の上に木と駐車中の車を配置するだけです。
 
 **階段**は製図の規約に従います：0.28m（11インチ）のトレッド線、最低段から `UP` とラベル付きの方向矢印（降りる場合は `"DN"` ラベルを付ける）、仮想の4フィートカット平面での45°ジグザグ断線と断線より先の点線トレッド。`stairs` はストレートの走り（`size`/`rotate` で向きを設定）、`stairs-l` は踊り場を経て90°曲がり、`stairs-u` は180°折り返し、`spiral-stairs` は中心柱と放射状トレッドの円。
+
+階段の後に `up`（既定）、`down`、`both` を付けると、その平面図の階から見た表現で描きます。最下階は上り、最上階は断線なしの下り、中間階は二重の断線で上りと下りの両方です。`stairs-split` はスキップフロアの玄関（踊り場から上りと下りの階段が並ぶ）、`stairs-t` と `stairs-imperial` は二股に分かれる階段です。
 
 ---
 

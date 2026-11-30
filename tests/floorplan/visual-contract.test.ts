@@ -41,22 +41,14 @@ furniture stairs-l S1 in stairwell fit margin 0.1 size 4x3 rotate 90 mirror x`))
     expect(layout.warnings).toHaveLength(0);
   });
 
-  it("mirrors symbol geometry while keeping stair text readable", () => {
+  it("mirrors and rotates stair geometry while keeping its text upright and unmirrored", () => {
     const svg = renderFloorplan(`floorplan
 room stairwell at 0,0 size 3x3
-furniture stairs-l S1 "UP" in stairwell fit margin 0.1 mirror x`);
-    expect(svg).toContain("scale(-1 1)");
-    expect(svg).toMatch(/class="sx-fp-furn-label"[^>]*>UP<\/text>/);
-  });
-
-  it("keeps the default UP stair direction readable when a mirrored stair has no explicit label", () => {
-    const svg = renderFloorplan(`floorplan
-room stairwell at 0,0 size 3x3
-furniture stairs-l in stairwell fit margin 0.1 mirror x`);
-    expect(svg).toContain("scale(-1 1)");
-    const mirroredGlyph = svg.match(/<g class="sx-fp-item" data-furniture="stairs-l"[\s\S]*?<\/g>/)?.[0];
-    expect(mirroredGlyph).not.toContain(">UP<");
-    expect(svg).toMatch(/class="sx-fp-furn-label"[^>]*>UP<\/text>/);
+furniture stairs-l S1 in stairwell fit margin 0.1 rotate 90 mirror x`);
+    expect(svg).toContain("rotate(90) scale(-1 1)");
+    // the label undoes the item transform around its own anchor
+    expect(svg).toMatch(/class="sx-fp-furn-text"[^>]*transform="translate\([^)]*\) scale\(-1 1\) rotate\(-90\)"[^>]*>UP<\/text>/);
+    expect(svg).not.toContain(`<text class="sx-fp-furn-label"`);
   });
 });
 

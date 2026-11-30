@@ -143,6 +143,48 @@ furniture spiral-stairs in hall at 4,3`);
     expect(r.items.map((i) => i.type)).toEqual(["stairs", "spiral-stairs"]);
     expect(r.errors).toHaveLength(0);
   });
+
+  it("validates the split, T and imperial stair footprints like any furniture", () => {
+    const clean = lay(`floorplan
+room foyer at 0,0 size 3x3
+room grand at 3,0 size 5x4
+room gallery at 8,0 size 4.2x4
+furniture stairs-split in foyer fit margin 0.2 rotate 90
+furniture stairs-t in grand fit margin 0.2
+furniture stairs-imperial in gallery fit margin 0.2`);
+    expect(clean.items.map((item) => [item.type, item.w, item.h])).toEqual([
+      ["stairs-split", 2.0, 2.4],
+      ["stairs-t", 4.0, 3.0],
+      ["stairs-imperial", 3.6, 3.4],
+    ]);
+    expect(clean.warnings).toEqual([]);
+
+    const crowded = lay(`floorplan
+room foyer at 0,0 size 2.6x2.6
+furniture stairs-split in foyer at 0.6,0.2 rotate 90
+furniture armchair in foyer at 2.0,1.0`);
+    expect(crowded.diagnostics.map((d) => d.code)).toEqual(
+      expect.arrayContaining(["floorplan/item-outside-room", "floorplan/item-collision"])
+    );
+  });
+
+  it("moves a room name off a bed without dropping its area", () => {
+    const r = lay(`floorplan
+room r "Bedroom 2" at 0,0 size 2.4x3
+furniture bed-double in r at 0.4,0.5`);
+    const [room] = r.rooms;
+    const [bed] = r.items;
+    expect(room?.tightLabel).toBe(true);
+    expect(room?.compactLabel).toBe(false);
+    expect(room?.labelY ?? Infinity).toBeLessThan(bed?.y ?? -Infinity);
+  });
+
+  it("warns that a two-way stair's own label is not drawn", () => {
+    const r = lay(`floorplan
+room hal at 0,0 size 3x3
+furniture stairs-split "Stairs" in hal fit margin 0.2`);
+    expect(r.diagnostics.map((d) => d.code)).toEqual(["floorplan/stair-label-ignored"]);
+  });
 });
 
 describe("floorplan layout — openings", () => {
