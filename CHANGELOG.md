@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.7] — 2026-11-29
+
+### Fixed
+
+- Mindmap labels that wrap onto several lines keep natural word spacing. Words
+  on a line now flow at their real glyph widths, so wide words no longer collide
+  and narrow words no longer drift apart. CJK text is measured at full width for
+  wrapping and node sizing (#119).
+
 ## [1.1.6] — 2026-10-29
 
 ### Fixed
