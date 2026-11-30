@@ -7,6 +7,7 @@ import type {
 } from "../../core/types";
 import { resolveMindmapTheme, type MindmapTokens } from "../../core/theme";
 import type { ResolvedTheme } from "../../core/theme";
+import { estimateTextWidth } from "../../core/text-metrics";
 import {
   svgRoot,
   group,
@@ -19,7 +20,7 @@ import {
 } from "../../core/svg";
 import { parseMindmap } from "./parser";
 import { layoutMindmap, lineHeightOf, UNDERLINE_GAP, underlineWidthFor } from "./layout";
-import { tokensToPlainText } from "./inline";
+import { tokensToPlainText, tokenWidth } from "./inline";
 import { modeOf } from "./modes";
 import { RING_GAP, wheelCenter, maxOrder } from "./futureswheel";
 import { circle as svgCircle } from "../../core/svg";
@@ -40,10 +41,8 @@ function paletteColor(theme: Theme, branchIndex: number): string {
 // ─── Inline-token rendering ──────────────────────────────────────────────
 //
 // Each `MindmapLabelLine` becomes one `<text>` element positioned at its
-// baseline y. The line's tokens are emitted as `<tspan>`s, each with its
-// own font-weight/style/fill and a measured x offset. Code tokens additionally
-// get a background `<rect>` drawn BEFORE the text element (rect list returned
-// separately so it renders under the tspans). Link tokens wrap in `<a>`.
+// baseline y. Text and links flow inline. Code backgrounds and checkboxes
+// are drawn separately and anchor the text at their estimated positions.
 
 interface LineRenderResult {
   textElement: string;
@@ -60,35 +59,39 @@ function renderLine(
   theme: Theme,
   editableLabel = false
 ): LineRenderResult {
+  // An explicit baseline keeps SVG rasterizers from carrying a fallback font
+  // across spans with different styles, while x can still advance naturally.
   const baselineY = cy + fontSize * 0.35;
 
-  // Build tspans AND decorations in sequence, tracking cursor.
   const tspans: string[] = [];
   const decorations: string[] = [];
-  let cursor = leftX;
+  let decorationX = leftX;
+  let textX: number | undefined = leftX;
 
   const emit = (tok: InlineToken, inheritedHref?: string) => {
     switch (tok.kind) {
       case "text": {
-        const w = measureToken(tok, fontSize);
+        const weight = tok.bold ? 700 : fontWeight;
         tspans.push(
-          tspan({
-            x: cursor,
+          el("tspan", {
+            x: textX,
             y: baselineY,
             fill: inheritedHref ? theme.linkColor : theme.text,
-            "font-weight": tok.bold ? 700 : fontWeight,
+            "font-weight": weight,
             "font-style": tok.italic ? "italic" : undefined,
             "text-decoration": inheritedHref ? "underline" : undefined,
-          }, tok.value)
+          }, escapeXml(tok.value))
         );
-        cursor += w;
+        textX = undefined;
+        decorationX += estimateTextWidth(tok.value, fontSize, { fontWeight: weight });
         break;
       }
       case "code": {
-        const w = measureToken(tok, fontSize);
-        // Background pill — sits under text
+        const w = tokenWidth(tok, fontSize);
+        // The code glyphs share the pill's anchor even if the preceding
+        // proportional text advances by more or less than its estimate.
         decorations.push(rect({
-          x: cursor,
+          x: decorationX,
           y: cy - fontSize * 0.6,
           width: w,
           height: fontSize * 1.2,
@@ -97,30 +100,28 @@ function renderLine(
           fill: theme.codeBg,
         }));
         tspans.push(
-          tspan({
-            x: cursor + 2,
+          el("tspan", {
+            x: decorationX + 2,
             y: baselineY,
             fill: theme.codeFg,
             "font-family": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
             "font-size": fontSize * 0.92,
-          }, tok.value)
+          }, escapeXml(tok.value))
         );
-        cursor += w;
+        decorationX += w;
+        textX = decorationX;
         break;
       }
       case "link": {
-        // Render inner tokens as if link-styled; wrap in <a>
-        const aStart = `<a href="${escapeXml(tok.href)}" target="_blank" rel="noopener">`;
         const innerStart = tspans.length;
         for (const inner of tok.value) emit(inner, tok.href);
-        // Wrap the inner tspans in <a>
         const innerTspans = tspans.splice(innerStart).join("");
-        tspans.push(aStart + innerTspans + "</a>");
+        tspans.push(el("a", { href: tok.href, target: "_blank", rel: "noopener" }, innerTspans));
         break;
       }
       case "checkbox": {
         const size = fontSize * 0.85;
-        const boxX = cursor;
+        const boxX = decorationX;
         const boxY = cy - size / 2;
         decorations.push(rect({
           x: boxX,
@@ -145,7 +146,8 @@ function renderLine(
             "stroke-linejoin": "round",
           }));
         }
-        cursor += size + fontSize * 0.25;
+        decorationX += size + fontSize * 0.25;
+        textX = decorationX;
         break;
       }
     }
@@ -153,6 +155,7 @@ function renderLine(
 
   for (const tok of line.tokens) emit(tok);
 
+  // Wrapping keeps the inter-word spaces in the token values.
   const textElement = el("text", {
     "font-family": fontFamily,
     "font-size": fontSize,
@@ -160,32 +163,6 @@ function renderLine(
     "data-sx-role": editableLabel ? "label" : undefined,
   }, tspans.join(""));
   return { textElement, decorations };
-}
-
-function measureToken(tok: InlineToken, fs: number): number {
-  switch (tok.kind) {
-    case "text":
-      return tok.value.length * fs * (tok.bold ? 0.62 : 0.58);
-    case "code":
-      return tok.value.length * fs * 0.62 + 4;
-    case "link": {
-      let w = 0;
-      for (const t of tok.value) w += measureToken(t, fs);
-      return w;
-    }
-    case "checkbox":
-      return fs * 0.85 + fs * 0.25;
-  }
-}
-
-// Manual tspan builder — svg.ts doesn't have one.
-function tspan(attrs: Record<string, string | number | undefined>, content: string): string {
-  const pairs: string[] = [];
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined) continue;
-    pairs.push(`${k}="${typeof v === "number" ? String(v) : escapeXml(String(v))}"`);
-  }
-  return `<tspan ${pairs.join(" ")}>${escapeXml(content)}</tspan>`;
 }
 
 // ─── Unified node renderer (markmap-style underline) ────────────────────
