@@ -219,19 +219,29 @@ interface Box {
  * depends on the part, so it is kept until the part's attributes are replaced —
  * placement rewrites `attrs` wholesale, so comparing identity is enough.
  */
-const symbolBoxCache = new WeakMap<CircuitComponent, { attrs: CircuitComponent["attrs"]; box: Box }>();
+type Segment = { a: PinAnchor; b: PinAnchor };
+const symbolGeometryCache = new WeakMap<CircuitComponent, {
+  attrs: CircuitComponent["attrs"]; box: Box; edges: Segment[];
+}>();
 
-function symbolBox(comp: CircuitComponent): Box {
-  const cached = symbolBoxCache.get(comp);
-  if (cached && cached.attrs === comp.attrs) return cached.box;
-  const box = measureSymbol(comp);
-  symbolBoxCache.set(comp, { attrs: comp.attrs, box });
-  return box;
+function symbolGeometry(comp: CircuitComponent) {
+  const cached = symbolGeometryCache.get(comp);
+  if (cached && cached.attrs === comp.attrs) return cached;
+  const geometry = { attrs: comp.attrs, ...measureSymbol(comp) };
+  symbolGeometryCache.set(comp, geometry);
+  return geometry;
 }
 
-function measureSymbol(comp: CircuitComponent): Box {
+function measureSymbol(comp: CircuitComponent): { box: Box; edges: Segment[] } {
   const sym = effectiveSymbolDef(comp.componentType, comp.attrs);
   const points: PinAnchor[] = [];
+  const edges: Segment[] = [];
+  const outline = (vertices: PinAnchor[]) => {
+    vertices.forEach((a, i) => {
+      const b = vertices[(i + 1) % vertices.length]!;
+      if (a.x === b.x || a.y === b.y) edges.push({ a, b });
+    });
+  };
   const add = (x: number, y: number) => points.push({ x, y });
   const svg = sym.svg(comp.label, comp.value, comp.attrs);
   for (const tag of svg.matchAll(/<(line|rect|circle|polygon|polyline|path|text)\b([^>]*)(?:>([^<]*)<\/text>)?/g)) {
@@ -240,7 +250,11 @@ function measureSymbol(comp: CircuitComponent): Box {
     if (tag[1] === "line") {
       add(n("x1"), n("y1")); add(n("x2"), n("y2"));
     } else if (tag[1] === "rect") {
-      add(n("x"), n("y")); add(n("x") + n("width"), n("y") + n("height"));
+      const x = n("x"), y = n("y"), right = x + n("width"), bottom = y + n("height");
+      add(x, y); add(right, bottom);
+      if (attrs.class === "schematex-circuit-body" && !attrs.rx && !attrs.ry) {
+        outline([{ x, y }, { x: right, y }, { x: right, y: bottom }, { x, y: bottom }]);
+      }
     } else if (tag[1] === "circle") {
       add(n("cx") - n("r"), n("cy") - n("r"));
       add(n("cx") + n("r"), n("cy") + n("r"));
@@ -270,20 +284,46 @@ function measureSymbol(comp: CircuitComponent): Box {
       }
     } else {
       const values = (attrs.points ?? "").trim().split(/[ ,]+/).map(Number);
-      for (let i = 0; i + 1 < values.length; i += 2) add(values[i]!, values[i + 1]!);
+      const vertices: PinAnchor[] = [];
+      for (let i = 0; i + 1 < values.length; i += 2) vertices.push({ x: values[i]!, y: values[i + 1]! });
+      points.push(...vertices);
+      if (tag[1] === "polygon" && attrs.class === "schematex-circuit-body") outline(vertices);
     }
   }
   if (!points.length) points.push(...Object.values(sym.anchors));
   return {
-    minX: Math.min(...points.map((p) => p.x)) - 1,
-    minY: Math.min(...points.map((p) => p.y)) - 1,
-    maxX: Math.max(...points.map((p) => p.x)) + 1,
-    maxY: Math.max(...points.map((p) => p.y)) + 1,
+    edges,
+    box: {
+      minX: Math.min(...points.map((p) => p.x)) - 1,
+      minY: Math.min(...points.map((p) => p.y)) - 1,
+      maxX: Math.max(...points.map((p) => p.x)) + 1,
+      maxY: Math.max(...points.map((p) => p.y)) + 1,
+    },
   };
 }
 
+function transformSymbolPoint(it: LaidOutComponent, p: PinAnchor): PinAnchor {
+  const local = it.mirrorX ? { x: it.length - p.x, y: p.y } : rotatePt(p, it.rotation);
+  return { x: it.x + local.x, y: it.y + local.y };
+}
+
+/** Does this wire share ink with an outline rather than just meeting it? */
+function followsOutline(item: LaidOutComponent, from: PinAnchor, to: PinAnchor): boolean {
+  const vertical = from.x === to.x;
+  if (!vertical && from.y !== to.y) return false;
+  const axis = vertical ? "x" : "y";
+  const along = vertical ? "y" : "x";
+  return symbolGeometry(item.component).edges.some(edge => {
+    const a = transformSymbolPoint(item, edge.a);
+    const b = transformSymbolPoint(item, edge.b);
+    return a[axis] === from[axis] && b[axis] === from[axis] &&
+      Math.min(Math.max(a[along], b[along]), Math.max(from[along], to[along])) >
+      Math.max(Math.min(a[along], b[along]), Math.min(from[along], to[along]));
+  });
+}
+
 export function boxOf(it: LaidOutComponent, pad = 10): Box {
-  const b = symbolBox(it.component);
+  const b = symbolGeometry(it.component).box;
   const corners = [
     { x: b.minX, y: b.minY }, { x: b.maxX, y: b.minY },
     { x: b.minX, y: b.maxY }, { x: b.maxX, y: b.maxY },
@@ -370,7 +410,7 @@ function terminalLeads(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST
 
 /** Reserve terminal leads as well as bodies, so an earlier net cannot fence in a pin. */
 function routerFor(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST["pinMap"]>, route = obstacleFreeRoute) {
-  const bodies = items.map((item) => ({ item, box: boxOf(item, 0) }));
+  const bodies = items.map(item => ({ item, box: boxOf(item, 0) }));
   const boxes = bodies.filter(({ item }) => item.component.componentType !== "wire").map(({ box: b }) =>
     ({ left: b.minX - BODY_CLEARANCE, right: b.maxX + BODY_CLEARANCE,
       top: b.minY - BODY_CLEARANCE, bottom: b.maxY + BODY_CLEARANCE }));
@@ -404,14 +444,17 @@ function routerFor(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST["pi
     const candidates: PinAnchor[][] = [];
     // A straight connection may leave its own terminal without an artificial
     // dogleg. Only its endpoint bodies get this exception, and the wire must
-    // still stay outside the actual symbol on both ends.
+    // still stay outside the actual symbol on both ends. Bounds include pin
+    // leads: crossing an exterior lead is distinct from sharing a body stroke.
     const hasEndpoint = (item: LaidOutComponent) => Object.entries(pinMap[item.component.id] ?? {})
       .some(([pin, owner]) => owner === net && [from, to].some(p =>
         item.anchors[pin]?.x === p.x && item.anchors[pin]?.y === p.y));
     if ((from.x === to.x || from.y === to.y) && clearsWires(from, to) &&
       !junctionBoxes.some(box => intersectsBox(from, to, box)) &&
       bodies.every(({item, box: b}) => {
-        const pad = hasEndpoint(item) ? -1 : BODY_CLEARANCE;
+        const endpoint = hasEndpoint(item);
+        if (endpoint && followsOutline(item, from, to)) return false;
+        const pad = endpoint ? -1 : BODY_CLEARANCE;
         return !intersectsBox(from, to, {left: b.minX - pad, right: b.maxX + pad,
           top: b.minY - pad, bottom: b.maxY + pad});
       })) candidates.push([from, to]);
@@ -1137,6 +1180,7 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
       // to the same coordinate, so they stacked into a column and read as a
       // series pair rather than as two independent pull-ups.
       let anchor: PinAnchor | undefined;
+      let anchorHost: LaidOutComponent | undefined;
       for (const p of allPins) {
         if (p.net !== signalPin[1] || p.compId === comp.id) continue;
         const host = placed.get(p.compId);
@@ -1144,6 +1188,7 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
         const exact = host.anchors[p.pinName];
         if (exact) {
           anchor = exact;
+          anchorHost = host;
           break;
         }
       }
@@ -1159,10 +1204,15 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
         x: LEFT_MARGIN + layers.length * LAYER_W,
         y: TOP_MARGIN,
       };
-      const x = base.x + nth * spacing(comp).width;
       const sym = effectiveSymbolDef(comp.componentType, comp.attrs);
       const y = toGround ? base.y + clearance + TERMINAL_LEAD : base.y - clearance - TERMINAL_LEAD - sym.length;
-      reserve(upright(comp, toGround ? signalPin[0] : supplyPin[0], x, y));
+      // Keep a pin's dedicated return on its exposed side. Reserving it in
+      // the same column would move it across the symbol when the bounds overlap.
+      const dedicatedReturn = toGround && allPins.filter(p => p.net === signalPin[1]).length === 2;
+      const side = dedicatedReturn && anchorHost && followsOutline(anchorHost, base, { x: base.x, y })
+        ? Math.sign(base.x - anchorHost.x - anchorHost.length / 2) : 0;
+      const x = base.x + side * (TERMINAL_LEAD + BODY_CLEARANCE) + (side || 1) * nth * spacing(comp).width;
+      reserve(upright(comp, toGround ? signalPin[0] : supplyPin[0], x, y), side || 1);
     }
 
     // Closed islands share only supply/return nets with the rest of the drawing.
@@ -1395,8 +1445,6 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
   const upright = (comp: CircuitComponent, topPin: string, x: number, y: number) => placeUpright(ast, comp, topPin, x, y);
   // ── 6. Route ordinary nets ──────────────────────────────────────
   const routes: RoutedWire[] = [];
-  // Pins on a symbol boundary may run along that boundary; inflating it
-  // sent collector routes down through the emitter on the same symbol edge.
   const physicalNets = new Set((ast.buses ?? []).flatMap(bus => bus.nets));
   const routingItems = items.filter((it) => !railOnly.includes(it.component) ||
     pinEntriesOf(ast, it.component).some(([, net]) => !busNets.has(net) || physicalNets.has(net)));
@@ -1417,6 +1465,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
 
   let routedNets = 0;
   const orderedNets = [...netPins].sort(([a], [b]) => Number(physicalNets.has(b)) - Number(physicalNets.has(a)));
+  const netIds = ast.nets.map(n => n.id);
   for (const [net, pins] of orderedNets) {
     if (pins.length < 2) continue;
     routedNets++;
@@ -1452,6 +1501,20 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
       continue;
     }
     const sorted = [...pins].sort((a, b) => a.pt.x - b.pt.x);
+    let clearJunction: ((join: PinAnchor) => boolean) | undefined;
+    const junctionClear = (join: PinAnchor) => {
+      if (!clearJunction) {
+        const foreignPins = allPins.filter(pin => pin.net !== net)
+          .flatMap(pin => placed.get(pin.compId)?.anchors[pin.pinName] ?? []);
+        const foreignSegments = routes.filter(route => routeNet(route.netId, netIds) !== net)
+          .flatMap(route => route.points.slice(1).map((b, i) => ({ a: route.points[i]!, b })));
+        clearJunction = point => foreignPins.every(p =>
+          Math.hypot(p.x - point.x, p.y - point.y) > LABEL_GUTTER) && foreignSegments.every(({ a, b }) =>
+          Math.hypot(point.x - Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), point.x)),
+            point.y - Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), point.y))) > LABEL_GUTTER);
+      }
+      return clearJunction(join);
+    };
     const throughCandidates = sorted.filter((pin) => {
       const host = placed.get(pin.compId)!;
       return signalComps.includes(host.component) && host.rotation % 180 === 0 &&
@@ -1477,8 +1540,18 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
         const x = through.length === 1 ? through[0]!.pt.x : Math.max(lo, Math.min(hi, pin.pt.x));
         const join = [{ x, y }, ...attachments.flatMap((r) => r.points)].sort((a, b) =>
           Math.abs(a.x - pin.pt.x) + Math.abs(a.y - pin.pt.y) - Math.abs(b.x - pin.pt.x) - Math.abs(b.y - pin.pt.y))[0]!;
-        junctions.push(join);
-        attachments.push({ netId: `${net}.${pin.compId}`, points: routeSignal(pin.pt, join, [...routes, ...attachments], net) });
+        const points = routeSignal(pin.pt, join, [...routes, ...attachments], net);
+        // Avoid marking a terminal as the junction when the detour for a
+        // flush pin has already reached the straight run at an earlier point.
+        const approach = points.at(-2);
+        const onRun = approach && approach.y === y && approach.x > lo && approach.x < hi && join.y === y;
+        if (onRun && followsOutline(placed.get(pin.compId)!, pin.pt, join) && junctionClear(approach)) {
+          points.pop();
+          junctions.push(approach);
+        } else {
+          junctions.push(join);
+        }
+        attachments.push({ netId: `${net}.${pin.compId}`, points });
       }
       routes.push({ netId: net, points: [{ x: lo, y }, { x: hi, y }],
         junctions: sorted.length > 2 ? junctions : undefined });
@@ -1500,14 +1573,6 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
     // spine can land beyond a shunt's opposite terminal and obscure which
     // side is connected. Attach each remaining pin to the routed tree itself.
     const distance = (a: PinAnchor, b: PinAnchor) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-    const foreignPins = allPins.filter(pin => pin.net !== net)
-      .flatMap(pin => placed.get(pin.compId)?.anchors[pin.pinName] ?? []);
-    const foreignSegments = routes.filter(route => routeNet(route.netId, ast.nets.map(n => n.id)) !== net)
-      .flatMap(route => route.points.slice(1).map((b, i) => ({a: route.points[i]!, b})));
-    const clearJunction = (join: PinAnchor) => foreignPins.every(p =>
-      Math.hypot(p.x - join.x, p.y - join.y) > LABEL_GUTTER) && foreignSegments.every(({a, b}) =>
-      Math.hypot(join.x - Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), join.x)),
-        join.y - Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), join.y))) > LABEL_GUTTER);
     let tree: RoutedWire[] = [];
     try {
       const pair = sorted.flatMap((pin, i) => sorted.slice(i + 1).map(other => ({pin, other})))
@@ -1524,7 +1589,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
               item.anchors[name]?.x === join.x && item.anchors[name]?.y === join.y)) return true;
             const box = boxOf(item, BODY_CLEARANCE);
             return join.x <= box.minX || join.x >= box.maxX || join.y <= box.minY || join.y >= box.maxY;
-          })).filter(clearJunction).map(join => ({pin, join}));
+          })).filter(junctionClear).map(join => ({pin, join}));
         }))).sort((a, b) => distance(a.pin.pt, a.join) - distance(b.pin.pt, b.join));
         const unique = choices.filter((c, i) => choices.findIndex(other => other.pin === c.pin &&
           other.join.x === c.join.x && other.join.y === c.join.y) === i).slice(0, 4);
@@ -1551,7 +1616,6 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
     let bestTree = tree;
     // The nets routed so far are the same under every trunk option, so they are
     // measured once here rather than re-walked for each candidate channel.
-    const netIds = ast.nets.map(n => n.id);
     const drawn = routeSegments(routes, netIds).segments;
     let bestCost = tree.length ? measureRouting(tree, netIds, { baseline: drawn }).cost : Infinity;
     const ends = terminalLeads(routingItems, pinMap).filter(lead => lead.net === net)
@@ -1563,7 +1627,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
       for (const channel of channels) {
         const taps = sorted.map(pin => ({...pin.pt, [axis]: channel}));
         const extremities = [...taps].sort((a, b) => a[other] - b[other]);
-        if (!taps.every(clearJunction)) continue;
+        if (!taps.every(junctionClear)) continue;
         try {
           const trunk = routeSignal(extremities[0]!, extremities[extremities.length - 1]!, routes, net);
           // Every projected junction must actually lie on the trunk.

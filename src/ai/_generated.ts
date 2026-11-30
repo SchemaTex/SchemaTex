@@ -366,7 +366,7 @@ export const EXAMPLES: readonly GeneratedExample[] = [
     "slug": "circuit-opamp-inverting-amplifier",
     "diagram": "circuit",
     "title": "Inverting op-amp amplifier",
-    "description": "A practical inverting op-amp stage rendered from a SPICE-style netlist with feedback and input resistors, split supply rails, and a labelled output node.",
+    "description": "An inverting op-amp signal stage rendered from a SPICE-style netlist with feedback and input resistors.",
     "standard": "IEEE 315",
     "tags": [
       "op-amp",
@@ -377,8 +377,8 @@ export const EXAMPLES: readonly GeneratedExample[] = [
     ],
     "complexity": 2,
     "featured": false,
-    "dsl": "circuit \"Inverting Op-Amp (netlist)\" netlist\nVin vin 0 AC1V\nRin vin inv 10k\nRf out inv 100k\nU1 noninv inv out type=opamp label=\"U1 TL072\"\nRbias noninv 0 10k\nVp vcc 0 +12V\nVn vee 0 -12V",
-    "notes": "## Scenario\n\nAn analog engineer documents a standard inverting gain stage before moving to PCB layout. The two resistors make the gain visible in the schematic: `Rf / Rin = 10`, so the output is an inverted, amplified version of the input.\n\n## Annotation key\n\n- `type=opamp` selects the three-pin op-amp symbol in netlist mode.\n- `Rin` and `Rf` are ordinary SPICE-style resistor lines.\n- `noninv`, `inv`, and `out` are named nets, not pixel coordinates.\n\n## How to read\n\nThe input signal enters through `Rin` into the inverting input. `Rf` feeds the output back to the same node, closing the negative feedback loop. The non-inverting input is tied to ground through `Rbias`, giving the stage a stable reference."
+    "dsl": "circuit \"Inverting Op-Amp (netlist)\" netlist\nVin vin 0 type=ac value=\"1 V\"\nRin vin inv 10k\nRf out inv 100k\nU1 noninv inv out type=opamp label=\"U1 TL072\"\nRbias noninv 0 10k",
+    "notes": "## Scenario\n\nAn analog engineer documents a standard inverting gain stage before moving to PCB layout. The two resistors make the gain visible in the schematic: `Rf / Rin = 10`, so the output is an inverted, amplified version of the input.\n\n## Annotation key\n\n- `type=opamp` selects the three-pin signal representation of the op-amp, with its supply connections omitted.\n- `Rin` and `Rf` are ordinary SPICE-style resistor lines.\n- `noninv`, `inv`, and `out` are named nets, not pixel coordinates.\n\n## How to read\n\nThe input signal enters through `Rin` into the inverting input. `Rf` feeds the output back to the same node, closing the negative feedback loop. The non-inverting input is tied to ground through `Rbias`, giving the stage a stable reference."
   },
   {
     "slug": "circuit-pullup-orientation-hint",
