@@ -111,7 +111,7 @@ O catálogo abrange uso residencial, comercial e de terreno (tamanhos padrão pa
 | Varejo / armazém | `shelving` `checkout` `clothing-rack` `fitting-room` `pallet-rack` `loading-dock` `forklift` |
 | Salão / academia | `salon-chair` `shampoo-bowl` `manicure-table` `treadmill` `weight-bench` `power-rack` `yoga-mat` |
 | Restaurante / cozinha comercial | `booth` `prep-table` `range` `walk-in` `commercial-sink` `fryer` |
-| Escadas / estrutural | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `elevator` `column` |
+| Escadas / estrutural | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `stairs-split` `stairs-t` `stairs-imperial` `elevator` `column` |
 | Terreno / externo | `tree` `car` |
 
 **Assentos automáticos** estão incorporados: `round-table-8` desenha 8 cadeiras na sua circunferência (60″ superior; `round-table-10` usa 72″), `dining-table` / `banquet-table` / `conference-table` acomodam ambas as bordas longas a uma cadeira por 0,65 m, `head-table` acomoda um lado voltado para o cômodo, `manicure-table` acomoda um cliente e uma cadeira de técnico, e `row-chairs` coloca uma fileira de teatro a 0,55 m de distância. `rug`, `dance-floor`, `yoga-mat`, `counter`, `island`, `wall-cabinet`, `range-hood` e `ceiling-fan` são subpiso/teto — outros móveis podem se sobrepor a eles sem aviso de colisão.
@@ -128,6 +128,8 @@ Cadeiras extras sem nome ficam vazias; nomes extras além da contagem de cadeira
 `tree` e `car` são dimensionados para áreas externas (disco de copa, pegada de vaga de estacionamento), então uma **planta de terreno** é simplesmente zonas ladrilhadas como cômodos adjacentes — jardim frontal, pegada da casa, entrada, jardim dos fundos — com árvores e carros estacionados colocados por cima.
 
 **Escadas** seguem as convenções de desenho: linhas de espelho a 0,28 m (11″), uma seta de direção começando no degrau mais baixo rotulada `UP` (dê ao item um rótulo `"DN"` para um lance descendente), e a linha de corte em zigue-zague a 45° no plano de corte imaginário de 1,2 m, com degraus tracejados além. `stairs` é um lance reto (oriente com `size`/`rotate`), `stairs-l` vira 90° sobre um patamar, `stairs-u` retorna 180°, `spiral-stairs` é um círculo com degraus radiais e um polo central.
+
+Acrescente `up` (padrão), `down` ou `both` após a escada para desenhá-la a partir do pavimento mostrado: no pavimento mais baixo subindo, no último descendo sem linha de corte e num pavimento intermediário nos dois sentidos com linha de corte dupla. `stairs-split` é uma entrada de meio-nível com um lance que sobe e outro que desce lado a lado; `stairs-t` e `stairs-imperial` são escadas bifurcadas.
 
 ---
 

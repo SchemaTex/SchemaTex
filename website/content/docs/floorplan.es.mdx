@@ -111,7 +111,7 @@ El catálogo abarca trabajos residenciales, comerciales y de terreno (los tamañ
 | Retail / almacén | `shelving` `checkout` `clothing-rack` `fitting-room` `pallet-rack` `loading-dock` `forklift` |
 | Salón / gimnasio | `salon-chair` `shampoo-bowl` `manicure-table` `treadmill` `weight-bench` `power-rack` `yoga-mat` |
 | Restaurante / cocina comercial | `booth` `prep-table` `range` `walk-in` `commercial-sink` `fryer` |
-| Escaleras / estructural | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `elevator` `column` |
+| Escaleras / estructural | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `stairs-split` `stairs-t` `stairs-imperial` `elevator` `column` |
 | Terreno / exterior | `tree` `car` |
 
 **El asiento automático** está integrado: `round-table-8` dibuja 8 sillas en su circunferencia (mesa de 60″; `round-table-10` usa 72″), `dining-table` / `banquet-table` / `conference-table` asientan ambos bordes largos a una silla por cada 0.65 m, `head-table` asienta un lado mirando hacia la habitación, `manicure-table` asienta a un cliente y una silla de técnico, y `row-chairs` coloca una tira de teatro a 0.55 m de paso. `rug`, `dance-floor`, `yoga-mat`, `counter`, `island`, `wall-cabinet`, `range-hood` y `ceiling-fan` son superficies inferiores/superiores — otros muebles pueden superponerse con ellas sin advertencia de colisión.
@@ -128,6 +128,8 @@ Las sillas extra sin nombre quedan vacías; los nombres extra que superan el con
 `tree` y `car` tienen tamaño para exteriores (disco de copa de árbol, huella de plaza de aparcamiento), por lo que un **plano de terreno** son simplemente zonas ordenadas como habitaciones adyacentes — jardín delantero, huella de la casa, entrada de vehículos, jardín trasero — con árboles y coches aparcados colocados encima.
 
 **Las escaleras** siguen las convenciones de dibujo: líneas de peldaño a 0.28 m (11″), una flecha de dirección comenzando en el peldaño más bajo etiquetada `UP` (dar al elemento una etiqueta `"DN"` para un tramo descendente), y la línea de corte en zigzag a 45° en el plano de corte imaginario de 4 pies, con peldaños punteados más allá. `stairs` es un tramo recto (orientado con `size`/`rotate`), `stairs-l` gira 90° sobre un rellano, `stairs-u` vuelve 180°, `spiral-stairs` es un círculo con peldaños radiales y un poste central.
+
+Añada `up` (por defecto), `down` o `both` tras la escalera para dibujarla desde la planta que muestra el plano: en la planta más baja subiendo, en la última bajando sin línea de corte y en una planta intermedia en ambos sentidos con doble línea de corte. `stairs-split` es una entrada a medio nivel con un tramo que sube y otro que baja lado a lado; `stairs-t` y `stairs-imperial` son escaleras bifurcadas.
 
 ---
 
