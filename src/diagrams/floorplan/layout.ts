@@ -32,6 +32,8 @@ import type {
   ZoneGeom,
 } from "./types";
 import { FLOORPLAN_SYMBOLS } from "./catalog";
+import { estimateTextWidth } from "../../core/text-metrics";
+import { STAIR_TYPES, stairPrintsTwoDirections } from "./stairs";
 import { finalizeEvacuationLayout } from "./evacuation";
 import { finalizeStageplotLayout } from "./stageplot";
 
@@ -501,8 +503,111 @@ function rectIntersectionArea(
     Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY));
 }
 
+type Box = { minX: number; minY: number; maxX: number; maxY: number };
+
+/** Clear floor, meters, between a moved room label's halo and symbols, door swings and walls. */
+const LABEL_CLEARANCE = 0.08;
+/** Room-label halo (half its 3 px stroke), meters: a line that close to the text is masked. */
+const LABEL_HALO = 1.5 / FLOORPLAN_CONST.scale;
+
+/**
+ * How a room label is set: `normal` is the usual name over area; the others
+ * are the small type a label takes when it moves off a symbol — name over
+ * area, `inline` name and area on one line, or the name alone.
+ */
+type RoomLabelFormat = "normal" | "two-line" | "inline" | "name";
+
+/**
+ * Painted extent, meters, of a room label anchored at (x, y). Baselines and
+ * type sizes mirror the renderer (px at the default scale); glyphs rise 0.74
+ * of the type size and, when the text has descending letters, drop 0.22.
+ * Escape plans set every name at 12.5 px.
+ */
+function roomLabelBox(room: RoomBox, format: RoomLabelFormat, evacuation: boolean, x: number, y: number): Box {
+  const s = FLOORPLAN_CONST.scale;
+  const normal = format === "normal";
+  const nameFs = evacuation ? 12.5 : !normal ? 10.5 : room.labelRole === "primary" ? 18 : room.labelRole === "secondary" ? 11 : 13.5;
+  const weight = evacuation || !normal ? 600 : room.labelRole === "primary" ? 750 : room.labelRole === "secondary" ? 500 : 600;
+  const nameW = estimateTextWidth(room.label, nameFs, { fontWeight: weight });
+  const areaFs = normal ? 11 : 9.5;
+  const areaW = estimateTextWidth(room.areaText, areaFs);
+  const descends = (text: string) => DESCENDER_RE.test(text);
+  const lines: Array<{ baseline: number; fs: number; w: number; descends: boolean }> =
+    format === "normal" ? [{ baseline: -3, fs: nameFs, w: nameW, descends: descends(room.label) }, { baseline: 13, fs: areaFs, w: areaW, descends: descends(room.areaText) }]
+    : format === "two-line" ? [{ baseline: -1.5, fs: nameFs, w: nameW, descends: descends(room.label) }, { baseline: 9.5, fs: areaFs, w: areaW, descends: descends(room.areaText) }]
+    : format === "inline" ? [{ baseline: 3.8, fs: nameFs, w: nameW + INLINE_AREA_GAP + areaW, descends: descends(room.label + room.areaText) }]
+    : [{ baseline: 3.8, fs: nameFs, w: nameW, descends: descends(room.label) }];
+  const halfW = Math.max(...lines.map((line) => line.w)) / 2 / s;
+  return {
+    minX: x - halfW,
+    maxX: x + halfW,
+    minY: y + Math.min(...lines.map((line) => line.baseline - 0.74 * line.fs)) / s,
+    maxY: y + Math.max(...lines.map((line) => line.baseline + (line.descends ? 0.22 : 0) * line.fs)) / s,
+  };
+}
+
+/** Letters that drop below the baseline (Latin, plus every non-Latin script to be safe). */
+const DESCENDER_RE = /[gjpqyQ(),;_[\]{}|/@$\u00c0-\uffff]/;
+
+/** Gap, px, between a room name and its area set on one line. */
+export const INLINE_AREA_GAP = 5;
+
+/** Distance between two boxes; negative is the depth of their overlap. */
+function boxDistance(a: Box, b: Box): number {
+  const dx = Math.max(b.minX - a.maxX, a.minX - b.maxX);
+  const dy = Math.max(b.minY - a.maxY, a.minY - b.maxY);
+  if (dx < 0 && dy < 0) return Math.max(dx, dy);
+  if (dx < 0) return dy;
+  if (dy < 0) return dx;
+  return Math.hypot(dx, dy);
+}
+
+/** Distance from a box to a convex polygon; negative is the depth of their overlap. */
+function polygonDistance(box: Box, polygon: Array<[number, number]>): number {
+  const corners: Array<[number, number]> = [[box.minX, box.minY], [box.maxX, box.minY], [box.maxX, box.maxY], [box.minX, box.maxY]];
+  const depth = obbPenetration(corners, polygon);
+  if (depth > 0) return -depth;
+  let best = Infinity;
+  for (const [px, py] of polygon) {
+    best = Math.min(best, boxDistance(box, { minX: px, maxX: px, minY: py, maxY: py }));
+  }
+  for (const [i, [ax, ay]] of polygon.entries()) {
+    const next = polygon[(i + 1) % polygon.length];
+    if (!next) continue;
+    const [bx, by] = next;
+    const lengthSq = (bx - ax) ** 2 + (by - ay) ** 2;
+    for (const [cx, cy] of corners) {
+      const t = lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((cx - ax) * (bx - ax) + (cy - ay) * (by - ay)) / lengthSq));
+      best = Math.min(best, Math.hypot(cx - (ax + t * (bx - ax)), cy - (ay + t * (by - ay))));
+    }
+  }
+  return best;
+}
+
+/** Visible interior inset of one side of a room part: half its wall's thickness. */
+function sideInset(part: RectM, side: WallSide, walls: WallGeom[]): number {
+  const vertical = side === "east" || side === "west";
+  const along = side === "west" ? part.x : side === "east" ? part.x + part.w : side === "north" ? part.y : part.y + part.h;
+  const lo = vertical ? part.y : part.x;
+  const hi = vertical ? part.y + part.h : part.x + part.w;
+  let inset = 0;
+  for (const wall of walls) {
+    if (wall.vertical !== vertical || Math.abs(wall.along - along) > 1e-6) continue;
+    if (wall.hi <= lo + 1e-6 || wall.lo >= hi - 1e-6) continue;
+    inset = Math.max(inset, wall.thickness / 2);
+  }
+  return inset;
+}
+
 /** Choose a stable, readable room-label anchor that avoids placed furniture. */
-function placeRoomLabels(rooms: RoomBox[], items: ItemGeom[], openings: OpeningGeom[], zones: ZoneGeom[]): void {
+function placeRoomLabels(
+  rooms: RoomBox[],
+  items: ItemGeom[],
+  openings: OpeningGeom[],
+  zones: ZoneGeom[],
+  walls: WallGeom[],
+  evacuation: boolean
+): void {
   const itemBoxes = items.map((item) => {
     const envelope = FLOORPLAN_SYMBOLS[item.type].envelope ?? [0, 0, 0, 0];
     const labelClearance: [number, number, number, number] = [
@@ -586,7 +691,157 @@ function placeRoomLabels(rooms: RoomBox[], items: ItemGeom[], openings: OpeningG
     }
     room.labelX = best?.x ?? part.x + part.w / 2;
     room.labelY = best?.y ?? part.y + part.h / 2;
+
+    // A label that would cover a symbol (typically a stair fitted into its
+    // stairwell) moves to free floor, measured as rendered against every
+    // symbol, door swing, zone caption and wall.
+    const chosen = { minX: room.labelX - labelW / 2, maxX: room.labelX + labelW / 2, minY: room.labelY - labelH / 2, maxY: room.labelY + labelH / 2 };
+    const covered = itemBoxes.reduce((sum, { item, box: itemBox }) =>
+      item.roomId === room.id && !LABEL_SURFACE_TYPES.has(item.type) ? sum + rectIntersectionArea(chosen, itemBox) : sum, 0);
+    if (covered <= 0.35 * labelW * labelH) continue;
+    // The text and its halo stay inside the wall faces: a halo may mask a
+    // thin line, but must not bite into solid poché.
+    const interior = {
+      minX: part.x + sideInset(part, "west", walls) + LABEL_HALO,
+      maxX: part.x + part.w - sideInset(part, "east", walls) - LABEL_HALO,
+      minY: part.y + sideInset(part, "north", walls) + LABEL_HALO,
+      maxY: part.y + part.h - sideInset(part, "south", walls) - LABEL_HALO,
+    };
+    const symbols = items
+      .filter((item) => item.floor === room.floor && !LABEL_SURFACE_TYPES.has(item.type))
+      .map((item) => rotatedAabb(item.x, item.y, item.w, item.h, item.rotate, FLOORPLAN_SYMBOLS[item.type].envelope ?? [0, 0, 0, 0]));
+    const swings = openings.flatMap((opening) => rooms[opening.owner]?.floor === room.floor ? doorSwingSectors(opening) : []);
+    const zoneBoxes = zoneLabelBoxes.filter((zone) => zone.roomId === room.id).map((zone) => zone.box);
+    /**
+     * Distance from the text's halo to the nearest linework: negative where
+     * the halo reaches a line, below -LABEL_HALO where the text crosses it.
+     */
+    const clearance = (box: Box): number => Math.min(
+      box.minX - interior.minX, interior.maxX - box.maxX, box.minY - interior.minY, interior.maxY - box.maxY,
+      ...symbols.map((symbol) => boxDistance(box, symbol) - LABEL_HALO),
+      ...swings.map((sector) => polygonDistance(box, sector) - LABEL_HALO),
+      ...zoneBoxes.map((zone) => boxDistance(box, zone) - LABEL_HALO),
+    );
+    // escape plans print room names without areas
+    const formats: RoomLabelFormat[] = evacuation
+      ? ["name"]
+      : room.compactLabel ? ["two-line", "inline", "name"] : ["normal", "two-line", "inline", "name"];
+    const centre = { x: part.x + part.w / 2, y: part.y + part.h / 2 };
+    const spots = formats.flatMap((format) => {
+      const local = roomLabelBox(room, format, evacuation, 0, 0);
+      const x0 = interior.minX - local.minX;
+      const x1 = interior.maxX - local.maxX;
+      const y0 = interior.minY - local.minY;
+      const y1 = interior.maxY - local.maxY;
+      if (x0 > x1 + 1e-9 || y0 > y1 + 1e-9) return [];
+      const steps = 24;
+      const found: Array<{ format: RoomLabelFormat; x: number; y: number; clear: number; d: number }> = [];
+      for (let iy = 0; iy <= steps; iy++) {
+        for (let ix = 0; ix <= steps; ix++) {
+          const x = x0 + ((x1 - x0) * ix) / steps;
+          const y = y0 + ((y1 - y0) * iy) / steps;
+          const box = { minX: x + local.minX, maxX: x + local.maxX, minY: y + local.minY, maxY: y + local.maxY };
+          found.push({ format, x, y, clear: clearance(box), d: Math.hypot(x - centre.x, y - centre.y) });
+        }
+      }
+      return found;
+    });
+    // Formats that keep the area go first: the earliest format that has a
+    // spot with the full clearance, then with half of it, at the spot nearest
+    // the room's centre; then the clearest spot of any of them where the
+    // text touches nothing. Only then the name alone, in the same passes.
+    type Spot = (typeof spots)[number];
+    const rank = (s: Spot) => formats.indexOf(s.format);
+    const nearest = (a: Spot, b: Spot) => rank(a) - rank(b) || a.d - b.d;
+    const clearest = (a: Spot, b: Spot) => Math.round(b.clear * 100) - Math.round(a.clear * 100) || nearest(a, b);
+    const withArea: RoomLabelFormat[] = formats.filter((format) => format !== "name");
+    const nameOnly: RoomLabelFormat[] = formats.filter((format) => format === "name");
+    const passes = [withArea, nameOnly].flatMap((group) => [
+      { group, min: LABEL_CLEARANCE, order: nearest },
+      { group, min: LABEL_CLEARANCE / 2, order: nearest },
+      { group, min: 0, order: clearest },
+    ]);
+    let spot = passes.map(({ group, min, order }) =>
+      spots.filter((s) => group.includes(s.format) && s.clear >= min).sort(order)[0]
+    ).find((s) => s !== undefined);
+    if (!spot) {
+      // Otherwise the small-type spot farthest from any line (formats that
+      // keep the area win ties within 1 cm), provided its text at most
+      // touches a line, which its halo then masks.
+      spot = spots.filter((s) => s.format !== "normal").sort(clearest)[0];
+      if (!spot || spot.clear < -LABEL_HALO) {
+        // Nowhere to put it but across the treads: a room that its stair fills
+        // is named by the stair symbol itself, so the room name yields. Escape
+        // plans keep it — there a stair's name is wayfinding.
+        const underLabel = items.filter((item) => item.roomId === room.id && !LABEL_SURFACE_TYPES.has(item.type) &&
+          rectIntersectionArea(chosen, rotatedAabb(item.x, item.y, item.w, item.h, item.rotate, [0, 0, 0, 0])) > 0);
+        if (!evacuation && underLabel.length > 0 && underLabel.every((item) => STAIR_TYPES.has(item.type))) {
+          room.labelYields = true;
+        }
+        continue;
+      }
+    }
+    room.labelX = spot.x;
+    room.labelY = spot.y;
+    room.tightLabel = spot.format !== "normal";
+    room.compactLabel = spot.format === "name";
+    room.inlineArea = spot.format === "inline";
   }
+}
+
+/**
+ * Whether an upright label centred on a point of item `index`'s own drawing
+ * (local meters, before the item's rotate/mirror) stands on free floor: inside
+ * the visible interior of its room, clear of other furniture, hinged-door
+ * swings and room names. Stairs use it to put UP/DN where the reader stands.
+ */
+export function freeFloorSpot(
+  lay: Pick<FloorplanLayoutResult, "rooms" | "walls" | "items" | "openings">,
+  index: number
+): (local: [number, number], w: number, h: number) => boolean {
+  const item = lay.items[index];
+  if (!item) return () => false;
+  const room = lay.rooms.find((candidate) => candidate.id === item.roomId && candidate.floor === item.floor);
+  const rad = (item.rotate * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const blockers = [
+    ...lay.items.flatMap((other, i) => {
+      if (i === index || other.floor !== item.floor || LABEL_SURFACE_TYPES.has(other.type)) return [];
+      return [rotatedAabb(other.x, other.y, other.w, other.h, other.rotate, FLOORPLAN_SYMBOLS[other.type].envelope ?? [0, 0, 0, 0])];
+    }),
+    ...lay.openings.flatMap((opening) => lay.rooms[opening.owner]?.floor !== item.floor ? [] : doorSwingSectors(opening).map((sector) => ({
+      minX: Math.min(...sector.map(([x]) => x)),
+      maxX: Math.max(...sector.map(([x]) => x)),
+      minY: Math.min(...sector.map(([, y]) => y)),
+      maxY: Math.max(...sector.map(([, y]) => y)),
+    }))),
+    ...lay.rooms.flatMap((other) => {
+      if (other.floor !== item.floor || other.nolabel || other.labelYields || other.labelX === undefined || other.labelY === undefined) return [];
+      const fs = (other.tightLabel ? 10.5 : 13.5) / FLOORPLAN_CONST.scale;
+      const areaW = other.inlineArea ? (INLINE_AREA_GAP + estimateTextWidth(other.areaText, 9.5)) / FLOORPLAN_CONST.scale : 0;
+      const halfW = (estimateTextWidth(other.label, fs, { fontWeight: 600 }) + areaW) / 2 + 0.05;
+      const halfH = other.compactLabel || other.inlineArea ? fs : fs * 1.8;
+      return [{ minX: other.labelX - halfW, maxX: other.labelX + halfW, minY: other.labelY - halfH, maxY: other.labelY + halfH }];
+    }),
+  ];
+  return ([lx, ly], w, h) => {
+    if (!room) return false;
+    let dx = lx - item.w / 2;
+    let dy = ly - item.h / 2;
+    if (item.mirror === "x") dx = -dx;
+    if (item.mirror === "y") dy = -dy;
+    const x = item.x + item.w / 2 + dx * cos - dy * sin;
+    const y = item.y + item.h / 2 + dx * sin + dy * cos;
+    const box = { minX: x - w / 2 - 0.02, maxX: x + w / 2 + 0.02, minY: y - h / 2 - 0.02, maxY: y + h / 2 + 0.02 };
+    const inside = room.parts.some((part) =>
+      box.minX >= part.x + sideInset(part, "west", lay.walls) &&
+      box.maxX <= part.x + part.w - sideInset(part, "east", lay.walls) &&
+      box.minY >= part.y + sideInset(part, "north", lay.walls) &&
+      box.maxY <= part.y + part.h - sideInset(part, "south", lay.walls)
+    );
+    return inside && blockers.every((blocker) => rectIntersectionArea(box, blocker) <= 0);
+  };
 }
 
 // ─── Layout ──────────────────────────────────────────────────────
@@ -896,7 +1151,8 @@ function layoutOneFloor(
     instanceId?: string,
     arrayGroup?: number,
     anchored?: boolean,
-    mirror?: ItemGeom["mirror"]
+    mirror?: ItemGeom["mirror"],
+    stair?: ItemGeom["stair"]
   ): void => {
     const room = rooms[roomIdx]!;
     const seq = (seqByType.get(type) ?? 0) + 1;
@@ -909,6 +1165,7 @@ function layoutOneFloor(
       h,
       rotate,
       mirror,
+      stair,
       label,
       labelSourceRange,
       positionSourceRange,
@@ -1030,8 +1287,22 @@ function layoutOneFloor(
       f.instanceId,
       undefined,
       f.anchor !== undefined,
-      f.mirror
+      f.mirror,
+      f.stair
     );
+    if (f.label !== undefined && stairPrintsTwoDirections(f.type, f.stair)) {
+      warning(
+        "floorplan/stair-label-ignored",
+        "placement",
+        `furniture ${f.type}: label "${f.label}" is not drawn — a stair that goes both up and down always prints its own UP and DN`,
+        {
+          line: f.line,
+          floor: f.floor,
+          entityIds: f.room ? [f.room] : [],
+          hint: `Remove the label; name the stairwell with its room label instead.`,
+        }
+      );
+    }
   }
 
   for (let arrayIndex = 0; arrayIndex < ast.arrays.length; arrayIndex++) {
@@ -1180,7 +1451,7 @@ function layoutOneFloor(
     zones.push(zone);
   }
 
-  placeRoomLabels(rooms, items, openings, zones);
+  placeRoomLabels(rooms, items, openings, zones, walls, ast.mode === "evacuation");
 
   // 6. Furniture and protected-zone validation (§6.3–6.4).
   const roomOf = new Map<string, RoomBox>();
@@ -1436,7 +1707,6 @@ function layoutOneFloor(
   };
 }
 
-const STAIR_TYPES = new Set<ItemGeom["type"]>(["stairs", "stairs-l", "stairs-u", "spiral-stairs"]);
 const STAIR_ALIGN_TOLERANCE_M = 0.1;
 
 function floorLabel(ast: FloorplanAst, level: number): string {
@@ -1459,9 +1729,16 @@ function registerStairs(results: Array<{ level: number; layout: OneFloorResult }
   }
   for (const [id, items] of byId) {
     items.sort((a, b) => a.floor - b.floor);
-    items.forEach((item, index) => {
-      if (item.label === undefined) item.label = index === 0 ? "UP" : "DN";
-    });
+    // One stairwell seen from each floor: the lowest plan shows it rising,
+    // the highest looking down into it, every floor between both ways.
+    const floors = items.map((item) => item.floor);
+    const lowest = Math.min(...floors);
+    const highest = Math.max(...floors);
+    for (const item of items) {
+      if (item.stair !== undefined || item.label !== undefined || lowest === highest) continue;
+      if (item.type === "stairs-split") continue;
+      item.stair = item.floor === lowest ? "up" : item.floor === highest ? "down" : "both";
+    }
     for (let index = 1; index < items.length; index++) {
       const lower = items[index - 1];
       const upper = items[index];

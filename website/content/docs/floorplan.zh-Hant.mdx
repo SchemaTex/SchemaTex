@@ -111,7 +111,7 @@ furniture counter "Cubbies" in class at 6,24.4 size 10x1.2
 | 零售／倉庫 | `shelving` `checkout` `clothing-rack` `fitting-room` `pallet-rack` `loading-dock` `forklift` |
 | 美容院／健身房 | `salon-chair` `shampoo-bowl` `manicure-table` `treadmill` `weight-bench` `power-rack` `yoga-mat` |
 | 餐廳／商業廚房 | `booth` `prep-table` `range` `walk-in` `commercial-sink` `fryer` |
-| 樓梯／結構 | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `elevator` `column` |
+| 樓梯／結構 | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `stairs-split` `stairs-t` `stairs-imperial` `elevator` `column` |
 | 場地／戶外 | `tree` `car` |
 
 **自動座位安排**已內建：`round-table-8` 在其圓周上繪製 8 把椅子（60″ 頂部；`round-table-10` 使用 72″），`dining-table` / `banquet-table` / `conference-table` 以每 0.65 m 一把椅子安排兩條長邊，`head-table` 面向房間安排一側，`manicure-table` 安排一位客戶和一位技術員椅，`row-chairs` 以 0.55 m 間距放置劇院排椅。`rug`、`dance-floor`、`yoga-mat`、`counter`、`island`、`wall-cabinet`、`range-hood` 和 `ceiling-fan` 是底層／頂層 — 其他家具可與它們重疊而不會觸發碰撞警告。
@@ -128,6 +128,8 @@ furniture head-table "Head Table" in hall at 5,0.6 size 6x0.9 seats "Bride" "Gro
 `tree` 和 `car` 按戶外尺寸設計（樹冠圓盤、停車位佔地面積），因此**場地平面圖**只需將區域以相鄰房間的方式並排 — 前院、房屋足跡、車道、後院 — 並在上面放置樹木和停放的汽車。
 
 **樓梯**遵循製圖慣例：踏板線每 0.28 m（11″），方向箭頭從最低踏板開始標記 `UP`（給項目一個 `"DN"` 標籤用於下行段），以及 45° 鋸齒形折斷線在假想的 4 英尺截面平面，虛線踏板在其之外。`stairs` 是直跑（用 `size`/`rotate` 定向），`stairs-l` 經過平台轉 90°，`stairs-u` 回轉 180°，`spiral-stairs` 是帶有輻射踏板和中心柱的圓形。
+
+在樓梯後加 `up`（預設）、`down` 或 `both`，按本層平面的視角繪製：最底層畫上行，最頂層畫下行且沒有折斷線，中間層以雙折斷線同時畫上行與下行。`stairs-split` 是錯層入口：平台旁並列一跑上行、一跑下行；`stairs-t` 與 `stairs-imperial` 是分叉樓梯。
 
 ---
 

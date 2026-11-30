@@ -1,0 +1,77 @@
+---
+title: Three-storey townhouse — one switchback stair through every floor
+description: "A narrow townhouse whose single switchback stair is declared once per floor with the same id; the engine draws it going up on the ground floor, both ways on the middle floor and going down on the top floor."
+diagram: floorplan
+standard: Architectural Graphic Standards · Neufert, Architects' Data · DIN 1356-1 stair notation
+industry: [residential, construction]
+persona: For the architect or developer presenting a stacked townhouse plan set
+complexity: 3
+tags: [floorplan, residential, townhouse, multi-floor, stairs]
+featured: false
+relatedLink:
+  label: Floor plan syntax
+  href: /docs/floorplan
+status: published
+dsl: |
+  floorplan "Three-Storey Townhouse — one switchback stair through three floors" unit m stack horizontal
+  north
+
+  floor 0 "Ground Floor"
+  room kitchen "Kitchen" at 0,0 size 6x4.6
+  room stair "Stair" below kitchen align start size 2.6x3.4
+  room hall "Hall" right-of stair align start size 3.4x4.6
+  room wc "WC" below stair size 2.6x1.2
+  room living "Living Room" below wc size 6x4.4
+  opening between kitchen hall at 50% width 2.4
+  opening between hall living at 50% width 2.4
+  opening between stair hall at 80% width 1.0
+  door between hall wc at 50% width 0.7
+  door hall east at 40% width 1.0
+  window kitchen north at 50% width 2.0
+  window living south at 50% width 2.4
+  furniture counter in kitchen at 0.15,0.15 size 4.2x0.6
+  furniture island in kitchen at 1.6,2.0 size 2.4x0.9
+  furniture sofa in living at 1.2,3.1
+  furniture coffee-table in living at 1.8,2.0
+  furniture stairs-u S1 in stair fit margin 0.2 size 2.2x3.0
+
+  floor 1 "First Floor"
+  room bed1 "Bedroom 1" at 0,0 size 6x4.6
+  room stair "Stair" below bed1 align start size 2.6x3.4
+  room hall "Landing" right-of stair align start size 3.4x4.6
+  room linen "Linen" below stair size 2.6x1.2
+  room bed2 "Bedroom 2" below linen size 6x4.4
+  door between bed1 hall at 50%
+  door between hall bed2 at 50%
+  opening between stair hall at 80% width 1.0
+  door between hall linen at 50% width 0.7
+  window bed1 north at 50% width 2.0
+  window bed2 south at 50% width 2.0
+  furniture bed-queen in bed1 at 0.6,0.4
+  furniture wardrobe in bed1 at 4.2,0.15
+  furniture bed-double in bed2 at 0.6,1.6
+  furniture stairs-u S1 in stair fit margin 0.2 size 2.2x3.0
+
+  floor 2 "Second Floor"
+  room study "Study" at 0,0 size 6x4.6
+  room stair "Stair" below study align start size 2.6x3.4
+  room hall "Landing" right-of stair align start size 3.4x4.6
+  room store "Store" below stair size 2.6x1.2
+  room bed3 "Bedroom 3" below store size 6x4.4
+  door between study hall at 50%
+  door between hall bed3 at 50%
+  opening between stair hall at 80% width 1.0
+  door between hall store at 50% width 0.7
+  window study north at 50% width 2.0
+  window bed3 south at 50% width 2.0
+  furniture desk in study at 0.6,0.5
+  furniture bookshelf in study at 3.0,0.15
+  furniture bed-double in bed3 at 0.6,1.6
+  furniture stairs-u S1 in stair fit margin 0.2 size 2.2x3.0
+---
+
+## What this shows
+
+`furniture stairs-u S1 …` appears on all three floors with the same id and no direction word. The engine registers it as one stairwell and draws each floor's view: the ground floor shows the flight rising to the break line at the cut plane (UP), the top floor looks down into the whole stair (DN from the floor landing, no break line), and the first floor shows both — UP around the half-landing to the break line, and beyond a double break line the flight from the floor below, with DN leaving the same landing.
+
+The stair rooms are only as large as the stair, so their room names yield to the stair symbol instead of being printed across the treads.

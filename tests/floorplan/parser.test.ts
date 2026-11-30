@@ -144,6 +144,34 @@ window a north at 50%`);
 });
 
 describe("floorplan parser — furniture & arrays", () => {
+  it("parses stair directions without mistaking them for instance ids", () => {
+    const ast = parseFloorplan(`floorplan
+room hall at 0,0 size 8x8
+furniture stairs down in hall at 0,0
+furniture stairs-u S1 in hall at 2,0 both
+furniture stairs-l "DN" in hall at 4,0
+furniture stairs "Stairs" in hall direction up at 0,4
+furniture split-level-stairs in hall at 4,4
+furniture spiral-stairs in hall at 6,6 dn`);
+    expect(ast.furniture.map((item) => [item.type, item.instanceId, item.stair, item.label])).toEqual([
+      ["stairs", undefined, "down", undefined],
+      ["stairs-u", "S1", "both", undefined],
+      ["stairs-l", undefined, "down", undefined],
+      ["stairs", undefined, "up", "Stairs"],
+      ["stairs-split", undefined, undefined, undefined],
+      ["spiral-stairs", undefined, "down", undefined],
+    ]);
+  });
+
+  it("rejects stair directions that cannot be drawn", () => {
+    const room = "floorplan\nroom hall at 0,0 size 8x8\n";
+    expect(() => parseFloorplan(`${room}furniture sofa in hall at 0,0 down`)).toThrow(/not a stair/);
+    expect(() => parseFloorplan(`${room}furniture stairs-split in hall at 0,0 up`)).toThrow(/one flight up and one down/);
+    expect(() => parseFloorplan(`${room}furniture stairs in hall at 0,0 up down`)).toThrow(/given twice/);
+    expect(() => parseFloorplan(`${room}furniture stairs "UP" in hall at 0,0 down`)).toThrow(/contradicts/);
+    expect(() => parseFloorplan(`${room}furniture stairs in hall at 0,0 direction sideways`)).toThrow(/up\|down\|both/);
+  });
+
   it("parses optional furniture instance ids without consuming keywords or quoted labels", () => {
     const ast = parseFloorplan(`floorplan
 room living at 0,0 size 6x4

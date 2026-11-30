@@ -111,7 +111,7 @@ Der Katalog umfasst Wohnbereich, Gewerbe und Außenbereich (Größen entsprechen
 | Einzelhandel / Lager | `shelving` `checkout` `clothing-rack` `fitting-room` `pallet-rack` `loading-dock` `forklift` |
 | Salon / Fitnessstudio | `salon-chair` `shampoo-bowl` `manicure-table` `treadmill` `weight-bench` `power-rack` `yoga-mat` |
 | Restaurant / Gewerbeküche | `booth` `prep-table` `range` `walk-in` `commercial-sink` `fryer` |
-| Treppen / Struktur | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `elevator` `column` |
+| Treppen / Struktur | `stairs` `stairs-l` `stairs-u` `spiral-stairs` `stairs-split` `stairs-t` `stairs-imperial` `elevator` `column` |
 | Gelände / Außenbereich | `tree` `car` |
 
 **Auto-Bestuhlung** ist eingebaut: `round-table-8` zeichnet 8 Stühle auf seinem Umfang (60″ oben; `round-table-10` verwendet 72″), `dining-table` / `banquet-table` / `conference-table` bestuhlen beide Längsseiten mit einem Stuhl pro 0,65 m, `head-table` bestuhlt eine Seite mit Blick in den Raum, `manicure-table` bestuhlt einen Kunden- und einen Technikerplatz, und `row-chairs` platziert einen Theaterstreifen im 0,55-m-Raster. `rug`, `dance-floor`, `yoga-mat`, `counter`, `island`, `wall-cabinet`, `range-hood` und `ceiling-fan` sind Unterlagen/Deckenelemente — andere Möbel können sie ohne Kollisionswarnung überlappen.
@@ -128,6 +128,8 @@ Stühle ohne Namen bleiben leer; überzählige Namen über die Stuhlanzahl hinau
 `tree` und `car` sind für den Außenbereich dimensioniert (Kronenscheibe, Parkflächengrundriss), sodass ein **Lageplan** nur Zonen als benachbarte Zimmer kachelt — Vorderhof, Hausgrundplan, Einfahrt, Hinterhof — mit darüber platzierten Bäumen und parkenden Autos.
 
 **Treppen** folgen den Zeichenkonventionen: Stufenlinien im 0,28-m-Abstand (11″), ein Richtungspfeil ab der untersten Stufe mit der Beschriftung `UP` (geben Sie dem Element ein `"DN"`-Label für einen absteigenden Lauf) und die 45°-Zickzack-Bruchlinie an der imaginären 1,2-m-Schnittebene, mit gestrichelten Stufen dahinter. `stairs` ist ein gerader Lauf (ausrichten mit `size`/`rotate`), `stairs-l` macht eine 90°-Kurve über einen Absatz, `stairs-u` kehrt 180° um, `spiral-stairs` ist ein Kreis mit radialen Stufen und einem Mittelpfahl.
+
+Mit `up` (Standard), `down` oder `both` nach der Treppe wird sie aus Sicht des dargestellten Geschosses gezeichnet: im untersten Geschoss aufwärts, im obersten abwärts ohne Bruchlinie, in einem Zwischengeschoss in beide Richtungen mit doppelter Bruchlinie. `stairs-split` ist ein Split-Level-Eingang mit einem Lauf nach oben und einem nach unten nebeneinander; `stairs-t` und `stairs-imperial` sind gegabelte Treppen.
 
 ---
 

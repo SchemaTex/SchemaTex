@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.9] — 2026-11-29
+
+### Added
+
+- Floor plans: stairs that go two ways (#106). `stairs-split` draws a
+  split-level / split-foyer entry — a landing with one flight up and one down,
+  side by side — as one symbol. `stairs-t` and `stairs-imperial` add the
+  bifurcated stair that splits left and right, and the imperial stair whose two
+  flights return alongside the first.
+- Every stair shape takes `up` (default), `down` or `both`: `down` is the
+  stair seen from the floor above (all treads, no break line, DN from the top),
+  `both` a middle floor (UP to the break line, the flight below beyond a double
+  break line, DN from the same landing). A `"UP"` / `"DN"` label means the same
+  as the word.
+- Multi-floor plans draw a registered stair id from each floor: the lowest
+  floor goes up, the top floor down, every floor between both ways. Before,
+  every upper floor showed the ground-floor drawing relabelled `DN`.
+
+### Fixed
+
+- Stair UP/DN text stays upright under any `rotate` / `mirror` (a stair turned
+  180° no longer prints upside-down text) and stands on the floor beyond the
+  first riser, or inside the first tread when that floor is taken, instead of
+  across the tread lines. Tread lines now stop exactly at the break line.
+- Room names no longer print across a bed, car or fitted stair: the label moves
+  to free floor clear of symbols, door swings and walls, set smaller when it
+  must be, and keeps the room's area (as "Bedroom 2  7.5 m²" on one line when
+  two lines do not fit). A stairwell that its stair fills completely is named
+  by the stair symbol (escape plans keep the name).
+
 ## [1.1.8] — 2026-11-29
 
 ### Added
