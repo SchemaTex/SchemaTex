@@ -1,0 +1,179 @@
+---
+title: Technology Radar
+description: Engineering technology strategy as concentric lifecycle rings cut into one to eight domain sectors, with colour-coded, shape-coded blips and a legend.
+---
+
+## About technology radars
+
+A **technology radar** is the portfolio view engineering leaders use to say which languages, tools, platforms and techniques to **adopt, trial, assess or hold**. There is no formal standard; Schematex follows the two de-facto conventions: the **[Thoughtworks Technology Radar](https://www.thoughtworks.com/radar)** ring vocabulary and the **[Zalando tech-radar](https://github.com/zalando/tech-radar)** geometry (concentric rings crossed by perpendicular axes into four quadrants; Schematex generalises this to 1–8 sectors).
+
+You list the technologies with their quadrant and ring. The engine places every blip deterministically without overlap, grows the radar until each ring/quadrant cell fits, numbers the blips, and writes the numbered legend.
+
+<Playground initial={`techradar "Engineering Strategy 2026" {
+  rings: [
+    "adopt"  { label: "Adopt" },
+    "trial"  { label: "Trial" },
+    "assess" { label: "Assess" },
+    "hold"   { label: "Hold" }
+  ]
+  items {
+    "Languages & Frameworks": "TypeScript"   [ring: adopt]
+    "Languages & Frameworks": "Go"           [ring: adopt]
+    "Languages & Frameworks": "Rust"         [ring: trial, movement: up]
+    "Languages & Frameworks": "Zig"          [ring: assess]
+    "Tools & Infrastructure": "Docker"       [ring: adopt]
+    "Tools & Infrastructure": "Kubernetes"   [ring: trial]
+    "Tools & Infrastructure": "Jenkins"      [ring: hold, movement: down]
+    "Platforms & Data": "PostgreSQL"   [ring: adopt]
+    "Frontend & UI": "Tailwind CSS" [ring: trial]
+    "Frontend & UI": "AngularJS"    [ring: hold]
+  }
+}`} height={640} />
+
+---
+
+## 1. Your first radar
+
+```
+techradar "Engineering Strategy 2026" {
+  rings: [
+    "adopt"  { label: "Adopt",  color: "#27ae60" },
+    "trial"  { label: "Trial",  color: "#2980b9" },
+    "assess" { label: "Assess", color: "#e69f00" },
+    "hold"   { label: "Hold",   color: "#e74c3c" }
+  ]
+  items {
+    "Languages & Frameworks": "TypeScript" [ring: adopt]
+    "Languages & Frameworks": "Rust"       [ring: trial, movement: up]
+    "Tools & Infrastructure": "Jenkins"    [ring: hold, movement: down]
+  }
+}
+```
+
+- **`techradar "Title" {`** — keyword, optional title (quote it if it contains `#`, `//` or `%%`; an unquoted title ends at a comment or the end of the line), then a brace block with an `items` section and, only if you want to restyle the rings, a `rings` section.
+- **`rings:`** — the recommended way to define rings, because it gives them labels and a fixed order. Without it the rings are taken from the items' ring names. Each entry is `"name" { label: "…", color: "…" }` with label and color both optional. The color tints the ring band, fills its blips and tints their tooltips; the label replaces the name shown on the radar.
+- **`items { … }`** — one line per technology: `Quadrant: Name [ring: Y, …]`, the same `prefix: item [attributes]` shape as timeline and ecomap lines. The quadrant before the colon is just a name (quote it if it contains a colon). `ring` is required; `movement`, `link` and `description` are optional, in any order. There is no quadrant section: each distinct quadrant name becomes a sector, in the order the names first appear, so the number of sectors is up to you (one to eight). See "Sectors" below.
+
+Inside `[…]` and `{…}` a value runs to the next comma, so you only need quotes when a value contains a comma or a closing bracket (`description: "Uses [brackets], and commas"`). The item name, quadrant and ring can be plain words with spaces (`Languages and Frameworks`) or quoted.
+
+Rings work the same way: they come from the ring names the items use (one to eight, matched ignoring case), so fewer names mean fewer rings. Eight rings are predefined by position, with a colour each: **Adopt** (green), **Trial** (blue), **Assess** (amber), **Hold** (red), then **Ring 5** (purple), **Ring 6** (teal), **Ring 7** (slate) and **Ring 8** (magenta). Items that use only these names get them in that order with those colours. Any other names become rings in the order they first appear, coloured by their position. A `rings:` section sets the order when it lists every ring in use; a shorter list only restyles the rings it names. The legend shows an item's ring name with a capital first letter; a ring defined in `rings:` is shown exactly as written there (its `label`, or its name if it has none). A misspelt name in an item is simply a ring of its own, so check the picture. A name listed in `rings:` that no item uses is added as an empty ring and reported as a warning, which usually means a typo. Quadrant names are matched ignoring case too (the first spelling is shown).
+
+Ring colors are hex: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` (the trailing digit or digit pair is the alpha, 00 transparent to ff opaque). A ring colour's alpha also sets how see-through the tooltips of its blips are; without alpha they are 20% transparent. Write them quoted (`color: "#27ae60"`) or plain (`color: #27ae60`). Between entries, `#`, `//` and `%%` start a comment, but inside `[…]` and `{…}` a `#` is just a character. A trailing comma after an entry or the last attribute is fine.
+
+---
+
+## 2. Colour and shape
+
+The **colour** of a blip is its ring: by default Adopt is green, Trial blue, Assess amber and Hold red, and `color` on a ring overrides it. The **shape** says what changed since the previous radar release:
+
+| Shape | `movement:` | Meaning |
+|-------|-------------|---------|
+| Circle | `none` (default) | unchanged |
+| Triangle pointing up | `up` | moved in, toward the centre |
+| Triangle pointing down | `down` | moved out, toward the edge |
+| Star | `new` | first appearance on the radar |
+
+```
+Languages: "Rust"    [ring: trial, movement: up]
+Tools: "Jenkins" [ring: hold,  movement: down]
+Languages: "Zig"     [ring: assess, movement: new]
+```
+
+The legend marks moved items with ▲ / ▼ and new items with “(new)”, and a key under the radar explains the shapes. Blip numbers switch between light and dark text to stay readable on any ring colour.
+
+---
+
+## 3. Links, descriptions and tooltips
+
+```
+Languages: "Rust" [ring: trial, movement: up, link: "https://www.rust-lang.org", description: "Memory-safe systems language; pilot in two services."]
+```
+
+- **`link`** makes the blip and its legend entry clickable. It must start with `http://`, `https://`, `mailto:`, `/`, `./` or `#`.
+- **`description`** is added to the hover text.
+- Hovering a blip shows a tooltip with its name, ring, quadrant, movement and description. It is drawn by the SVG itself (CSS `:hover`, no script), so it works when the SVG is inline in a page or opened directly, but not when it is loaded through `<img>`.
+- Links open in a new tab.
+
+---
+
+## 4. Sectors
+
+The number of sectors is yours: use two quadrant names in the items and you get two halves, five and you get five equal wedges, eight is the maximum.
+
+| Sectors | Shape |
+|---------|-------|
+| 1 | one full circle, no dividers |
+| 2 | top and bottom halves |
+| 4 | the classic quadrants: top-left, top-right, bottom-left, bottom-right |
+| 3, 5, 6, 8 | equal wedges, radial dividers from the centre |
+
+- Sectors are numbered in reading order, top to bottom and left to right, so four sectors read top-left, top-right, bottom-left, bottom-right.
+- Each sector's legend sits in the left or right column beside it: sectors in the upper half stack from the top, sectors in the lower half from the bottom.
+- A legend taller than its share of the radar flows into extra columns, starting a new column at a ring boundary (a ring is only split if it is taller than a column by itself, and then its heading is repeated), so the legend does not grow without limit. Ring sections within a legend are separated by a blank line.
+- Ring names stay at the top of the radar, and blips keep clear of them.
+
+## 5. Layout and numbering
+
+- Rings (one to eight) are equal-width bands: ring *k* of *N* has outer radius `R·(k+1)/N`. The radar is scaled up as far as needed so every blip fits, which matters most for crowded inner rings.
+- Blips are numbered by quadrant, then ring (innermost first), then declaration order. The legend lists them in that order next to the quadrant.
+- A radar holds at most 250 items.
+- Placement is deterministic: the same source always gives the same picture. Blips never overlap, and the radar grows as needed until every ring/quadrant cell fits.
+
+---
+
+## 6. Common mistakes
+
+```
+# WRONG — a field without a key
+"Rust" [Languages, trial]
+
+# WRONG — a misspelt ring is not an error, it is a new ring of its own
+Languages: "Rust" [ring: trail]
+
+# WRONG — more than eight distinct ring names or quadrant names
+
+# WRONG — declaring quadrants (items name them)
+quadrants: [ "Languages", "Tools" ]
+
+# WRONG — unknown movement
+Languages: "Rust" [ring: trial, movement: sideways]
+
+# WRONG — an unsafe link
+Languages: "Rust" [ring: trial, link: javascript:alert(1)]
+
+# WRONG — a comma inside an unquoted value splits it
+Languages: "Rust" [ring: trial, description: fast, safe]
+```
+
+---
+
+## 7. Grammar (EBNF)
+
+```
+radar     = "techradar" [ title ] "{" { section } "}" ;
+section   = "rings" [ ":" ] "[" { ring [ "," ] } "]"
+          | "items" [ ":" ] "{" { item [ "," ] } "}" ;
+ring      = name [ "{" attribute { "," attribute } "}" ] ;     (* label, color *)
+item      = quadrant ":" name "[" attribute { "," attribute } "]" ;   (* ring, movement, link, description *)
+attribute = key ":" value ;
+value     = string | text up to the next comma or closing bracket ;
+```
+
+---
+
+## 8. Standard compliance
+
+No formal standard exists. Ring names follow the Thoughtworks Technology Radar; blip shapes (circle / triangles / star), ring colouring and quadrant/ring geometry follow the Zalando tech-radar.
+
+---
+
+## Interactive editing
+
+The radar title, item names, quadrant names, and `rings:` labels edit their exact source tokens. A quadrant name is one editable target covering every `Quadrant:` prefix that uses it, matched case-insensitively. Blip positions are computed from ring and quadrant cells, so blips cannot be dragged.
+
+Limits:
+
+- Renaming a quadrant to another quadrant's name (case-insensitive) merges the two sectors and renumbers the blips.
+- Ring names used in items' `ring:` attributes are identity. Only the `label:` in `rings:` is editable.
+- An item with `link:` opens the link on double-click, so edit linked items in the DSL.
+- Ring labels are shown in uppercase by CSS, while the editor shows the authored text.

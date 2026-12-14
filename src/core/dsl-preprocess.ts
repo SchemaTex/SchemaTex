@@ -104,7 +104,7 @@ export function findArtifactWrapperRanges(text: string): DslRemovalRange[] {
   const quoted = [...working.matchAll(/"(?:[^"\\]|\\.)*"/gs)];
   const fences: Array<{ start: number; end: number; preferred: boolean }> = [];
   let opening: { marker: string; start: number; preferred: boolean } | undefined;
-  const diagramLanguage = /^(?:mermaid|schematex|dsl|diagram|flowchart|graph|genogram|ecomap|pedigree|phylo|sociogram|timing|logic|circuit|blockdiagram|ladder|sld|entity(?:-structure)?|fishbone|venn|mindmap|matrix|orgchart|decisiontree|timeline|state|pid|erd|erDiagram|breadboard|bpmn|fbd|sfc|prisma|usecase|pert|sequence|petri|network|umlclass|faulttree|bowtie|eventtree|fmea|rbd|comparison|causalloop|markov|gitgraph|epc|idef0|threatmodel|welding|floorplan|evacuation|stageplot|siteplan|playbook)$/i;
+  const diagramLanguage = /^(?:mermaid|schematex|dsl|diagram|flowchart|graph|genogram|ecomap|pedigree|phylo|sociogram|timing|logic|circuit|blockdiagram|ladder|sld|entity(?:-structure)?|fishbone|venn|mindmap|matrix|orgchart|decisiontree|timeline|state|pid|erd|erDiagram|breadboard|bpmn|fbd|sfc|prisma|usecase|pert|sequence|petri|network|umlclass|faulttree|bowtie|eventtree|techradar|fmea|rbd|comparison|causalloop|markov|gitgraph|epc|idef0|threatmodel|welding|floorplan|evacuation|stageplot|siteplan|playbook)$/i;
   for (const match of working.matchAll(/^[ \t\uFEFF]*(`{3,}|~{3,})([^\r\n]*)(?:\r?\n|$)/gm)) {
     if (quoted.some((quote) => quote.index < match.index && match.index < quote.index + quote[0].length)) continue;
     const marker = match[1]!;

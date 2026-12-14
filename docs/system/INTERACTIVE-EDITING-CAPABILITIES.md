@@ -11,9 +11,9 @@ Canvas editing is enabled only when that diagram's parser and renderer produce d
 
 Schematex deliberately does not infer edit targets by comparing SVG text with quoted strings in the source. That approach is ambiguous when labels repeat, when a renderer sorts rows by a computed score, or when quoted config values resemble labels. An engine without native ranges is source-editable, not canvas-editable.
 
-The current release has **21 parser-native canvas-editable diagram types**. **18** of them also expose a safe position model. The remaining 31 types render normally and remain editable in the DSL editor, but emit no canvas handles.
+The current release has **22 parser-native canvas-editable diagram types**. **18** of them also expose a safe position model. The remaining 31 types render normally and remain editable in the DSL editor, but emit no canvas handles.
 
-Pan, zoom, pinch, and fit are host-layer viewport capabilities shared by all 52 diagram types; they do not change any engine's parser, renderer, scene metadata, or DSL editing classification.
+Pan, zoom, pinch, and fit are host-layer viewport capabilities shared by all 53 diagram types; they do not change any engine's parser, renderer, scene metadata, or DSL editing classification.
 
 ## Capability vocabulary
 
@@ -45,6 +45,7 @@ Position values mean:
 | Network | Edit + x/y drag | Device and authored link labels | Devices: x/y via `@overrides` | Topology links remain attached and reroute | Device IDs remain identity tokens |
 | Decision tree | Edit + x/y drag | Questions and answers | None | Tree geometry remains automatic | Generated node IDs are not pinned |
 | Fishbone | Edit + x/y drag | Effect, category, cause, and sub-cause text | None | Bone geometry remains automatic | Placement expresses hierarchy |
+| Techradar | Edit + x/y drag | Radar title, item names, quadrant names (every `Quadrant:` occurrence), and `rings:` labels | None | Blip placement is computed from ring and quadrant cells | Renaming a quadrant to another quadrant's name (case-insensitive) merges the sectors and renumbers blips; ring names used by items are identity; items with `link:` open the link on double-click, so edit them in the DSL; ring labels render uppercase via CSS while the editor shows the authored case |
 | ERD | Edit + x/y drag | Aliases, column names, and column types | Tables: cross-axis via `@overrides` | Relationships reroute orthogonally | Bare IDs/references are identity; edit aliases instead |
 | UML class | Edit + x/y drag | Aliases, member names, and member types | Classes: cross-axis via `@overrides` | Relationships remain attached | Bare classifier IDs are identity |
 | P&ID | Edit + x/y drag | Title only | Equipment/instruments: x/y via `@overrides` | Process and signal lines stay orthogonal | Tags are not canvas-text editable yet |
@@ -56,7 +57,7 @@ Position values mean:
 | Siteplan | Edit + x/y drag | Title only | Vertices and markers: native x/y | Rewrites exact coordinate pairs | Whole-shape translation and curves are not implemented |
 | Mindmap | Root text acts as content, not a separate title | Authored Markdown headings/items | None | Hierarchy stays automatic | Generated IDs are unstable, so pins are disabled |
 
-Flowchart, Circuit, and Floorplan each have multiple Playground specimens, so the test workspace contains 24 interactive specimens for these 21 diagram types.
+Flowchart, Circuit, and Floorplan each have multiple Playground specimens, so the test workspace contains 24 interactive specimens for these 22 diagram types.
 
 ## Source-editable only
 
@@ -92,7 +93,7 @@ FMEA, Pugh comparison, fault tree, and RBD are especially required to test repea
 
 ## Public APIs
 
-The typed registry is `src/core/interactive-capabilities.ts` and is exported from `schematex`. `getInteractiveCapabilities(type)` returns empty `text` plus `position: "none"` for a source-only engine. `INTERACTIVE_CAPABILITIES` itself contains only the 21 shipped native engines.
+The typed registry is `src/core/interactive-capabilities.ts` and is exported from `schematex`. `getInteractiveCapabilities(type)` returns empty `text` plus `position: "none"` for a source-only engine. `INTERACTIVE_CAPABILITIES` itself contains only the 22 shipped native engines.
 
 The controlled React editor is exported from `schematex/react`; the low-level `attachInteraction()` and `attachViewport()` DOM adapters are available from `schematex/interactive`. AI and MCP callers should use the revision-guarded `inspectDiagram` → `applyDiagramEdits` flow rather than inventing offsets.
 

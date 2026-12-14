@@ -91,6 +91,7 @@ export type DiagramType =
   | "faulttree" // Fault Tree Analysis — NUREG-0492 / IEC 61025, MOCUS cut sets + P(top) (37-FAULT-TREE-STANDARD)
   | "bowtie" // Bowtie risk diagram — CCPS/EI 2018 barrier-based risk mgmt, symmetric threat→knot→consequence wings (38-BOWTIE-STANDARD)
   | "eventtree" // Event Tree Analysis — IEC 62502 / NUREG, computed path frequencies (39-EVENT-TREE-STANDARD)
+  | "techradar" // Technology radar — Thoughtworks rings × quadrants, numbered blips with movement vectors
   | "fmea" // FMEA — AIAG-VDA / IEC 60812, computed RPN=S×O×D + Action Priority (40-FMEA-STANDARD)
   | "rbd" // Reliability Block Diagram — IEC 61078, computed system reliability (series/parallel/k-of-n) + Birnbaum importance + SPOF (50-RBD-STANDARD)
   | "comparison" // Comparison & decision — T-chart / pros-cons / comparison matrix / Pugh decision matrix (computed weighted winner) / Thinking-Maps double-bubble (51-COMPARISON-STANDARD)
@@ -806,7 +807,7 @@ export interface SceneItem {
    * use delimiter-aware encoding; authored markup such as Mindmap Markdown
    * must be replaced verbatim so quotes/backticks remain meaningful content.
    */
-  labelWrite?: "encoded" | "verbatim" | "identifier" | "newick-bare" | "newick-quoted";
+  labelWrite?: "encoded" | "verbatim" | "identifier" | "newick-bare" | "newick-quoted" | "delimited";
   sourceRange?: SourceRange;
   /** Exact authored bytes at sourceRange when this item was rendered. */
   expectedText?: string;

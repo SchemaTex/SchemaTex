@@ -88,6 +88,14 @@ furniture fridge "Fridge" in kitchen at 2.1,0.35`,
   core -- access : trunk vlan: 20 1G
   core -- app : 1G
   access -- ops : 1G`,
+  techradar: `techradar "Engineering Strategy" {
+  rings: [ adopt { label: Adopt }, trial { label: Trial } ]
+  items {
+    Languages: TypeScript [ring: adopt]
+    Languages: Rust [ring: trial]
+    Tools: Jenkins [ring: trial]
+  }
+}`,
   decisiontree: `decisiontree "Customer Support Triage"
 direction: top-down
 question "Is the service completely down?"

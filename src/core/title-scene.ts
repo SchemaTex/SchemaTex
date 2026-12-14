@@ -1,4 +1,4 @@
-import type { RenderConfig, SourceRange } from "./types";
+import type { RenderConfig, SceneItem, SourceRange } from "./types";
 
 /** Reserved semantic id for the one diagram-level title scene item. */
 export const TITLE_SCENE_ID = "@title";
@@ -19,7 +19,8 @@ export function resolveSceneTitle(
   sourceRange: SourceRange | undefined,
   defaultCenterX: number,
   defaultBaselineY: number,
-  config?: RenderConfig
+  config?: RenderConfig,
+  labelWrite?: SceneItem["labelWrite"]
 ): ResolvedSceneTitle {
   const width = Math.max(48, title.length * 9 + 10);
   const height = 22;
@@ -37,6 +38,7 @@ export function resolveSceneTitle(
     kind: "label",
     semanticId: TITLE_SCENE_ID,
     label: title,
+    ...(labelWrite ? { labelWrite } : {}),
     sourceRange,
     bbox,
     editable: { label: sourceRange !== undefined, position: "free" },

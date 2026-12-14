@@ -281,11 +281,11 @@ getInteractiveCapabilities('sequence');
 //   reason: 'Horizontal lifeline order is editable, while the vertical axis …'
 // }
 
-console.log(INTERACTIVE_DIAGRAM_COUNT);         // 21
+console.log(INTERACTIVE_DIAGRAM_COUNT);         // 22
 console.log(POSITION_EDITABLE_DIAGRAM_COUNT);   // 18
 ```
 
-只有具备 parser-native source range 的 21 种图会被声明为 Canvas 可编辑，其中 18 种还具备位置模型。
+只有具备 parser-native source range 的 22 种图会被声明为 Canvas 可编辑，其中 18 种还具备位置模型。
 其余 31 种图仍可正常 render，也能通过 DSL 源码编辑，但会返回空 `text` 与 `position: "none"`，并且不会生成猜测式 Canvas handle。
 `free`、`move-x`、`cross-axis`、`native-xy` 等 position 值是语义约束，不只是 UI 提示。
 `reason` 解释该限制背后的标准或布局规则，是产品 UI、文档和 AI 集成共用的 canonical 文案。

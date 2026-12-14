@@ -55,6 +55,7 @@ Legend:
 | fishbone | Label | None | Bone position follows cause/category hierarchy; moving a bone would imply ordering without a defined semantic. |
 | venn | Label + structured set members | Native handle | Circle motion changes overlap meaning and must rewrite an explicit relation/geometry model. |
 | decisiontree | Label | None | Question/answer hierarchy determines placement; generated path identities are not persistent pins. |
+| techradar | Title, item, quadrant, and ring label text | None | Blip positions come from ring and quadrant cells, so only exact authored tokens are editable. |
 | state | Label + transition text | Pin | Explicit state IDs are stable and position is presentation. |
 | bpmn | Label + structured event/task text | Axis/region pin | Nodes may move inside their pool/lane; crossing lane boundaries is a semantic change. |
 | usecase | Label + relationship text | Axis/region pin | Actors/use cases can move while remaining inside/outside the system boundary. |
@@ -90,8 +91,8 @@ Legend:
 
 As of 2026-07-18:
 
-- **Parser-native Canvas editing:** flowchart, state, orgchart, sequence, circuit, floorplan, genogram, mindmap, network, decisiontree, fishbone, ERD, UML class, P&ID, FBD, Petri, timeline, timing, breadboard, and siteplan.
-- **Source editing only:** the remaining 30 engines. They render normally but expose no Canvas handles until their parsers produce exact ranges.
+- **Parser-native Canvas editing:** flowchart, state, orgchart, sequence, circuit, floorplan, genogram, mindmap, network, decisiontree, fishbone, techradar, ERD, UML class, P&ID, FBD, Petri, timeline, timing, breadboard, and siteplan.
+- **Source editing only:** the remaining 31 engines. They render normally but expose no Canvas handles until their parsers produce exact ranges.
 - **Safety rule:** renderer/SVG text matching is not an accepted adapter. Repeated labels and computed render ordering make it ambiguous by construction.
 
 ## Recommended build order

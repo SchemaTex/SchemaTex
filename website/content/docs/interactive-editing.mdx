@@ -301,11 +301,11 @@ getInteractiveCapabilities('sequence');
 //   reason: 'Horizontal lifeline order is editable, while the vertical axis …'
 // }
 
-console.log(INTERACTIVE_DIAGRAM_COUNT);         // 21
+console.log(INTERACTIVE_DIAGRAM_COUNT);         // 22
 console.log(POSITION_EDITABLE_DIAGRAM_COUNT);   // 18
 ```
 
-`INTERACTIVE_DIAGRAM_COUNT` is `21`: only diagram types with parser-native source
+`INTERACTIVE_DIAGRAM_COUNT` is `22`: only diagram types with parser-native source
 ranges are advertised as canvas-editable. Eighteen also expose a position
 model. The other 31 diagram types remain fully renderable and editable through the
 DSL source, but return empty `text` plus `position: "none"` and emit no guessed
