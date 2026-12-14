@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.10] — 2026-12-14
+
+### Added
+
+- Technology radar (`techradar`, #107): Adopt / Trial / Assess / Hold rings
+  cut into one to eight sectors, four quadrants being the classic case. Each
+  item names its quadrant (`Languages: Rust [ring: trial]`), so the
+  sectors need no separate declaration; rings likewise come from the item ring names (eight
+  defaults with their own colours: Adopt, Trial, Assess, Hold, Ring 5–8),
+  with a `rings:` section, the recommended way, to set labels, colours and
+  order. Blips are numbered and
+  coloured by ring (`color:`, hex with optional alpha) and shaped by change since the
+  last release: circle = unchanged, triangle up/down = moved in/out, star =
+  new. Items can carry a `link:` (clickable) and a `description:` shown with
+  the name, ring and quadrant in a hover tooltip tinted by the ring colour.
+  Placement is deterministic and overlap-free, and the radar grows to fit
+  crowded cells.
+- Technology radar canvas editing: the title, item names, quadrant names and
+  `rings:` labels can be edited on the canvas; blip placement stays automatic.
+
 ## [1.1.9] — 2026-11-29
 
 ### Added

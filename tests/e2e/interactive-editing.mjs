@@ -708,9 +708,45 @@ try {
   );
   console.log("e2e: mindmap label-only editing passed");
 
+  // Techradar: the radar title and a legend row are label-only canvas edits.
+  // Legend rows carry no link here (a linked row would open in a new tab on
+  // double-click). Ring labels are not edited, because CSS uppercases them.
+  await loadDiagram("techradar");
+  const radarTitle = page.locator('[data-sx-key="title"]');
+  await radarTitle.waitFor({ state: "visible" });
+  await radarTitle.dblclick();
+  const radarEditor = page.locator(".sx-label-editor");
+  await radarEditor.waitFor({ state: "visible" });
+  assert.equal(await radarEditor.getAttribute("value"), "Engineering Strategy");
+  await radarEditor.fill("Platform Radar");
+  await radarEditor.press("Enter");
+  await page.waitForFunction(() =>
+    (window.monaco?.editor.getModels()[0]?.getValue() ?? "").includes('techradar "Platform Radar" {'),
+  );
+  await page.waitForFunction(() =>
+    document.querySelector('[data-sx-key="title"]')?.textContent === "Platform Radar",
+  );
+
+  // Blip 2 is Rust: numbering is quadrant → ring → declaration order.
+  const rustLegendRow = page.locator('[data-sx-key="item:2"]');
+  await rustLegendRow.waitFor({ state: "visible" });
+  await rustLegendRow.dblclick();
+  const rustEditor = page.locator(".sx-label-editor");
+  await rustEditor.waitFor({ state: "visible" });
+  assert.equal(await rustEditor.getAttribute("value"), "Rust");
+  await rustEditor.fill("Rust Core");
+  await rustEditor.press("Enter");
+  await page.waitForFunction(() =>
+    (window.monaco?.editor.getModels()[0]?.getValue() ?? "").includes("Languages: Rust Core [ring: trial]"),
+  );
+  await page.waitForFunction(() =>
+    document.querySelector('[data-sx-key="item:2"]')?.textContent === "2. Rust Core",
+  );
+  console.log("e2e: techradar title and legend-row editing passed");
+
   // Keep common ChatDiagram engines visible as render regression probes in
   // addition to the focused interaction assertions above.
-  for (const exampleId of ["network", "decisiontree", "fishbone", "erd", "umlclass"]) {
+  for (const exampleId of ["network", "decisiontree", "fishbone", "erd", "umlclass", "techradar"]) {
     await loadDiagram(exampleId);
     await page.locator(".dot-grid svg").waitFor({ state: "visible" });
     assert.equal(await page.locator(".dot-grid pre").count(), 0, `${exampleId} should render`);

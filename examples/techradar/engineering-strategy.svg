@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1110" height="732" viewBox="0 0 1110 732" role="img" aria-label="Engineering Strategy 2026" data-diagram-type="techradar"><title>Engineering Strategy 2026</title>
+<desc>Technology radar with 10 items across 4 quadrants and 4 rings. Languages &amp; Frameworks — Adopt: TypeScript, Go; Trial: Rust; Assess: Zig. Tools &amp; Infrastructure — Adopt: Docker; Trial: Kubernetes; Hold: Jenkins. Platforms &amp; Data — Adopt: PostgreSQL. Frontend &amp; UI — Trial: Tailwind CSS; Hold: AngularJS. Changes: Rust (moved in), Zig (new), Jenkins (moved out).</desc>
+<style>.sx-tr-bg { fill: #ffffff; }
+.sx-tr-title { fill: #0f172a; font-size: 16px; font-weight: 700; }
+.sx-tr-ring { stroke: #334155; stroke-width: 1; fill-opacity: 0.12; }
+.sx-tr-axis { stroke: #334155; stroke-width: 1; }
+.sx-tr-ring-label { fill: #0f172a; opacity: 0.85; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.sx-tr-blip-num { font-size: 10px; font-weight: 700; }
+.sx-tr-legend-head { fill: #0f172a; font-size: 14px; font-weight: 700; }
+.sx-tr-legend-ring { fill: #0f172a; opacity: 0.75; font-size: 12px; font-weight: 700; }
+.sx-tr-tip { display: none; pointer-events: none; }
+.sx-tr-tip-base { fill: #ffffff; }
+.sx-tr-tip-box { fill-opacity: 0.12; stroke-width: 1; }
+.sx-tr-tip-title { fill: #0f172a; font-size: 12px; font-weight: 700; }
+.sx-tr-tip-text { fill: #0f172a; font-size: 12px; }
+.sx-tr-blips:has(> :nth-child(1):hover) ~ .sx-tr-tips > :nth-child(1) { display: inline; }
+.sx-tr-blips:has(> :nth-child(2):hover) ~ .sx-tr-tips > :nth-child(2) { display: inline; }
+.sx-tr-blips:has(> :nth-child(3):hover) ~ .sx-tr-tips > :nth-child(3) { display: inline; }
+.sx-tr-blips:has(> :nth-child(4):hover) ~ .sx-tr-tips > :nth-child(4) { display: inline; }
+.sx-tr-blips:has(> :nth-child(5):hover) ~ .sx-tr-tips > :nth-child(5) { display: inline; }
+.sx-tr-blips:has(> :nth-child(6):hover) ~ .sx-tr-tips > :nth-child(6) { display: inline; }
+.sx-tr-blips:has(> :nth-child(7):hover) ~ .sx-tr-tips > :nth-child(7) { display: inline; }
+.sx-tr-blips:has(> :nth-child(8):hover) ~ .sx-tr-tips > :nth-child(8) { display: inline; }
+.sx-tr-blips:has(> :nth-child(9):hover) ~ .sx-tr-tips > :nth-child(9) { display: inline; }
+.sx-tr-blips:has(> :nth-child(10):hover) ~ .sx-tr-tips > :nth-child(10) { display: inline; }
+.sx-tr-key-label { fill: #0f172a; font-size: 12px; }
+.sx-tr-legend-item { fill: #0f172a; font-size: 12px; }</style>
+<rect x="0" y="0" width="1110" height="732" class="sx-tr-bg"/>
+<g transform="translate(20, 20)" font-family="system-ui, -apple-system, sans-serif"><text x="535" y="36" class="sx-tr-title" text-anchor="middle">Engineering Strategy 2026</text>
+<path d="M 465 344 a 70 70 0 1 0 140 0 a 70 70 0 1 0 -140 0 Z " class="sx-tr-ring" fill-rule="evenodd" fill="#27ae60" data-ring="adopt"/>
+<path d="M 395 344 a 140 140 0 1 0 280 0 a 140 140 0 1 0 -280 0 Z M 465 344 a 70 70 0 1 0 140 0 a 70 70 0 1 0 -140 0 Z " class="sx-tr-ring" fill-rule="evenodd" fill="#2980b9" data-ring="trial"/>
+<path d="M 325 344 a 210 210 0 1 0 420 0 a 210 210 0 1 0 -420 0 Z M 395 344 a 140 140 0 1 0 280 0 a 140 140 0 1 0 -280 0 Z " class="sx-tr-ring" fill-rule="evenodd" fill="#e69f00" data-ring="assess"/>
+<path d="M 255 344 a 280 280 0 1 0 560 0 a 280 280 0 1 0 -560 0 Z M 325 344 a 210 210 0 1 0 420 0 a 210 210 0 1 0 -420 0 Z " class="sx-tr-ring" fill-rule="evenodd" fill="#e74c3c" data-ring="hold"/>
+<line x1="535" y1="344" x2="255" y2="344" class="sx-tr-axis"/>
+<line x1="535" y1="344" x2="535" y2="64" class="sx-tr-axis"/>
+<line x1="535" y1="344" x2="535" y2="624" class="sx-tr-axis"/>
+<line x1="535" y1="344" x2="815" y2="344" class="sx-tr-axis"/>
+<text x="535" y="313" class="sx-tr-ring-label" text-anchor="middle">Adopt</text>
+<text x="535" y="243" class="sx-tr-ring-label" text-anchor="middle">Trial</text>
+<text x="535" y="173" class="sx-tr-ring-label" text-anchor="middle">Assess</text>
+<text x="535" y="103" class="sx-tr-ring-label" text-anchor="middle">Hold</text>
+<g class="sx-tr-blips"><g class="sx-tr-blip" data-blip="1" data-name="TypeScript" data-quadrant="Languages &amp; Frameworks" data-ring="adopt" data-movement="none" aria-label="TypeScript. Adopt · Languages &amp; Frameworks"><circle cx="501.06" cy="310.06" r="9" fill="#27ae60"/>
+<text x="501.06" y="313.56" class="sx-tr-blip-num" fill="#1f2933" text-anchor="middle">1</text></g>
+<g class="sx-tr-blip" data-blip="2" data-name="Go" data-quadrant="Languages &amp; Frameworks" data-ring="adopt" data-movement="none" aria-label="Go. Adopt · Languages &amp; Frameworks"><circle cx="488.79" cy="331" r="9" fill="#27ae60"/>
+<text x="488.79" y="334.5" class="sx-tr-blip-num" fill="#1f2933" text-anchor="middle">2</text></g>
+<a href="https://www.rust-lang.org" target="_blank" rel="noopener"><g class="sx-tr-blip" data-blip="3" data-name="Rust" data-quadrant="Languages &amp; Frameworks" data-ring="trial" data-movement="up" aria-label="Rust. Trial · Languages &amp; Frameworks (moved in)"><polygon points="454.92,262.24 463.92,280.24 445.92,280.24" fill="#2980b9"/>
+<text x="454.92" y="278.54" class="sx-tr-blip-num" fill="#ffffff" text-anchor="middle">3</text></g></a>
+<g class="sx-tr-blip" data-blip="4" data-name="Zig" data-quadrant="Languages &amp; Frameworks" data-ring="assess" data-movement="new" aria-label="Zig. Assess · Languages &amp; Frameworks (new)"><polygon points="405.67,211.46 409.11,218.42 416.8,219.54 411.24,224.96 412.55,232.62 405.67,229.01 398.79,232.62 400.11,224.96 394.54,219.54 402.23,218.42" fill="#e69f00"/>
+<text x="405.67" y="226.66" class="sx-tr-blip-num" fill="#1f2933" text-anchor="middle">4</text></g>
+<g class="sx-tr-blip" data-blip="5" data-name="Docker" data-quadrant="Tools &amp; Infrastructure" data-ring="adopt" data-movement="none" aria-label="Docker. Adopt · Tools &amp; Infrastructure"><circle cx="568.94" cy="310.06" r="9" fill="#27ae60"/>
+<text x="568.94" y="313.56" class="sx-tr-blip-num" fill="#1f2933" text-anchor="middle">5</text></g>
+<g class="sx-tr-blip" data-blip="6" data-name="Kubernetes" data-quadrant="Tools &amp; Infrastructure" data-ring="trial" data-movement="none" aria-label="Kubernetes. Trial · Tools &amp; Infrastructure"><circle cx="605.96" cy="263.92" r="9" fill="#2980b9"/>
+<text x="605.96" y="267.42" class="sx-tr-blip-num" fill="#ffffff" text-anchor="middle">6</text></g>
+<g class="sx-tr-blip" data-blip="7" data-name="Jenkins" data-quadrant="Tools &amp; Infrastructure" data-ring="hold" data-movement="down" aria-label="Jenkins. Hold · Tools &amp; Infrastructure (moved out)"><polygon points="709.66,180.14 718.66,162.14 700.66,162.14" fill="#e74c3c"/>
+<text x="709.66" y="170.84" class="sx-tr-blip-num" fill="#1f2933" text-anchor="middle">7</text></g>
+<g class="sx-tr-blip" data-blip="8" data-name="PostgreSQL" data-quadrant="Platforms &amp; Data" data-ring="adopt" data-movement="none" aria-label="PostgreSQL. Adopt · Platforms &amp; Data"><circle cx="509.54" cy="369.46" r="9" fill="#27ae60"/>
+<text x="509.54" y="372.96" class="sx-tr-blip-num" fill="#1f2933" text-anchor="middle">8</text></g>
+<g class="sx-tr-blip" data-blip="9" data-name="Tailwind CSS" data-quadrant="Frontend &amp; UI" data-ring="trial" data-movement="none" aria-label="Tailwind CSS. Trial · Frontend &amp; UI"><circle cx="615.08" cy="414.96" r="9" fill="#2980b9"/>
+<text x="615.08" y="418.46" class="sx-tr-blip-num" fill="#ffffff" text-anchor="middle">9</text></g>
+<g class="sx-tr-blip" data-blip="10" data-name="AngularJS" data-quadrant="Frontend &amp; UI" data-ring="hold" data-movement="none" aria-label="AngularJS. Hold · Frontend &amp; UI"><circle cx="709.66" cy="518.66" r="9" fill="#e74c3c"/>
+<text x="709.66" y="522.16" class="sx-tr-blip-num" fill="#1f2933" text-anchor="middle">10</text></g></g>
+<g class="sx-tr-legend" data-quadrant="Languages &amp; Frameworks"><text x="24" y="80" class="sx-tr-legend-head">Languages &amp; Frameworks</text>
+<rect x="24" y="85" width="28" height="3" fill="#2563eb"/>
+<circle cx="28" cy="100" r="4" fill="#27ae60"/>
+<text x="38" y="104" class="sx-tr-legend-ring">Adopt</text>
+<text x="32" y="122" class="sx-tr-legend-item" data-blip="1">1. TypeScript</text>
+<text x="32" y="138" class="sx-tr-legend-item" data-blip="2">2. Go</text>
+<circle cx="28" cy="152" r="4" fill="#2980b9"/>
+<text x="38" y="156" class="sx-tr-legend-ring">Trial</text>
+<a href="https://www.rust-lang.org" target="_blank" rel="noopener"><text x="32" y="174" class="sx-tr-legend-item" data-blip="3">3. Rust ▲</text></a>
+<circle cx="28" cy="188" r="4" fill="#e69f00"/>
+<text x="38" y="192" class="sx-tr-legend-ring">Assess</text>
+<text x="32" y="210" class="sx-tr-legend-item" data-blip="4">4. Zig (new)</text></g>
+<g class="sx-tr-legend" data-quadrant="Tools &amp; Infrastructure"><text x="843" y="80" class="sx-tr-legend-head">Tools &amp; Infrastructure</text>
+<rect x="843" y="85" width="28" height="3" fill="#059669"/>
+<circle cx="847" cy="100" r="4" fill="#27ae60"/>
+<text x="857" y="104" class="sx-tr-legend-ring">Adopt</text>
+<text x="851" y="122" class="sx-tr-legend-item" data-blip="5">5. Docker</text>
+<circle cx="847" cy="136" r="4" fill="#2980b9"/>
+<text x="857" y="140" class="sx-tr-legend-ring">Trial</text>
+<text x="851" y="158" class="sx-tr-legend-item" data-blip="6">6. Kubernetes</text>
+<circle cx="847" cy="172" r="4" fill="#e74c3c"/>
+<text x="857" y="176" class="sx-tr-legend-ring">Hold</text>
+<text x="851" y="194" class="sx-tr-legend-item" data-blip="7">7. Jenkins ▼</text></g>
+<g class="sx-tr-legend" data-quadrant="Platforms &amp; Data"><text x="24" y="566" class="sx-tr-legend-head">Platforms &amp; Data</text>
+<rect x="24" y="571" width="28" height="3" fill="#d97706"/>
+<circle cx="28" cy="586" r="4" fill="#27ae60"/>
+<text x="38" y="590" class="sx-tr-legend-ring">Adopt</text>
+<text x="32" y="608" class="sx-tr-legend-item" data-blip="8">8. PostgreSQL</text></g>
+<g class="sx-tr-legend" data-quadrant="Frontend &amp; UI"><text x="843" y="530" class="sx-tr-legend-head">Frontend &amp; UI</text>
+<rect x="843" y="535" width="28" height="3" fill="#7c3aed"/>
+<circle cx="847" cy="550" r="4" fill="#2980b9"/>
+<text x="857" y="554" class="sx-tr-legend-ring">Trial</text>
+<text x="851" y="572" class="sx-tr-legend-item" data-blip="9">9. Tailwind CSS</text>
+<circle cx="847" cy="586" r="4" fill="#e74c3c"/>
+<text x="857" y="590" class="sx-tr-legend-ring">Hold</text>
+<text x="851" y="608" class="sx-tr-legend-item" data-blip="10">10. AngularJS</text></g>
+<g class="sx-tr-key" data-movement="none"><circle cx="357.06" cy="644" r="9" fill="#94a3b8"/>
+<text x="376.76" y="648" class="sx-tr-key-label">unchanged</text></g>
+<g class="sx-tr-key" data-movement="up"><polygon points="470.78,633.2 479.78,651.2 461.78,651.2" fill="#94a3b8"/>
+<text x="490.48" y="648" class="sx-tr-key-label">moved in</text></g>
+<g class="sx-tr-key" data-movement="down"><polygon points="574.18,654.8 583.18,636.8 565.18,636.8" fill="#94a3b8"/>
+<text x="593.88" y="648" class="sx-tr-key-label">moved out</text></g>
+<g class="sx-tr-key" data-movement="new"><polygon points="684.06,632.3 687.5,639.27 695.19,640.38 689.62,645.81 690.94,653.47 684.06,649.85 677.18,653.47 678.5,645.81 672.93,640.38 680.62,639.27" fill="#94a3b8"/>
+<text x="703.76" y="648" class="sx-tr-key-label">new</text></g>
+<g class="sx-tr-tips"><g class="sx-tr-tip"><rect x="398.06" y="244.36" width="206" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="398.06" y="244.36" width="206" height="48" rx="4" class="sx-tr-tip-box" fill="#27ae60" opacity="0.8" stroke="#27ae60"/>
+<text x="406.06" y="264.36" class="sx-tr-tip-title">TypeScript</text>
+<text x="406.06" y="280.36" class="sx-tr-tip-text">Adopt · Languages &amp; Frameworks</text></g>
+<g class="sx-tr-tip"><rect x="385.79" y="265.3" width="206" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="385.79" y="265.3" width="206" height="48" rx="4" class="sx-tr-tip-box" fill="#27ae60" opacity="0.8" stroke="#27ae60"/>
+<text x="393.79" y="285.3" class="sx-tr-tip-title">Go</text>
+<text x="393.79" y="301.3" class="sx-tr-tip-text">Adopt · Languages &amp; Frameworks</text></g>
+<g class="sx-tr-tip"><rect x="323.42" y="207.34" width="263" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="323.42" y="207.34" width="263" height="48" rx="4" class="sx-tr-tip-box" fill="#2980b9" opacity="0.8" stroke="#2980b9"/>
+<text x="331.42" y="227.34" class="sx-tr-tip-title">Rust</text>
+<text x="331.42" y="243.34" class="sx-tr-tip-text">Trial · Languages &amp; Frameworks (moved in)</text></g>
+<g class="sx-tr-tip"><rect x="281.67" y="157.46" width="248" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="281.67" y="157.46" width="248" height="48" rx="4" class="sx-tr-tip-box" fill="#e69f00" opacity="0.8" stroke="#e69f00"/>
+<text x="289.67" y="177.46" class="sx-tr-tip-title">Zig</text>
+<text x="289.67" y="193.46" class="sx-tr-tip-text">Assess · Languages &amp; Frameworks (new)</text></g>
+<g class="sx-tr-tip"><rect x="474.44" y="244.36" width="189" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="474.44" y="244.36" width="189" height="48" rx="4" class="sx-tr-tip-box" fill="#27ae60" opacity="0.8" stroke="#27ae60"/>
+<text x="482.44" y="264.36" class="sx-tr-tip-title">Docker</text>
+<text x="482.44" y="280.36" class="sx-tr-tip-text">Adopt · Tools &amp; Infrastructure</text></g>
+<g class="sx-tr-tip"><rect x="512.96" y="198.22" width="186" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="512.96" y="198.22" width="186" height="48" rx="4" class="sx-tr-tip-box" fill="#2980b9" opacity="0.8" stroke="#2980b9"/>
+<text x="520.96" y="218.22" class="sx-tr-tip-title">Kubernetes</text>
+<text x="520.96" y="234.22" class="sx-tr-tip-text">Trial · Tools &amp; Infrastructure</text></g>
+<g class="sx-tr-tip"><rect x="585.66" y="103.64" width="248" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="585.66" y="103.64" width="248" height="48" rx="4" class="sx-tr-tip-box" fill="#e74c3c" opacity="0.8" stroke="#e74c3c"/>
+<text x="593.66" y="123.64" class="sx-tr-tip-title">Jenkins</text>
+<text x="593.66" y="139.64" class="sx-tr-tip-text">Hold · Tools &amp; Infrastructure (moved out)</text></g>
+<g class="sx-tr-tip"><rect x="432.04" y="303.76" width="155" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="432.04" y="303.76" width="155" height="48" rx="4" class="sx-tr-tip-box" fill="#27ae60" opacity="0.8" stroke="#27ae60"/>
+<text x="440.04" y="323.76" class="sx-tr-tip-title">PostgreSQL</text>
+<text x="440.04" y="339.76" class="sx-tr-tip-text">Adopt · Platforms &amp; Data</text></g>
+<g class="sx-tr-tip"><rect x="546.58" y="349.26" width="137" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="546.58" y="349.26" width="137" height="48" rx="4" class="sx-tr-tip-box" fill="#2980b9" opacity="0.8" stroke="#2980b9"/>
+<text x="554.58" y="369.26" class="sx-tr-tip-title">Tailwind CSS</text>
+<text x="554.58" y="385.26" class="sx-tr-tip-text">Trial · Frontend &amp; UI</text></g>
+<g class="sx-tr-tip"><rect x="643.16" y="452.96" width="133" height="48" rx="4" class="sx-tr-tip-base" opacity="0.8"/>
+<rect x="643.16" y="452.96" width="133" height="48" rx="4" class="sx-tr-tip-box" fill="#e74c3c" opacity="0.8" stroke="#e74c3c"/>
+<text x="651.16" y="472.96" class="sx-tr-tip-title">AngularJS</text>
+<text x="651.16" y="488.96" class="sx-tr-tip-text">Hold · Frontend &amp; UI</text></g></g></g></svg>

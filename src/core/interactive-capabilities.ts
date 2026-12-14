@@ -67,6 +67,7 @@ export const INTERACTIVE_CAPABILITIES = {
   floorplan: capability("floorplan", ["title", "labels"], "native-xy", "Native handles rewrite room dimensions, openings, and item coordinates in plan units; topology and shared-wall validation still apply."),
   evacuation: capability("evacuation", ["title", "labels"], "native-xy", "Room and furniture edits reuse floorplan-native ranges and handles; standards-governed safety signs, routes, and compliance annotations remain source-edited."),
   siteplan: capability("siteplan", ["title"], "native-xy", "Native handles rewrite authored plan coordinates and endpoints while scale, boundaries, and surveyed geometry remain explicit."),
+  techradar: capability("techradar", ["title", "labels"], "none", "Blip placement is computed from ring and quadrant cells, so radar title, item names, quadrant names, and ring labels are editable while blip positions remain automatic."),
 } as const satisfies Partial<Record<DiagramType, InteractiveCapabilities>>;
 
 const SOURCE_ONLY_REASON =

@@ -11,7 +11,7 @@
 
 Schematex 不会通过“比较 SVG 文字和源码中的引号字符串”来猜 edit target。只要文字重复、renderer 按计算分数重排，或 config value 恰好和 label 相同，这种方法就存在 ambiguity。没有 native range 的 engine 仍可通过源码编辑，但不提供 Canvas handle。
 
-当前版本有 **21 种 parser-native Canvas 可编辑图**，其中 **18 种**还具备安全的位置模型。其余 31 种图正常 render，也能在 DSL editor 中修改，但不会生成 Canvas handle。
+当前版本有 **22 种 parser-native Canvas 可编辑图**，其中 **18 种**还具备安全的位置模型。其余 31 种图正常 render，也能在 DSL editor 中修改，但不会生成 Canvas handle。
 
 ## 能力词汇
 
@@ -43,6 +43,7 @@ Schematex 不会通过“比较 SVG 文字和源码中的引号字符串”来�
 | Network | 编辑 + x/y 拖拽 | Device 和 authored link label | Device：x/y，通过 `@overrides` | Topology link 保持连接并重新路由 | Device ID 仍是 identity |
 | Decision tree | 编辑 + x/y 拖拽 | Question 和 answer | 无 | Tree geometry 自动排版 | 生成 node ID 不允许 pin |
 | Fishbone | 编辑 + x/y 拖拽 | Effect、category、cause、sub-cause | 无 | Bone geometry 自动排版 | 位置表达层级 |
+| Techradar | 编辑 + x/y 拖拽 | Radar title、item 名称、quadrant 名称（每个 `Quadrant:` 出现位置）、`rings:` 的 label | 无 | Blip 位置由 ring/quadrant cell 计算 | 将 quadrant 改名为另一个 quadrant 的名称（大小写不敏感）会合并 sector 并重新编号 blip；item 使用的 ring 名是 identity；带 `link:` 的 item 双击会打开链接，请在 DSL 中编辑；ring label 由 CSS 显示为大写，editor 显示 authored 原文 |
 | ERD | 编辑 + x/y 拖拽 | Alias、column name、column type | Table：交叉轴，通过 `@overrides` | Relationship 正交重路由 | Bare ID/reference 是 identity，应编辑 alias |
 | UML class | 编辑 + x/y 拖拽 | Alias、member name、member type | Class：交叉轴，通过 `@overrides` | Relationship 保持连接 | Bare classifier ID 是 identity |
 | P&ID | 编辑 + x/y 拖拽 | 仅标题 | Equipment/instrument：x/y，通过 `@overrides` | Process/signal line 保持正交 | Tag 暂不支持 Canvas 文字编辑 |
@@ -54,7 +55,7 @@ Schematex 不会通过“比较 SVG 文字和源码中的引号字符串”来�
 | Siteplan | 编辑 + x/y 拖拽 | 仅标题 | Vertex 和 marker：native x/y | 改写精确 coordinate pair | 暂不支持 whole-shape translation 和曲线 |
 | Mindmap | Root text 是内容，不是独立 title | Authored Markdown heading/item | 无 | Hierarchy 自动排版 | 生成 ID 不稳定，因此禁用 pin |
 
-Flowchart、Circuit 和 Floorplan 各有多个 Playground specimen，所以 test workspace 为这 21 种图提供了 24 个 interactive specimen。
+Flowchart、Circuit 和 Floorplan 各有多个 Playground specimen，所以 test workspace 为这 22 种图提供了 24 个 interactive specimen。
 
 ## 仅源码编辑
 
@@ -90,7 +91,7 @@ FMEA、Pugh comparison、fault tree、RBD 在开启 Canvas 编辑之前，尤其
 
 ## Public APIs
 
-Typed registry 位于 `src/core/interactive-capabilities.ts`，并从 `schematex` 导出。对 source-only engine 调用 `getInteractiveCapabilities(type)` 会得到空 `text` 和 `position: "none"`；`INTERACTIVE_CAPABILITIES` 本身只包含已 ship 的 21 种 native diagram type。
+Typed registry 位于 `src/core/interactive-capabilities.ts`，并从 `schematex` 导出。对 source-only engine 调用 `getInteractiveCapabilities(type)` 会得到空 `text` 和 `position: "none"`；`INTERACTIVE_CAPABILITIES` 本身只包含已 ship 的 22 种 native diagram type。
 
 受控 React editor 从 `schematex/react` 导出；低层 DOM adapter 位于 `schematex/interactive`。AI 和 MCP 调用方应使用带 revision guard 的 `inspectDiagram` → `applyDiagramEdits` 流程，不应自己构造 offset。
 

@@ -61,6 +61,7 @@ const SYNTAX_KEYS = [
   "faulttree",
   "bowtie",
   "eventtree",
+  "techradar",
   "fmea",
   "causalloop",
   "markov",

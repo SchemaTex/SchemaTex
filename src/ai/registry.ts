@@ -510,6 +510,26 @@ export const DIAGRAM_REGISTRY: readonly DiagramMeta[] = [
     ],
   },
   {
+    type: "techradar",
+    name: "Technology Radar",
+    tagline:
+      "Concentric lifecycle rings (Adopt/Trial/Assess/Hold) cut into one to eight domain sectors named by the items (typically four quadrants), with ring-coloured numbered blips, shape-coded movement (circle/triangle/star), optional links and a legend.",
+    useWhen:
+      "Use for an engineering technology strategy view: which languages, tools, platforms and techniques to adopt, trial, assess or hold, with optional movement between radar releases. Header `techradar \"Title\" { ... }` with an `items` section of `Quadrant: Name [ring: Y, movement: up, link: url, description: text]` lines (rings come from the ring names the items use; an optional `rings` section sets labels, colours and, if it lists every ring, the order); there is no quadrants section, each item names its quadrant as the first entry and each distinct name becomes a sector; each item is `\"Name\" [quadrant name, ring, movement: up|down|new, link: \"url\", description: \"text\"]`. The engine places blips deterministically without overlap and numbers them by quadrant and ring.",
+    cluster: "strategy",
+    standard: "Thoughtworks Technology Radar (ring vocabulary) + Zalando tech-radar (quadrant/ring geometry)",
+    syntaxKey: "techradar",
+    aliases: ["Tech radar", "Technology radar", "技术雷达"],
+    keywords: [
+      "adopt trial assess hold",
+      "technology strategy",
+      "tech stack",
+      "engineering portfolio",
+      "thoughtworks radar",
+      "blips",
+    ],
+  },
+  {
     type: "fmea",
     name: "FMEA (Failure Mode and Effects Analysis)",
     tagline:
@@ -1071,6 +1091,8 @@ export const DIAGRAM_SINCE: Readonly<Record<DiagramType, string>> = {
   welding: "0.8.1",
   // 0.9.3
   floorplan: "0.9.3",
+  // 1.1.10
+  techradar: "1.1.10",
   // 1.0.2 — multi-floor evacuation plans
   evacuation: "1.0.2",
   // 1.1.0 — stage plot + derived input list

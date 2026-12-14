@@ -54,6 +54,7 @@ import { umlclass } from "../diagrams/umlclass";
 import { faulttree } from "../diagrams/faulttree";
 import { bowtie } from "../diagrams/bowtie";
 import { eventtree } from "../diagrams/eventtree";
+import { techradar } from "../diagrams/techradar";
 import { fmea } from "../diagrams/fmea";
 import { rbd } from "../diagrams/rbd";
 import { comparison } from "../diagrams/comparison";
@@ -122,6 +123,7 @@ const plugins: DiagramPlugin[] = [
   faulttree,
   bowtie,
   eventtree,
+  techradar,
   fmea,
   rbd,
   comparison,

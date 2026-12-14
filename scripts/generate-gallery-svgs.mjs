@@ -1134,6 +1134,29 @@ right-only "Centrioles"
 right-only "Lysosomes"
 right-only "Many small vacuoles"`,
   },
+  {
+    file: 'examples/techradar/engineering-strategy.svg',
+    text: `techradar "Engineering Strategy 2026" {
+  rings: [
+    "adopt"  { label: "Adopt" },
+    "trial"  { label: "Trial" },
+    "assess" { label: "Assess" },
+    "hold"   { label: "Hold" }
+  ]
+  items {
+    "Languages & Frameworks": "TypeScript"   [ring: adopt]
+    "Languages & Frameworks": "Go"           [ring: adopt]
+    "Languages & Frameworks": "Rust"         [ring: trial, movement: up, link: "https://www.rust-lang.org"]
+    "Languages & Frameworks": "Zig"          [ring: assess, movement: new]
+    "Tools & Infrastructure": "Docker"       [ring: adopt]
+    "Tools & Infrastructure": "Kubernetes"   [ring: trial]
+    "Tools & Infrastructure": "Jenkins"      [ring: hold, movement: down]
+    "Platforms & Data": "PostgreSQL"   [ring: adopt]
+    "Frontend & UI": "Tailwind CSS" [ring: trial]
+    "Frontend & UI": "AngularJS"    [ring: hold]
+  }
+}`,
+  },
 ];
 
 for (const { file, text } of examples) {

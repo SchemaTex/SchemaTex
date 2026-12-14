@@ -1,6 +1,6 @@
 import type { SchematexDiagnostic } from "./diagnostics";
 import type { SceneItem, SourceRange } from "./types";
-import { QUOTE_PAIRS } from "./quotes";
+import { QUOTE_PAIRS, isAnyQuote } from "./quotes";
 import { sourceRevision as calculateSourceRevision } from "./revision";
 
 export type PositionEditMode = SceneItem["editable"]["position"];
@@ -220,6 +220,21 @@ function encodeLabel(source: string, range: SourceRange, text: string): string {
   return needsQuote ? quoteLabel(text) : text;
 }
 
+/**
+ * Writes a label whose grammar splits on `,` `:` `[` `]` `{` `}` or starts a
+ * comment at `#` / `//`. An unquoted token is quoted whenever its new text
+ * would break that grammar; an already-quoted token stays quoted.
+ */
+function delimitedLabel(source: string, range: SourceRange, text: string): string {
+  const current = source.slice(range.start, range.end);
+  const wasQuoted =
+    current.length >= 2 && QUOTE_PAIRS[current[0]!] === current[current.length - 1];
+  // normalizeQuotePairs rewrites any alternate quote pair in the source, so a
+  // quote character anywhere in the text would change meaning on re-render.
+  const unsafe = /[,:[\]{}#"\\]|\/\/|%%|^\s|\s$/u.test(text) || [...text].some(isAnyQuote);
+  return wasQuoted || unsafe ? quoteLabel(text) : text;
+}
+
 /** Deterministically replace one parser-produced label range. */
 export function setLabel(
   source: string,
@@ -237,6 +252,12 @@ export function setLabel(
     return {
       source,
       diagnostics: [diagnostic("EDIT_LABEL_UNAVAILABLE", "This scene item has no deterministic label edit range.")],
+    };
+  }
+  if ("labelWrite" in resolved && resolved.labelWrite === "delimited" && newText.trim() === "") {
+    return {
+      source,
+      diagnostics: [diagnostic("EDIT_LABEL_EMPTY", "Labels cannot be empty.")],
     };
   }
   const revisionDiagnostic = validateSourceRevision(source, resolved);
@@ -307,7 +328,9 @@ export function setLabel(
         ? newText.replace(/'/g, "''")
         : "labelWrite" in resolved && (resolved.labelWrite === "verbatim" || resolved.labelWrite === "identifier")
           ? newText
-          : encodeLabel(source, entry, newText);
+          : "labelWrite" in resolved && resolved.labelWrite === "delimited"
+            ? delimitedLabel(source, entry, newText)
+            : encodeLabel(source, entry, newText);
   const next = [...ranges]
     .sort((a, b) => b.start - a.start)
     .reduce((text, entry) =>

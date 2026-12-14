@@ -100,6 +100,7 @@ export { umlclass } from "./diagrams/umlclass";
 export { faulttree } from "./diagrams/faulttree";
 export { bowtie } from "./diagrams/bowtie";
 export { eventtree } from "./diagrams/eventtree";
+export { techradar } from "./diagrams/techradar";
 export { fmea } from "./diagrams/fmea";
 export { causalloop } from "./diagrams/causalloop";
 export { markov } from "./diagrams/markov";

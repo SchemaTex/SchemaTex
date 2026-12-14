@@ -33,7 +33,7 @@
 
 ---
 
-**Schematex** is the open-source rendering and editing engine for the diagrams professionals actually use — medical, electrical, legal, production, and analytical. **52 diagram families** spanning medicine, engineering, law, live production, and analysis:
+**Schematex** is the open-source rendering and editing engine for the diagrams professionals actually use — medical, electrical, legal, production, and analytical. **53 diagram families** spanning medicine, engineering, law, live production, and analysis:
 
 - 👪 **Relationships** — genograms, ecomaps, pedigrees, sociograms, phylogenetic trees
 - ⚡ **Electrical & Industrial** — ladder logic, single-line diagrams, circuit schematics, logic gates, timing, block diagrams, **FBD**, **SFC**, breadboard, **P&ID** (ISA-5.1)
@@ -108,13 +108,13 @@ export function DiagramEditor() {
 `viewport` opts into built-in pan, pinch/wheel zoom, and fit-to-view while your
 app keeps ownership of any zoom controls through `viewportRef`.
 
-Twenty-one parser-native diagram types support deterministic canvas editing; 18 also support stable-ID drag or native geometry handles. The other 31 remain fully renderable and editable through their DSL source, without guessed canvas handles. See the [interactive editing guide](https://schematex.js.org/docs/interactive-editing) and [live workspace](https://schematex.js.org/playground).
+Twenty-two parser-native diagram types support deterministic canvas editing; 18 also support stable-ID drag or native geometry handles. The other 31 remain fully renderable and editable through their DSL source, without guessed canvas handles. See the [interactive editing guide](https://schematex.js.org/docs/interactive-editing) and [live workspace](https://schematex.js.org/playground).
 
 Coding agents can start at [`llms.txt`](https://schematex.js.org/llms.txt), load the complete Markdown corpus from [`llms-full.txt`](https://schematex.js.org/llms-full.txt), or query the [machine-readable interaction capability registry](https://schematex.js.org/api/interactive-capabilities). Append `.md` to any documentation URL for clean Markdown.
 
 ## Gallery
 
-All 52 diagram types share one unified pipeline. A selection is shown below — **try any of them live at [schematex.js.org/playground](https://schematex.js.org/playground).**
+All 53 diagram types share one unified pipeline. A selection is shown below — **try any of them live at [schematex.js.org/playground](https://schematex.js.org/playground).**
 
 ### 👪 Genogram — *McGoldrick family-systems standard*
 
@@ -904,6 +904,25 @@ criterion "Self-host control" weight: 2
 SchemaTex treats each standard as a first-class citizen with its own parser, layout algorithm, and SVG renderer — **standards-as-code**, not generic shapes with domain labels.
 
 No existing open-source library covers this spread. GoJS has isolated samples but costs **$7k+/seat**. Schemdraw is Python-only. draw.io is a heavyweight GUI. Everything else is proprietary or abandoned.
+
+### 📡 Technology radar — *Thoughtworks ring vocabulary · Zalando geometry*
+
+A portfolio view of languages, tools, platforms and techniques: each technology sits in one domain sector and one lifecycle ring (Adopt, Trial, Assess, Hold), with colour for the ring and shape for the change since the last edition — ▲ moved in, ▼ moved out, ★ new. Sectors come from the item prefixes (one to eight), and the engine places and numbers every blip and writes the legend.
+
+```
+techradar "Engineering Strategy 2026" {
+  items {
+    "Languages & Frameworks": "TypeScript"   [ring: adopt]
+    "Languages & Frameworks": "Rust"         [ring: trial, movement: up, link: "https://www.rust-lang.org"]
+    "Languages & Frameworks": "Zig"          [ring: assess, movement: new]
+    "Tools & Infrastructure": "Jenkins"      [ring: hold, movement: down]
+  }
+}
+```
+
+![Engineering strategy technology radar](examples/techradar/engineering-strategy.svg)
+
+[Technology radar syntax →](https://schematex.js.org/docs/techradar)
 
 ### Designed for LLM code generation
 
