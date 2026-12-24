@@ -324,6 +324,8 @@ export function circuitStylesheet(t: ResolvedTheme<IndustrialTokens>): string {
 .schematex-circuit-panel-led { fill: ${t.accent}; stroke: ${t.stroke}; stroke-width: 0.8; }
 .schematex-circuit-panel-light { fill: ${t.bg}; stroke: ${t.stroke}; stroke-width: 1.5; }
 .schematex-circuit-estop { fill: ${t.error}; stroke: ${t.stroke}; stroke-width: 1.4; }
+.schematex-circuit-section-divider { stroke: ${t.textMuted}; stroke-width: 1; opacity: 0.35; }
+.schematex-circuit-section-title { font-size: 11px; font-weight: 700; fill: ${t.textMuted}; }
 `.trim();
 }
 
@@ -395,14 +397,61 @@ export function renderCircuit(ast: CircuitAST, config?: RenderConfig, drawing?: 
   // enter the scene graph as something a user could select or edit.
   const flagSvg = (layout.flags ?? [])
     .map((f: SupplyFlagMark) => {
+      const x = f.at.x + offsetX;
+      const y = f.at.y + offsetY + topOff;
+      if (f.kind === "port") {
+        const dir = f.dir ?? "up";
+        const stub =
+          dir === "up"
+            ? line({ x1: x, y1: y, x2: x, y2: y - 10, class: "schematex-circuit-wire" }) +
+              line({ x1: x - 5, y1: y - 10, x2: x + 5, y2: y - 10, class: "schematex-circuit-body" })
+            : dir === "down"
+              ? line({ x1: x, y1: y, x2: x, y2: y + 10, class: "schematex-circuit-wire" }) +
+                line({ x1: x - 5, y1: y + 10, x2: x + 5, y2: y + 10, class: "schematex-circuit-body" })
+              : dir === "left"
+                ? line({ x1: x, y1: y, x2: x - 10, y2: y, class: "schematex-circuit-wire" }) +
+                  line({ x1: x - 10, y1: y - 4.5, x2: x - 10, y2: y + 4.5, class: "schematex-circuit-body" })
+                : line({ x1: x, y1: y, x2: x + 10, y2: y, class: "schematex-circuit-wire" }) +
+                  line({ x1: x + 10, y1: y - 4.5, x2: x + 10, y2: y + 4.5, class: "schematex-circuit-body" });
+        if (!f.label) return stub;
+        const tx = dir === "left" ? x - 14 : dir === "right" ? x + 14 : x;
+        const ty = dir === "up" ? y - 15 : dir === "down" ? y + 23 : y + 3.5;
+        const anchor = dir === "left" ? "end" : dir === "right" ? "start" : "middle";
+        return stub + text({ x: tx, y: ty, class: "schematex-circuit-net-label", "text-anchor": anchor }, f.label);
+      }
       const sym = effectiveSymbolDef(f.kind, undefined);
       const draw = (ast.symbols === "iec" ? IEC_SYMBOLS[f.kind] : undefined) ?? sym.svg;
       const rot = f.kind === "ground" ? 90 : 270;
-      const x = f.at.x + offsetX;
-      const y = f.at.y + offsetY + topOff;
       const glyph = f.kind === "label" ? "" : group({ transform: `translate(${x}, ${y}) rotate(${rot})` }, [draw()]);
-      if (!f.label) return glyph;
+      if (f.purpose === "local") {
+        if (!f.label) return glyph;
+        const ty = f.kind === "ground" ? y + 30 : y - 15;
+        return (
+          glyph +
+          text(
+            {
+              x,
+              y: ty,
+              class: "schematex-circuit-net-label",
+              "text-anchor": "middle",
+            },
+            f.label
+          )
+        );
+      }
+      const divider =
+        f.kind === "label" && f.purpose === "group" && f.dividerWidth && f.dividerWidth > 0
+          ? line({
+              x1: x + RAIL_LABEL.x,
+              y1: y + RAIL_LABEL.y - 16,
+              x2: x + RAIL_LABEL.x + f.dividerWidth,
+              y2: y + RAIL_LABEL.y - 16,
+              class: "schematex-circuit-section-divider",
+            })
+          : "";
+      if (!f.label) return divider + glyph;
       return (
+        divider +
         glyph +
         text(
           {

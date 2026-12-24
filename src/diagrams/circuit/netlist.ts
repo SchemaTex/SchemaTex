@@ -135,6 +135,65 @@ function parseKV(tok: string): [string, string] {
   return [key, val];
 }
 
+const PIN_ROLE_SIDE: Record<CircuitPinRole, "left" | "right" | "top" | "bottom"> = {
+  input: "left",
+  output: "right",
+  bidirectional: "right",
+  power: "top",
+  return: "bottom",
+};
+
+function parsePinSpec(
+  rawPins: string,
+  line?: number
+): {
+  labels: string[];
+  roles?: Record<string, CircuitPinRole>;
+  sides: { left: string[]; right: string[]; top: string[]; bottom: string[] };
+} {
+  let orderedLabels = rawPins
+    .split(",")
+    .map((label) => label.trim())
+    .filter(Boolean);
+  const sides: { left: string[]; right: string[]; top: string[]; bottom: string[] } = {
+    left: [],
+    right: [],
+    top: [],
+    bottom: [],
+  };
+  let roles: Record<string, CircuitPinRole> | undefined;
+  if (orderedLabels.some((label) => label.includes(":"))) {
+    roles = {};
+    orderedLabels = orderedLabels.map((entry, index) => {
+      const [label, role, extra] = entry.split(":").map((value) => value.trim());
+      if (!label || !role || extra !== undefined || !Object.hasOwn(PIN_ROLE_SIDE, role)) {
+        throw new NetlistParseError(
+          `Pin "${entry}" needs a role: input, output, bidirectional, power, or return`,
+          line
+        );
+      }
+      const pinRole = role as CircuitPinRole;
+      roles![normalizePinName(label, `pin_${index + 1}`)] = pinRole;
+      sides[PIN_ROLE_SIDE[pinRole]].push(label);
+      return label;
+    });
+  } else {
+    const leftCount = Math.ceil(orderedLabels.length / 2);
+    sides.left = orderedLabels.slice(0, leftCount);
+    sides.right = orderedLabels.slice(leftCount).reverse();
+  }
+  return { labels: orderedLabels, roles, sides };
+}
+
+function looksLikeBareValue(token: string): boolean {
+  // Numeric values with optional SI/engineering units (10k, 4k7, 100n, 12V, 24Vdc, 10mVac, 3A, 625W)
+  if (/^[+-]?(\d+(\.\d+)?|\.\d+)([pnuµmkMG]?[A-Za-zΩω%]*)?$/i.test(token)) return true;
+  if (/^\d+[rRkKmMuUnNpP]\d+$/.test(token)) return true;
+  // Standard semiconductor / component part numbers (1N4007, 2N3904, LM7805, IRLZ44N, BC547, NE555)
+  if (/^([12][Nn]\d{3,}|[A-Z]{1,4}\d{2,}[A-Z0-9-]*)$/.test(token)) return true;
+  return false;
+}
+
 /**
  * Parse a netlist body (lines after `circuit "name" netlist` header).
  * Returns components + nets + pinMap.
@@ -157,6 +216,12 @@ export function parseNetlist(
     got: number;
     extraNets: string[];
   }[] = [];
+  const bareTailCandidates: Array<{
+    comp: CircuitComponent;
+    expected: number;
+    got: number;
+    tail: string[];
+  }> = [];
   const warnings: SchematexDiagnostic[] = [];
   const groups: CircuitGroup[] = [];
   const flow: Array<[string, string]> = [];
@@ -254,7 +319,7 @@ export function parseNetlist(
     const defaults = PREFIX_MAP[prefix];
     let cType: CircuitComponentType;
     let pinOrder: string[];
-    let genericIcHasExplicitPins = false;
+    let hasExplicitPins = false;
 
     if (kv.type) {
       const t = kv.type.toLowerCase();
@@ -290,50 +355,57 @@ export function parseNetlist(
       );
     }
 
-    // Generic ICs have per-instance pin counts and anchors. Persist the DIP
-    // side labels into attrs so the symbol renderer and effectiveSymbolDef()
-    // build pin legs and wire anchors from the exact same inputs.
+    // If the author explicitly declared pins="..." on a fixed-pin symbol that
+    // does not natively support dynamic pins (other than 5-pin transformer),
+    // preserve every declared pin via a generic IC box instead of silently
+    // dropping pins.
+    const supportsDynamicPins =
+      cType === "generic_ic" ||
+      cType === "terminal_block" ||
+      cType === "plc" ||
+      cType === "motor" ||
+      (cType === "transformer" && kv.pins === "5");
+    if (!supportsDynamicPins && (kv.pins !== undefined || kv.pins_left !== undefined || kv.pins_right !== undefined)) {
+      kv.ic_label = kv.ic_label ?? kv.model ?? kv.type ?? cType;
+      cType = "generic_ic";
+    }
+
+    // Dynamic-pin devices (generic_ic, and plc/motor when explicit pins= is
+    // authored) resolve their pin sides and anchors from the exact same spec.
     let pinRoles: Record<string, CircuitPinRole> | undefined;
-    if (cType === "generic_ic") {
+    if (
+      cType === "generic_ic" ||
+      ((cType === "plc" || cType === "motor") &&
+        (kv.pins !== undefined || kv.pins_left !== undefined || kv.pins_right !== undefined))
+    ) {
       if (kv.pins_top !== undefined || kv.pins_bottom !== undefined) {
-        throw new NetlistParseError("Declare pin roles with pins=\"name:role,...\"; the engine chooses pin sides", lineIdx + 1 + lineOffset);
+        throw new NetlistParseError(
+          'Declare pin roles with pins="name:role,..."; the engine chooses pin sides',
+          lineIdx + 1 + lineOffset
+        );
       }
-      // Exterior captions do not determine the empty interior of a device box.
-      // An explicit body marking still contributes to the symbol footprint.
-      kv.ic_label = kv.ic_label ?? "";
+      if (cType === "generic_ic") {
+        // Exterior captions do not determine the empty interior of a device box.
+        // An explicit body marking still contributes to the symbol footprint.
+        kv.ic_label = kv.ic_label ?? "";
+      }
       let orderedLabels: string[];
       if (kv.pins !== undefined) {
-        orderedLabels = kv.pins.split(",").map((label) => label.trim()).filter(Boolean);
-        genericIcHasExplicitPins = true;
-        if (orderedLabels.some(label => label.includes(":"))) {
-          const roles: Record<string, CircuitPinRole> = {};
-          pinRoles = roles;
-          const sides: Record<string, string[]> = { left: [], right: [], top: [], bottom: [] };
-          const roleSide: Record<CircuitPinRole, string> = { input: "left", output: "right", bidirectional: "right", power: "top", return: "bottom" };
-          orderedLabels = orderedLabels.map((entry, index) => {
-            const [label, role, extra] = entry.split(":").map(value => value.trim());
-            if (!label || !role || extra !== undefined || !Object.hasOwn(roleSide, role)) {
-              throw new NetlistParseError(`Pin "${entry}" needs a role: input, output, bidirectional, power, or return`, lineIdx + 1 + lineOffset);
-            }
-            // The membership check above narrows the authored role vocabulary.
-            const pinRole = role as CircuitPinRole;
-            roles[normalizePinName(label, `pin_${index + 1}`)] = pinRole;
-            sides[roleSide[pinRole]].push(label);
-            return label;
-          });
-          kv.pins = orderedLabels.join(",");
-          for (const [side, labels] of Object.entries(sides)) kv[`pins_${side}`] = labels.join(",");
-        } else {
-          const leftCount = Math.ceil(orderedLabels.length / 2);
-          kv.pins_left = orderedLabels.slice(0, leftCount).join(",");
-          kv.pins_right = orderedLabels.slice(leftCount).reverse().join(",");
+        const parsed = parsePinSpec(kv.pins, lineIdx + 1 + lineOffset);
+        orderedLabels = parsed.labels;
+        pinRoles = parsed.roles;
+        hasExplicitPins = true;
+        kv.pins = orderedLabels.join(",");
+        for (const [side, labels] of Object.entries(parsed.sides)) {
+          kv[`pins_${side}`] = labels.join(",");
         }
       } else if (kv.pins_left !== undefined || kv.pins_right !== undefined) {
         const sides = getGenericIcPinSides(kv);
         kv.pins_left = sides.left.join(",");
         kv.pins_right = sides.right.join(",");
         orderedLabels = [...sides.left, ...[...sides.right].reverse()];
-        genericIcHasExplicitPins = true;
+        if (cType !== "generic_ic") kv.pins = orderedLabels.join(",");
+        hasExplicitPins = true;
       } else {
         orderedLabels = Array.from({ length: netRefs.length }, (_, index) => `${index + 1}`);
         const leftCount = Math.ceil(orderedLabels.length / 2);
@@ -348,7 +420,19 @@ export function parseNetlist(
     // Terminal blocks are also per-instance symbols. Resolve their pin order
     // before tail/value handling so T-prefix, type=terminal_block, pins=, and
     // terminals= all bind against the same labels used by the rendered legs.
+    // Strip optional `:role` suffixes so painted legends show clean pin names
+    // and power/return roles inform supply classification.
     if (cType === "terminal_block") {
+      const rawTerminalPins = kv.pins ?? kv.terminals;
+      if (rawTerminalPins !== undefined) {
+        hasExplicitPins = true;
+        if (rawTerminalPins.includes(":")) {
+          const parsed = parsePinSpec(rawTerminalPins, lineIdx + 1 + lineOffset);
+          pinRoles = parsed.roles;
+          if (kv.pins !== undefined) kv.pins = parsed.labels.join(",");
+          else kv.terminals = parsed.labels.join(",");
+        }
+      }
       pinOrder = getTerminalBlockPinLabels(kv).map((label, index) =>
         normalizePinName(label, `t${index + 1}`)
       );
@@ -367,23 +451,32 @@ export function parseNetlist(
     // Model override: Q/D/M can have a model name at the end (e.g. "Q1 c b e npn")
     const expectedPins = pinOrder.length;
     let valueFromTail: string | undefined;
+    let recordedTail: { expected: number; got: number; tail: string[] } | undefined;
 
-    if (
-      cType === "generic_ic" &&
-      genericIcHasExplicitPins &&
-      netRefs.length > expectedPins
-    ) {
+    if (hasExplicitPins && netRefs.length > expectedPins) {
       const got = netRefs.length;
       const extraNets = netRefs.slice(expectedPins);
       netRefs.length = expectedPins;
-      overspecified.push({
-        id,
-        type: cType,
-        expected: expectedPins,
-        got,
-        extraNets,
-      });
+      if (
+        cType !== "generic_ic" &&
+        kv.value === undefined &&
+        extraNets.length === 1 &&
+        looksLikeBareValue(extraNets[0]!) &&
+        !isGroundRef(extraNets[0]!)
+      ) {
+        valueFromTail = extraNets[0];
+        recordedTail = { expected: expectedPins, got, tail: extraNets };
+      } else {
+        overspecified.push({
+          id,
+          type: cType,
+          expected: expectedPins,
+          got,
+          extraNets,
+        });
+      }
     } else if (netRefs.length > expectedPins && expectedPins > 0) {
+      const got = netRefs.length;
       // tail contains model/value
       const tail = netRefs.slice(expectedPins);
       netRefs.length = expectedPins;
@@ -401,13 +494,26 @@ export function parseNetlist(
       ) {
         cType = first as CircuitComponentType;
         pinOrder = getNetlistPinOrder(cType) ?? pinOrder;
+      } else if (kv.value !== undefined) {
+        // Author already provided explicit value=... — extra positional tokens
+        // are unbound nets, never a second value.
+        overspecified.push({
+          id,
+          type: cType,
+          expected: expectedPins,
+          got,
+          extraNets: tail,
+        });
       } else {
-        // Treat as value
+        // Treat as value for now, and cross-check after all lines are parsed so
+        // an extra net shared with another component is never silently swallowed.
         valueFromTail = tail.join(" ");
+        recordedTail = { expected: expectedPins, got, tail };
       }
       // If there are more trailing tokens after the model, those are value
-      if (tail.length > 1 && !valueFromTail) {
+      if (tail.length > 1 && !valueFromTail && kv.value === undefined) {
         valueFromTail = tail.slice(1).join(" ");
+        recordedTail = { expected: expectedPins, got, tail: tail.slice(1) };
       }
     }
 
@@ -476,6 +582,9 @@ export function parseNetlist(
       comp.attrs![k] = v;
     }
     components.push(comp);
+    if (recordedTail) {
+      bareTailCandidates.push({ comp, ...recordedTail });
+    }
   }
 
   // Resolve wire pin references after all components exist (forward references
@@ -548,6 +657,33 @@ export function parseNetlist(
     (net.conductors ??= []).push({ id: wire.id, label: wire.label, value: wire.value });
   }
 
+  // Cross-check bare trailing tokens against the full net table so an extra
+  // net on a fixed-pin part (e.g. a 3rd net passed to a 2-pin motor without
+  // explicit `pins=`) is never silently swallowed as a component value.
+  for (const candidate of bareTailCandidates) {
+    const { comp, expected, got, tail } = candidate;
+    if (!components.includes(comp)) continue;
+    const isDcAcPair = tail.length === 2 && /^(dc|ac)$/i.test(tail[0]!) && looksLikeBareValue(tail[1]!);
+    const hasDroppedNet = tail.some((tok) => {
+      if (isGroundRef(tok)) return true;
+      if (/^\d+(\.\d+)?$/.test(tok)) return false;
+      const canonical = rootNet(tok);
+      const net = netByName.get(canonical);
+      return !!net && net.anchors.some((anchor) => !anchor.startsWith(`${comp.id}.`));
+    });
+    const hasUnexplainedMultiTail = tail.length > 1 && !isDcAcPair && tail.some((tok) => !looksLikeBareValue(tok));
+    if (hasDroppedNet || hasUnexplainedMultiTail) {
+      comp.value = undefined;
+      overspecified.push({
+        id: comp.id,
+        type: comp.componentType,
+        expected,
+        got,
+        extraNets: tail,
+      });
+    }
+  }
+
   // Auto-emit ground symbols for the GND net if any component pin references it
   // but no explicit ground component exists.
   if (netByName.has("GND")) {
@@ -578,11 +714,17 @@ export function parseNetlist(
   for (const group of groups) {
     if (groupIds.has(group.id)) throw new NetlistParseError(`Duplicate group "${group.id}"`, structureLines.get(group));
     groupIds.add(group.id);
+    const resolvedMembers: string[] = [];
     for (const id of group.components) {
+      // Declared ideal conductors (`type=wire` / `W*`) are folded onto their
+      // nets rather than placed as components; listing them in a group is valid.
+      if (wireNets.has(id)) continue;
       if (!components.some(c => c.id === id)) throw new NetlistParseError(`Unknown component "${id}" in group "${group.id}"`, structureLines.get(group));
       if (owner.has(id)) throw new NetlistParseError(`Component "${id}" belongs to more than one group`, structureLines.get(group));
       owner.set(id, group.id);
+      resolvedMembers.push(id);
     }
+    group.components = resolvedMembers;
   }
   for (const edge of flow) for (const id of edge) {
     if (!groupIds.has(id)) throw new NetlistParseError(`Unknown group "${id}" in flow`, structureLines.get(edge));

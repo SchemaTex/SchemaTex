@@ -999,11 +999,33 @@ const antenna: SymbolDef = {
 
 const IC_BODY_W = 80;
 
+function parsePinDisplayMap(attrs?: Record<string, string>): Record<string, string> | undefined {
+  const raw = attrs?._pin_display;
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function pinDisplayLabel(pin: string, displayMap?: Record<string, string>): string {
+  return displayMap?.[pin] ?? pin;
+}
+
 /** Keep the identity footprint and enough width for both pin-text columns. */
-function icBodyWidth(label: string, sides: IcPinSides): number {
-  const left = Math.max(0, ...sides.left.map(pin => estimateTextWidth(pin, 9)));
-  const right = Math.max(0, ...sides.right.map(pin => estimateTextWidth(pin, 9)));
-  return Math.max(IC_BODY_W, Math.ceil(left + right + estimateTextWidth(label, 12, { fontWeight: 700 }) + 16), ...[sides.top, sides.bottom].map(pins => pins.reduce((sum, pin) => sum + estimateTextWidth(pin, 9) + IC_PIN_PITCH, IC_PIN_PITCH)));
+function icBodyWidth(label: string, sides: IcPinSides, displayMap?: Record<string, string>): number {
+  const disp = (pin: string) => pinDisplayLabel(pin, displayMap);
+  const left = Math.max(0, ...sides.left.map(pin => estimateTextWidth(disp(pin), 9)));
+  const right = Math.max(0, ...sides.right.map(pin => estimateTextWidth(disp(pin), 9)));
+  return Math.max(
+    IC_BODY_W,
+    Math.ceil(left + right + estimateTextWidth(label, 12, { fontWeight: 700 }) + 16),
+    ...[sides.top, sides.bottom].map(pins =>
+      pins.reduce((sum, pin) => sum + estimateTextWidth(disp(pin), 9) + IC_PIN_PITCH, IC_PIN_PITCH)
+    )
+  );
 }
 const IC_PIN_PITCH = 16;
 const GENERIC_IC_LEFT = ["1", "2", "3", "4"];
@@ -1047,8 +1069,8 @@ function icBodyHeight(sides: IcPinSides): number {
   return IC_PIN_PITCH * (Math.max(sides.left.length, sides.right.length, 2) + 1 + Number(!!sides.top.length) + Number(!!sides.bottom.length));
 }
 
-function icEdgePinX(labels: string[], index: number, bodyW: number): number {
-  const widths = labels.map(label => estimateTextWidth(label, 9) + IC_PIN_PITCH);
+function icEdgePinX(labels: string[], index: number, bodyW: number, displayMap?: Record<string, string>): number {
+  const widths = labels.map(label => estimateTextWidth(pinDisplayLabel(label, displayMap), 9) + IC_PIN_PITCH);
   const total = widths.reduce((sum, width) => sum + width, 0);
   return (bodyW - total) / 2 + widths.slice(0, index).reduce((sum, width) => sum + width, 0) + widths[index] / 2;
 }
@@ -1058,7 +1080,8 @@ function icPinAnchors(
   leftNames?: string[],
   rightNames?: string[],
   bodyW: number = IC_BODY_W,
-  orderedLabels?: string[]
+  orderedLabels?: string[],
+  displayMap?: Record<string, string>
 ): Record<string, PinAnchor> {
   const pinName = (label: string, fallback: string) => normalizePinName(label, orderedLabels?.includes(label) ? `pin_${orderedLabels.indexOf(label) + 1}` : fallback);
   const bodyH = icBodyHeight(sides);
@@ -1079,7 +1102,7 @@ function icPinAnchors(
   }
   for (const side of ["top", "bottom"] as const) sides[side].forEach((label, index) => {
     anchors[pinName(label, `pin_${side}_${index + 1}`)] = {
-      x: icEdgePinX(sides[side], index, bodyW), y: side === "top" ? topY - 8 : -topY + 8,
+      x: icEdgePinX(sides[side], index, bodyW, displayMap), y: side === "top" ? topY - 8 : -topY + 8,
     };
   });
   return anchors;
@@ -1106,6 +1129,8 @@ function icSymbol(
     },
     svg: (_label?: string, _value?: string, attrs?: Record<string, string>) => {
       const sides = resolveIcPinSides(defaultLeft, defaultRight, attrs);
+      const displayMap = parsePinDisplayMap(attrs);
+      const disp = (pin: string) => pinDisplayLabel(pin, displayMap);
       const { left, right } = sides;
       const bodyH = icBodyHeight(sides);
       const topY = -bodyH / 2;
@@ -1114,27 +1139,27 @@ function icSymbol(
       const labelText = identity === _label ? "" : identity;
       // Keep the identity footprint stable while giving both pin columns room.
       // Paint a body marking only when it differs from the exterior caption.
-      const bodyW = icBodyWidth(identity, sides);
+      const bodyW = icBodyWidth(identity, sides, displayMap);
       parts.push(`<rect x="0" y="${topY}" width="${bodyW}" height="${bodyH}" fill="white" ${BODY}/>`);
       if (labelText) {
-        parts.push(`<text x="${(bodyW + Math.max(0, ...left.map(pin => estimateTextWidth(pin, 9))) - Math.max(0, ...right.map(pin => estimateTextWidth(pin, 9)))) / 2}" y="3" text-anchor="middle" class="schematex-circuit-meter">${escapeXml(labelText)}</text>`);
+        parts.push(`<text x="${(bodyW + Math.max(0, ...left.map(pin => estimateTextWidth(disp(pin), 9))) - Math.max(0, ...right.map(pin => estimateTextWidth(disp(pin), 9)))) / 2}" y="3" text-anchor="middle" class="schematex-circuit-meter">${escapeXml(labelText)}</text>`);
       }
       for (let i = 0; i < left.length; i++) {
         const y = topY + IC_PIN_PITCH * (i + 1 + Number(!!sides.top.length));
         parts.push(`<line x1="-8" y1="${y}" x2="0" y2="${y}" ${WIRE}/>`);
-        parts.push(`<text x="4" y="${y + 3}" class="schematex-circuit-pol">${escapeXml(left[i])}</text>`);
+        parts.push(`<text x="4" y="${y + 3}" class="schematex-circuit-pol">${escapeXml(disp(left[i]))}</text>`);
       }
       for (let i = 0; i < right.length; i++) {
         const y = topY + IC_PIN_PITCH * (i + 1 + Number(!!sides.top.length));
         parts.push(`<line x1="${bodyW}" y1="${y}" x2="${bodyW + 8}" y2="${y}" ${WIRE}/>`);
-        parts.push(`<text x="${bodyW - 4}" y="${y + 3}" text-anchor="end" class="schematex-circuit-pol">${escapeXml(right[i])}</text>`);
+        parts.push(`<text x="${bodyW - 4}" y="${y + 3}" text-anchor="end" class="schematex-circuit-pol">${escapeXml(disp(right[i]))}</text>`);
       }
       for (const side of ["top", "bottom"] as const) sides[side].forEach((label, index) => {
-        const x = icEdgePinX(sides[side], index, bodyW);
+        const x = icEdgePinX(sides[side], index, bodyW, displayMap);
         const y = side === "top" ? topY : -topY;
         const outward = side === "top" ? -1 : 1;
         parts.push(svgLine({ x1: x, y1: y, x2: x, y2: y + outward * 8, class: "schematex-circuit-wire" }));
-        parts.push(svgText({ x, y: y - outward * 11 + 3, "text-anchor": "middle", class: "schematex-circuit-pol" }, label));
+        parts.push(svgText({ x, y: y - outward * 11 + 3, "text-anchor": "middle", class: "schematex-circuit-pol" }, disp(label)));
       });
       return parts.join("");
     },
@@ -1342,10 +1367,11 @@ export function effectiveSymbolDef(type: string, attrs?: Record<string, string>)
       ...attrs,
       ic_label: attrs?.ic_label ?? type,
     };
+    const displayMap = parsePinDisplayMap(fallbackAttrs);
     // Body width follows the part number, and `length` plus the pin anchors
     // must follow it too — widening the drawn box while leaving the anchors at
     // the old width would hang every wire in the wrong place.
-    const fallbackW = icBodyWidth(fallbackAttrs.ic_label ?? "", getGenericIcPinSides(fallbackAttrs));
+    const fallbackW = icBodyWidth(fallbackAttrs.ic_label ?? "", getGenericIcPinSides(fallbackAttrs), displayMap);
     return {
       ...generic_ic,
       length: fallbackW,
@@ -1353,7 +1379,9 @@ export function effectiveSymbolDef(type: string, attrs?: Record<string, string>)
         getGenericIcPinSides(fallbackAttrs),
         undefined,
         undefined,
-        fallbackW
+        fallbackW,
+        undefined,
+        displayMap
       ),
       svg: (label, value) => generic_ic.svg(label, value, fallbackAttrs),
     };
@@ -1363,11 +1391,12 @@ export function effectiveSymbolDef(type: string, attrs?: Record<string, string>)
       anchors: { ...sym.anchors, ct: { x: 60, y: 0 } } };
   }
   if (type === "generic_ic") {
-    const w = icBodyWidth(attrs?.ic_label ?? "", getGenericIcPinSides(attrs));
+    const displayMap = parsePinDisplayMap(attrs);
+    const w = icBodyWidth(attrs?.ic_label ?? "", getGenericIcPinSides(attrs), displayMap);
     return {
       ...sym,
       length: w,
-      anchors: icPinAnchors(getGenericIcPinSides(attrs), undefined, undefined, w, attrs?.pins?.split(",").map(label => label.trim())),
+      anchors: icPinAnchors(getGenericIcPinSides(attrs), undefined, undefined, w, attrs?.pins?.split(",").map(label => label.trim()), displayMap),
     };
   }
   if (type === "terminal_block") {
@@ -1375,8 +1404,98 @@ export function effectiveSymbolDef(type: string, attrs?: Record<string, string>)
     return { ...sym, length: geometry.bodyWidth, anchors: terminalBlockAnchors(geometry) };
   }
   if (type === "plc") {
+    if (attrs?.pins !== undefined) {
+      const sides = resolveIcPinSides([], [], attrs);
+      const title = attrs.model ?? "PLC";
+      const bodyW = icBodyWidth(title, sides);
+      return {
+        ...sym,
+        keepUpright: true,
+        length: bodyW,
+        anchors: icPinAnchors(sides, undefined, undefined, bodyW, attrs.pins.split(",").map((label) => label.trim())),
+        svg: (label?: string, _value?: string, renderAttrs?: Record<string, string>) => {
+          const rSides = resolveIcPinSides([], [], renderAttrs ?? attrs);
+          const rTitle = (renderAttrs ?? attrs)?.model ?? "PLC";
+          const w = icBodyWidth(rTitle, rSides);
+          const h = icBodyHeight(rSides);
+          const ty = -h / 2;
+          const parts: string[] = [];
+          parts.push(`<rect x="0" y="${ty}" width="${w}" height="${h}" rx="4" fill="white" ${BODY}/>`);
+          if (rTitle !== label) {
+            const leftPad = Math.max(0, ...rSides.left.map((pin) => estimateTextWidth(pin, 9)));
+            const rightPad = Math.max(0, ...rSides.right.map((pin) => estimateTextWidth(pin, 9)));
+            parts.push(
+              `<text x="${(w + leftPad - rightPad) / 2}" y="3" text-anchor="middle" class="schematex-circuit-meter">${escapeXml(rTitle)}</text>`
+            );
+          }
+          for (let i = 0; i < rSides.left.length; i++) {
+            const y = ty + IC_PIN_PITCH * (i + 1 + Number(!!rSides.top.length));
+            parts.push(`<line x1="-8" y1="${y}" x2="0" y2="${y}" ${WIRE}/>`);
+            parts.push(`<text x="4" y="${y + 3}" class="schematex-circuit-pol">${escapeXml(rSides.left[i])}</text>`);
+          }
+          for (let i = 0; i < rSides.right.length; i++) {
+            const y = ty + IC_PIN_PITCH * (i + 1 + Number(!!rSides.top.length));
+            parts.push(`<line x1="${w}" y1="${y}" x2="${w + 8}" y2="${y}" ${WIRE}/>`);
+            parts.push(`<text x="${w - 4}" y="${y + 3}" text-anchor="end" class="schematex-circuit-pol">${escapeXml(rSides.right[i])}</text>`);
+          }
+          for (const side of ["top", "bottom"] as const) {
+            rSides[side].forEach((pinLabel, index) => {
+              const x = icEdgePinX(rSides[side], index, w);
+              const y = side === "top" ? ty : -ty;
+              const outward = side === "top" ? -1 : 1;
+              parts.push(svgLine({ x1: x, y1: y, x2: x, y2: y + outward * 8, class: "schematex-circuit-wire" }));
+              parts.push(svgText({ x, y: y - outward * 11 + 3, "text-anchor": "middle", class: "schematex-circuit-pol" }, pinLabel));
+            });
+          }
+          return parts.join("");
+        },
+      };
+    }
     const width = plcWidth(attrs);
     return { ...sym, length: width, anchors: { ...sym.anchors, end: { x: width, y: 0 }, out: { x: width, y: 24 } } };
+  }
+  if (type === "motor" && attrs?.pins !== undefined) {
+    const sides = resolveIcPinSides([], [], attrs);
+    const bodyW = Math.max(64, icBodyWidth("MMM", sides));
+    return {
+      ...sym,
+      keepUpright: true,
+      length: bodyW,
+      anchors: icPinAnchors(sides, undefined, undefined, bodyW, attrs.pins.split(",").map((label) => label.trim())),
+      svg: (_label?: string, _value?: string, renderAttrs?: Record<string, string>) => {
+        const rSides = resolveIcPinSides([], [], renderAttrs ?? attrs);
+        const w = Math.max(64, icBodyWidth("MMM", rSides));
+        const h = icBodyHeight(rSides);
+        const ty = -h / 2;
+        const leftPad = Math.max(0, ...rSides.left.map((pin) => estimateTextWidth(pin, 9)));
+        const rightPad = Math.max(0, ...rSides.right.map((pin) => estimateTextWidth(pin, 9)));
+        const cx = (w + leftPad - rightPad) / 2;
+        const parts: string[] = [];
+        parts.push(`<rect x="0" y="${ty}" width="${w}" height="${h}" rx="6" fill="white" ${BODY}/>`);
+        parts.push(`<circle cx="${cx}" cy="0" r="12" fill="white" ${BODY}/>`);
+        parts.push(`<text x="${cx}" y="4" text-anchor="middle" class="schematex-circuit-meter">M</text>`);
+        for (let i = 0; i < rSides.left.length; i++) {
+          const y = ty + IC_PIN_PITCH * (i + 1 + Number(!!rSides.top.length));
+          parts.push(`<line x1="-8" y1="${y}" x2="0" y2="${y}" ${WIRE}/>`);
+          parts.push(`<text x="4" y="${y + 3}" class="schematex-circuit-pol">${escapeXml(rSides.left[i])}</text>`);
+        }
+        for (let i = 0; i < rSides.right.length; i++) {
+          const y = ty + IC_PIN_PITCH * (i + 1 + Number(!!rSides.top.length));
+          parts.push(`<line x1="${w}" y1="${y}" x2="${w + 8}" y2="${y}" ${WIRE}/>`);
+          parts.push(`<text x="${w - 4}" y="${y + 3}" text-anchor="end" class="schematex-circuit-pol">${escapeXml(rSides.right[i])}</text>`);
+        }
+        for (const side of ["top", "bottom"] as const) {
+          rSides[side].forEach((pinLabel, index) => {
+            const x = icEdgePinX(rSides[side], index, w);
+            const y = side === "top" ? ty : -ty;
+            const outward = side === "top" ? -1 : 1;
+            parts.push(svgLine({ x1: x, y1: y, x2: x, y2: y + outward * 8, class: "schematex-circuit-wire" }));
+            parts.push(svgText({ x, y: y - outward * 11 + 3, "text-anchor": "middle", class: "schematex-circuit-pol" }, pinLabel));
+          });
+        }
+        return parts.join("");
+      },
+    };
   }
   if (type !== "enclosure" && type !== "din_rail" && type !== "wire_duct") return sym;
 
@@ -2107,6 +2226,7 @@ const instrumentation_amp: SymbolDef = {
 };
 
 const dc_dc_converter: SymbolDef = {
+  keepUpright: true,
   length: 50,
   netlistPins: ["vin", "gin", "vout", "gout"],
   anchors: {

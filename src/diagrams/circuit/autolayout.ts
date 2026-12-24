@@ -24,12 +24,16 @@ export interface RoutedWire {
 export const RAIL_LABEL = { x: 22, y: -10, fontSize: 11 };
 
 export interface SupplyFlagMark {
-  purpose?: "group";
-  kind: "ground" | "vcc" | "label";
+  purpose?: "group" | "local" | "net";
+  kind: "ground" | "vcc" | "label" | "port";
   /** Where the glyph's connection point sits, in world coordinates. */
   at: PinAnchor;
-  /** Author-given rail name. A label-only mark has no supply glyph. */
+  /** Author-given rail name, net port name, or section caption. */
   label?: string;
+  /** Outward direction for local/port marks. */
+  dir?: "up" | "down" | "left" | "right";
+  /** Optional horizontal rule width for functional section headers. */
+  dividerWidth?: number;
 }
 
 export interface AutoLayoutResult extends CircuitLayoutResult {
