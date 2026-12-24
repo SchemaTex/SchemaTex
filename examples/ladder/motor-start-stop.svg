@@ -1,68 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="lt-ladder" role="img" aria-labelledby="lt-ladder-title lt-ladder-desc" width="412.94999999999993" height="343" viewBox="0 0 412.94999999999993 343"><title>Motor Start/Stop</title>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="lt-ladder" role="img" aria-labelledby="lt-ladder-title lt-ladder-desc" width="450" height="266" viewBox="0 0 450 266"><title>Motor Start/Stop</title>
 <desc>PLC ladder logic diagram with 1 rung</desc>
-<style>.lt-ladder { font-family: system-ui, -apple-system, sans-serif; }
+<style>.lt-ladder-bg { fill: #ffffff; }
 .lt-ladder-rail { stroke: #111111; stroke-width: 4; stroke-linecap: square; }
 .lt-ladder-wire { stroke: #222222; stroke-width: 1.5; fill: none; }
+.lt-ladder-bus { stroke-linecap: square; }
 .lt-ladder-element { stroke: #222222; stroke-width: 2; fill: none; }
 .lt-ladder-coil { stroke: #222222; stroke-width: 2; fill: none; }
-.lt-ladder-fb { fill: #ffffff; stroke: #222222; stroke-width: 2; }
-.lt-ladder-fb-name { font: bold 11px sans-serif; fill: #111111; text-anchor: middle; }
-.lt-ladder-pin { font: 8px sans-serif; fill: #222222; }
-.lt-ladder-fb-rule { stroke: #555555; stroke-width: 1; }
-.lt-ladder-fb-heading { text-anchor: start; }
-.lt-ladder-param-name { font: 8px sans-serif; fill: #555555; }
-.lt-ladder-param-value { font: 600 8px sans-serif; fill: #111111; text-anchor: end; }
-.lt-ladder-operand { text-anchor: middle; }
-.lt-ladder-name { font: 9px sans-serif; fill: #111111; text-anchor: middle; }
-.lt-ladder-tag { font: 600 9px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #1d4e89; text-anchor: middle; }
-.lt-ladder-addr { font: 600 8.5px ui-monospace, monospace; fill: #cc0000; text-anchor: middle; }
-.lt-ladder-rung-num { font: 10px sans-serif; fill: #555555; text-anchor: end; }
-.lt-ladder-comment { font: italic 10px sans-serif; fill: #555555; }
-.lt-ladder-title { font: 700 16px sans-serif; fill: #111111; }
-.lt-ladder-symbol-label { font: bold 10px sans-serif; fill: #222222; text-anchor: middle; }
+.lt-ladder-fb { fill: #ffffff; stroke: #222222; stroke-width: 1.75; }
+.lt-ladder-fb-header { fill: #f1f5f9; }
+.lt-ladder-fb-rule { stroke: #222222; stroke-width: 1; }
+.lt-ladder-comment-band { fill: #f1f5f9; }
+.lt-ladder-symbol-label { font: 700 10px system-ui, -apple-system, sans-serif; fill: #222222; text-anchor: middle; }
 .lt-ladder-rung-handle { fill: #ffffff; stroke: #1d4e89; stroke-width: 1.5; rx: 3; }
-.lt-ladder-rung-grip { fill: #1d4e89; }</style>
-<text x="206.47499999999997" y="20" class="lt-ladder-title" text-anchor="middle">Motor Start/Stop</text>
-<g transform="translate(0, 30)"><line x1="60" y1="0" x2="60" y2="313" class="lt-ladder-rail"/>
-<line x1="382.94999999999993" y1="0" x2="382.94999999999993" y2="313" class="lt-ladder-rail"/>
-<text x="54" y="185" class="lt-ladder-rung-num">Rung 001</text>
-<text x="70" y="80" class="lt-ladder-comment">— Seal-in circuit —</text>
-<path d="M 60 182 L 76 182" class="lt-ladder-wire"/>
-<path d="M 76 112 L 76 252" class="lt-ladder-wire"/>
-<path d="M 187.2 112 L 187.2 252" class="lt-ladder-wire"/>
-<path d="M 76 146 L 115.6 146" class="lt-ladder-wire"/>
-<path d="M 147.6 146 L 187.2 146" class="lt-ladder-wire"/>
-<path d="M 76 223 L 115.6 223" class="lt-ladder-wire"/>
-<path d="M 147.6 223 L 187.2 223" class="lt-ladder-wire"/>
-<path d="M 187.2 182 L 223.75 182" class="lt-ladder-wire"/>
-<path d="M 255.75 182 L 318.94999999999993 182" class="lt-ladder-wire"/>
-<path d="M 350.94999999999993 182 L 382.94999999999993 182" class="lt-ladder-wire"/>
-<g data-element="contact" data-tag="START_PB"><line x1="115.6" y1="146" x2="125.6" y2="146" class="lt-ladder-wire"/>
-<line x1="137.6" y1="146" x2="147.6" y2="146" class="lt-ladder-wire"/>
-<line x1="125.6" y1="134" x2="125.6" y2="158" class="lt-ladder-element lt-ladder-contact-blade"/>
-<line x1="137.6" y1="134" x2="137.6" y2="158" class="lt-ladder-element lt-ladder-contact-blade"/>
-<text x="131.6" y="119" class="lt-ladder-name">Start Button</text>
-<text x="131.6" y="130" class="lt-ladder-tag">START_PB</text>
-<text x="131.6" y="168" class="lt-ladder-addr">IN 1.0</text></g>
-<g data-element="contact" data-tag="MOTOR_AUX"><line x1="115.6" y1="223" x2="125.6" y2="223" class="lt-ladder-wire"/>
-<line x1="137.6" y1="223" x2="147.6" y2="223" class="lt-ladder-wire"/>
-<line x1="125.6" y1="211" x2="125.6" y2="235" class="lt-ladder-element lt-ladder-contact-blade"/>
-<line x1="137.6" y1="211" x2="137.6" y2="235" class="lt-ladder-element lt-ladder-contact-blade"/>
-<text x="131.6" y="196" class="lt-ladder-name">Aux Contact</text>
-<text x="131.6" y="207" class="lt-ladder-tag">MOTOR_AUX</text>
-<text x="131.6" y="245" class="lt-ladder-addr">BIT 3.0</text></g>
-<g data-element="contact" data-tag="STOP_PB"><line x1="223.75" y1="182" x2="233.75" y2="182" class="lt-ladder-wire"/>
-<line x1="245.75" y1="182" x2="255.75" y2="182" class="lt-ladder-wire"/>
-<line x1="233.75" y1="170" x2="233.75" y2="194" class="lt-ladder-element lt-ladder-contact-blade"/>
-<line x1="245.75" y1="170" x2="245.75" y2="194" class="lt-ladder-element lt-ladder-contact-blade"/>
-<line x1="233.75" y1="192" x2="245.75" y2="172" class="lt-ladder-element lt-ladder-negation"/>
-<text x="239.75" y="155" class="lt-ladder-name">Stop Button</text>
-<text x="239.75" y="166" class="lt-ladder-tag">STOP_PB</text>
-<text x="239.75" y="204" class="lt-ladder-addr">IN 1.1</text></g>
-<g data-element="coil" data-tag="MOTOR_CMD"><path d="M 326.94999999999993 170 A 6 12 0 0 0 326.94999999999993 194" class="lt-ladder-coil"/>
-<path d="M 342.94999999999993 170 A 6 12 0 0 1 342.94999999999993 194" class="lt-ladder-coil"/>
-<line x1="318.94999999999993" y1="182" x2="320.94999999999993" y2="182" class="lt-ladder-wire"/>
-<line x1="348.94999999999993" y1="182" x2="350.94999999999993" y2="182" class="lt-ladder-wire"/>
-<text x="334.94999999999993" y="155" class="lt-ladder-name">Motor Command</text>
-<text x="334.94999999999993" y="166" class="lt-ladder-tag">MOTOR_CMD</text>
-<text x="334.94999999999993" y="204" class="lt-ladder-addr">OUT 2.0</text></g></g></svg>
+.lt-ladder-rung-grip { fill: #1d4e89; }
+.lt-ladder-title { font: 700 17px system-ui, -apple-system, sans-serif; fill: #111111; text-anchor: middle; }
+.lt-ladder-rung-num { font: 400 10px system-ui, -apple-system, sans-serif; fill: #555555; text-anchor: end; }
+.lt-ladder-comment { font: 400 11.5px system-ui, -apple-system, sans-serif; fill: #555555; text-anchor: start; }
+.lt-ladder-name { font: 400 10.5px system-ui, -apple-system, sans-serif; fill: #111111; text-anchor: middle; }
+.lt-ladder-tag { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #1d4e89; text-anchor: middle; }
+.lt-ladder-addr { font: 400 9.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #555555; text-anchor: middle; }
+.lt-ladder-fb-name { font: 700 11.5px system-ui, -apple-system, sans-serif; fill: #111111; text-anchor: start; }
+.lt-ladder-pin { font: 400 9.5px system-ui, -apple-system, sans-serif; fill: #555555; text-anchor: start; }
+.lt-ladder-pin-out { font: 400 9.5px system-ui, -apple-system, sans-serif; fill: #555555; text-anchor: end; }
+.lt-ladder-param-name { font: 400 9.5px system-ui, -apple-system, sans-serif; fill: #555555; text-anchor: start; }
+.lt-ladder-param-value { font: 600 10px system-ui, -apple-system, sans-serif; fill: #111111; text-anchor: end; }
+.lt-ladder-expression { font: 400 10px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #111111; text-anchor: start; }
+.lt-ladder-operand { font: 600 10px system-ui, -apple-system, sans-serif; fill: #111111; text-anchor: middle; }</style>
+<rect x="0" y="0" width="450" height="266" class="lt-ladder-bg"/>
+<text x="242" y="28" class="lt-ladder-title">Motor Start/Stop</text>
+<rect x="62" y="44" width="360" height="26" class="lt-ladder-comment-band"/>
+<text x="74" y="61" class="lt-ladder-comment">Seal-in circuit</text>
+<line x1="76" y1="124" x2="111" y2="124" class="lt-ladder-wire"/>
+<line x1="143" y1="124" x2="178" y2="124" class="lt-ladder-wire"/>
+<line x1="76" y1="206" x2="111" y2="206" class="lt-ladder-wire"/>
+<line x1="143" y1="206" x2="178" y2="206" class="lt-ladder-wire"/>
+<line x1="76" y1="124" x2="76" y2="206" class="lt-ladder-wire lt-ladder-bus"/>
+<line x1="178" y1="124" x2="178" y2="206" class="lt-ladder-wire lt-ladder-bus"/>
+<line x1="62" y1="124" x2="76" y2="124" class="lt-ladder-wire"/>
+<line x1="178" y1="124" x2="210" y2="124" class="lt-ladder-wire"/>
+<line x1="242" y1="124" x2="348" y2="124" class="lt-ladder-wire"/>
+<line x1="380" y1="124" x2="422" y2="124" class="lt-ladder-wire"/>
+<line x1="62" y1="44" x2="62" y2="252" class="lt-ladder-rail"/>
+<line x1="422" y1="44" x2="422" y2="252" class="lt-ladder-rail"/>
+<text x="54" y="127.5" class="lt-ladder-rung-num">Rung 001</text>
+<g data-element="contact" data-tag="START_PB"><line x1="111" y1="124" x2="121" y2="124" class="lt-ladder-wire"/>
+<line x1="133" y1="124" x2="143" y2="124" class="lt-ladder-wire"/>
+<line x1="121" y1="112" x2="121" y2="136" class="lt-ladder-element lt-ladder-contact-blade"/>
+<line x1="133" y1="112" x2="133" y2="136" class="lt-ladder-element lt-ladder-contact-blade"/>
+<text x="127" y="94" class="lt-ladder-name">Start Button</text>
+<text x="127" y="107" class="lt-ladder-tag">START_PB</text>
+<text x="127" y="147" class="lt-ladder-addr">IN 1.0</text></g>
+<g data-element="contact" data-tag="MOTOR_AUX"><line x1="111" y1="206" x2="121" y2="206" class="lt-ladder-wire"/>
+<line x1="133" y1="206" x2="143" y2="206" class="lt-ladder-wire"/>
+<line x1="121" y1="194" x2="121" y2="218" class="lt-ladder-element lt-ladder-contact-blade"/>
+<line x1="133" y1="194" x2="133" y2="218" class="lt-ladder-element lt-ladder-contact-blade"/>
+<text x="127" y="176" class="lt-ladder-name">Aux Contact</text>
+<text x="127" y="189" class="lt-ladder-tag">MOTOR_AUX</text>
+<text x="127" y="229" class="lt-ladder-addr">BIT 3.0</text></g>
+<g data-element="contact" data-tag="STOP_PB"><line x1="210" y1="124" x2="220" y2="124" class="lt-ladder-wire"/>
+<line x1="232" y1="124" x2="242" y2="124" class="lt-ladder-wire"/>
+<line x1="220" y1="112" x2="220" y2="136" class="lt-ladder-element lt-ladder-contact-blade"/>
+<line x1="232" y1="112" x2="232" y2="136" class="lt-ladder-element lt-ladder-contact-blade"/>
+<line x1="220" y1="134" x2="232" y2="114" class="lt-ladder-element lt-ladder-negation"/>
+<text x="226" y="94" class="lt-ladder-name">Stop Button</text>
+<text x="226" y="107" class="lt-ladder-tag">STOP_PB</text>
+<text x="226" y="147" class="lt-ladder-addr">IN 1.1</text></g>
+<g data-element="coil" data-tag="MOTOR_CMD"><path d="M 356 112 A 6 12 0 0 0 356 136" class="lt-ladder-coil"/>
+<path d="M 372 112 A 6 12 0 0 1 372 136" class="lt-ladder-coil"/>
+<line x1="348" y1="124" x2="350" y2="124" class="lt-ladder-wire"/>
+<line x1="378" y1="124" x2="380" y2="124" class="lt-ladder-wire"/>
+<text x="364" y="94" class="lt-ladder-name">Motor Command</text>
+<text x="364" y="107" class="lt-ladder-tag">MOTOR_CMD</text>
+<text x="364" y="147" class="lt-ladder-addr">OUT 2.0</text></g></svg>
