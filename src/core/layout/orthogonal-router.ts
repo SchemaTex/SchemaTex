@@ -1,4 +1,6 @@
 /** Geometry only. Callers own electrical semantics and port escape directions. */
+import { checkRenderBudget } from "../budget";
+
 export interface RoutePoint {
   x: number;
   y: number;
@@ -309,8 +311,16 @@ export function obstacleFreeRoute(
     return nearby;
   };
   let finish: number | undefined;
+  let steps = 0;
   while (queue.length) {
-    if (budget.remaining <= 0 || remaining <= 0) throw exhausted();
+    if (
+      budget.remaining <= 0 ||
+      remaining <= 0 ||
+      ((steps & 1023) === 0 && !checkRenderBudget("orthogonal routing"))
+    ) {
+      throw exhausted();
+    }
+    steps++;
     budget.remaining--;
     remaining--;
     const current = pop();
