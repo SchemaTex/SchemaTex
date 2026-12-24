@@ -36,7 +36,7 @@ export interface SymbolDef {
   /** Per-symbol adjustment for the renderer-owned component label. */
   labelOffset?: { dx?: number; dy?: number };
   /** SVG fragment drawn from (0,0); caller wraps in <g transform="translate()+rotate()">. */
-  svg: (label?: string, value?: string, attrs?: Record<string, string>, pins?: Record<string, string>) => string;
+  svg: (label?: string, value?: string, attrs?: Record<string, string>, pins?: Record<string, string>, rotation?: number) => string;
 }
 
 // ─── Drawing helpers ────────────────────────────────────────────
@@ -146,14 +146,21 @@ const voltage_source: SymbolDef = {
     minus: { x: 0, y: 0 },
     plus: { x: 40, y: 0 },
   },
-  svg: () =>
-    [
+  svg: (_label, _value, _attrs, _pins, rotation = 0) => {
+    // Place both signs on the local lead axis. Counter-rotate the glyphs
+    // about their own centres so a vertical source still reads as + / −.
+    const mark = (x: number, sign: string) => svgText({
+      x, y: 0, "text-anchor": "middle", "dominant-baseline": "central",
+      transform: rotation ? `rotate(${-rotation} ${x} 0)` : undefined,
+      class: "schematex-circuit-pol",
+    }, sign);
+    return [
       lineWire(0, 0, 8, 0),
       `<circle cx="20" cy="0" r="12" fill="white" ${BODY}/>`,
-      `<text x="16" y="-2" class="schematex-circuit-pol">+</text>`,
-      `<text x="23" y="8" class="schematex-circuit-pol">−</text>`,
+      mark(25, "+"), mark(15, "−"),
       lineWire(32, 0, 40, 0),
-    ].join(""),
+    ].join("");
+  },
 };
 
 const current_source: SymbolDef = {
@@ -996,7 +1003,7 @@ const IC_BODY_W = 80;
 function icBodyWidth(label: string, sides: IcPinSides): number {
   const left = Math.max(0, ...sides.left.map(pin => estimateTextWidth(pin, 9)));
   const right = Math.max(0, ...sides.right.map(pin => estimateTextWidth(pin, 9)));
-  return Math.max(IC_BODY_W, Math.ceil(estimateTextWidth(label, 12) + 44), Math.ceil(left + right + 16), ...[sides.top, sides.bottom].map(pins => pins.reduce((sum, pin) => sum + estimateTextWidth(pin, 9) + IC_PIN_PITCH, IC_PIN_PITCH)));
+  return Math.max(IC_BODY_W, Math.ceil(left + right + estimateTextWidth(label, 12, { fontWeight: 700 }) + 16), ...[sides.top, sides.bottom].map(pins => pins.reduce((sum, pin) => sum + estimateTextWidth(pin, 9) + IC_PIN_PITCH, IC_PIN_PITCH)));
 }
 const IC_PIN_PITCH = 16;
 const GENERIC_IC_LEFT = ["1", "2", "3", "4"];
@@ -1260,16 +1267,20 @@ function terminalBlockGeometry(attrs?: Record<string, string>): TerminalBlockGeo
   const labels = getTerminalBlockPinLabels(attrs);
   const pitch = numAttr(attrs, "_terminal_pitch", TERMINAL_BLOCK_PIN_PITCH);
   const split = Number(attrs?._terminal_split) || labels.length;
+  const columns = attrs?._terminal_split ? 2 : 1;
+  // Each column has its own screw, clearance and full pin legend.
+  const legendWidth = Math.max(...labels.map(label => estimateTextWidth(label, 9)));
+  const bodyWidth = Math.max(TERMINAL_BLOCK_BODY_W, columns * Math.ceil(legendWidth + 30));
   const bodyHeight = pitch * (Math.max(split, labels.length - split) + 1);
   const topY = -bodyHeight / 2;
   return {
-    bodyWidth: TERMINAL_BLOCK_BODY_W,
+    bodyWidth,
     bodyHeight,
     topY,
     pins: labels.map((label, index) => ({
       label,
       anchorName: normalizePinName(label, `t${index + 1}`),
-      x: (attrs?._terminal_side === "right" || index >= split) ? TERMINAL_BLOCK_BODY_W + 8 : -8,
+      x: (columns === 2 ? index >= split : attrs?._terminal_side === "right") ? bodyWidth + 8 : -8,
       y: topY + pitch * ((index < split ? index : index - split) + 1) + TERMINAL_BLOCK_LABEL_BAND,
     })),
   };
@@ -1306,16 +1317,14 @@ const terminal_block: SymbolDef = {
     );
     for (const pin of geometry.pins) {
       const edge = pin.x < 0 ? 0 : geometry.bodyWidth;
-      const centre = attrs?._terminal_split ? (pin.x < 0 ? geometry.bodyWidth / 4 : geometry.bodyWidth * 3 / 4) : geometry.bodyWidth / 2;
-      parts.push(`<line x1="${pin.x}" y1="${pin.y}" x2="${edge}" y2="${pin.y}" ${WIRE}/>`);
-      parts.push(lineWire(edge, pin.y, centre, pin.y));
-      if (!attrs?._terminal_split) {
-        const fieldEdge = geometry.bodyWidth - edge;
-        parts.push(lineWire(centre, pin.y, fieldEdge, pin.y));
-        parts.push(lineWire(fieldEdge, pin.y, fieldEdge + (fieldEdge ? 8 : -8), pin.y));
-      }
-      parts.push(`<circle cx="${centre}" cy="${pin.y}" r="7" fill="white" ${BODY}/>`);
-      parts.push(`<text x="${centre}" y="${pin.y + 3}" text-anchor="middle" class="schematex-circuit-pol">${escapeXml(pin.label)}</text>`);
+      const inward = pin.x < 0 ? 1 : -1;
+      const centre = edge + inward * 12;
+      const radius = 5;
+      parts.push(lineWire(pin.x, pin.y, edge, pin.y));
+      parts.push(lineWire(edge, pin.y, centre - inward * radius, pin.y));
+      parts.push(`<circle cx="${centre}" cy="${pin.y}" r="${radius}" fill="white" ${BODY}/>`);
+      parts.push(svgText({ x: centre + inward * (radius + 5), y: pin.y + 3,
+        "text-anchor": inward > 0 ? "start" : "end", class: "schematex-circuit-pol" }, pin.label));
     }
     return parts.join("");
   },
@@ -1363,7 +1372,11 @@ export function effectiveSymbolDef(type: string, attrs?: Record<string, string>)
   }
   if (type === "terminal_block") {
     const geometry = terminalBlockGeometry(attrs);
-    return { ...sym, anchors: terminalBlockAnchors(geometry) };
+    return { ...sym, length: geometry.bodyWidth, anchors: terminalBlockAnchors(geometry) };
+  }
+  if (type === "plc") {
+    const width = plcWidth(attrs);
+    return { ...sym, length: width, anchors: { ...sym.anchors, end: { x: width, y: 0 }, out: { x: width, y: 24 } } };
   }
   if (type !== "enclosure" && type !== "din_rail" && type !== "wire_duct") return sym;
 
@@ -1444,18 +1457,23 @@ const wire_duct: SymbolDef = {
   },
 };
 
+function plcWidth(attrs?: Record<string, string>) {
+  return Math.max(70, Math.ceil(estimateTextWidth(attrs?.model ?? "PLC", 12, { fontWeight: 700 })) + 16);
+}
+
 const plc: SymbolDef = {
   keepUpright: true,
   length: 70,
   anchors: { start: { x: 0, y: 0 }, end: { x: 70, y: 0 }, pwr: { x: 0, y: 24 }, out: { x: 70, y: 24 } },
   svg: (label?: string, _value?: string, attrs?: Record<string, string>) => {
-    const title = label ?? attrs?.model ?? "PLC";
+    const title = attrs?.model ?? "PLC";
+    const width = plcWidth(attrs);
     const leds = [12, 24, 36, 48, 60]
       .map((x) => `<circle cx="${x}" cy="28" r="2.2" class="schematex-circuit-panel-led"/>`)
       .join("");
     return [
-      `<rect x="0" y="-20" width="70" height="56" rx="4" fill="white" ${BODY}/>`,
-      `<text x="35" y="-2" text-anchor="middle" class="schematex-circuit-meter">${escapeXml(title)}</text>`,
+      `<rect x="0" y="-20" width="${width}" height="56" rx="4" fill="white" ${BODY}/>`,
+      title === label ? "" : `<text x="${width / 2}" y="-2" text-anchor="middle" class="schematex-circuit-meter">${escapeXml(title)}</text>`,
       leds,
     ].join("");
   },

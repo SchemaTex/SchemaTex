@@ -63,6 +63,7 @@ export const CIRCUIT_TYPE_ALIASES: Readonly<Record<string, CircuitComponentType>
   isolator: "disconnect_switch",
   light: "lamp",
   bulb: "lamp",
+  dc_source: "voltage_source",
   dc_supply: "voltage_source",
   switch_spst_nc: "switch_nc",
   outlet: "mains_socket",

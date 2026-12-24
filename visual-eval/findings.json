@@ -57,9 +57,10 @@
       "type": "circuit",
       "severity": "blocker",
       "category": "routing-separation",
-      "status": "open",
+      "status": "fixed-verified",
       "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
-      "summary": "When routing falls back on dense circuits, separate nets can still share a collinear vertical/horizontal trunk and read like electrical shorts (e.g. ESP32 right-hand bus, ATS X1 terminals, pump T1).",
+      "verifiedBy": ["hard-gate", "gemini-4-neon-blind", "opus-5.6-blind", "circuit-routing-quality-test"],
+      "summary": "Fallback orthogonal routing now allocates obstacle-free, distinct parallel tracks across separate nets and shares the same router after @overrides. Collinear net overlaps and wire-through-body dropped to 0 across ESP32 PI, ATS, and remote pump.",
       "cases": [
         "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring",
         "circuit-weekly-2026-09-20-ats-wiring",
@@ -71,13 +72,15 @@
       "type": "circuit",
       "severity": "major",
       "category": "symbol-and-labels",
-      "status": "open",
+      "status": "fixed-verified",
       "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
-      "summary": "Terminal-block pin labels are struck through by pin wires/circles (T1-T4, X1); vertical DC voltage sources render +/- polarity marks sideways; U1 controller label overflows box.",
+      "verifiedBy": ["hard-gate", "gemini-4-neon-blind", "opus-5.6-blind", "circuit-symbol-legibility-test"],
+      "summary": "Terminal-block pin text sits cleanly clear of wires/circles (T1-T4, X1); vertical DC voltage sources render upright +/- polarity matching actual pin orientation; PLC/IC titles no longer duplicate or overflow.",
       "cases": [
         "chatdiagram-2026-09-30-circuit-24v-safecontrol-dual-motor-harness",
         "chatdiagram-2026-09-30-circuit-npn-common-emitter-amplifier",
-        "circuit-weekly-2026-09-20-ats-wiring"
+        "circuit-weekly-2026-09-20-ats-wiring",
+        "circuit-weekly-2026-09-20-sensor-pump"
       ]
     },
     {
@@ -85,9 +88,10 @@
       "type": "circuit",
       "severity": "major",
       "category": "label-placement",
-      "status": "open",
+      "status": "fixed-verified",
       "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
-      "summary": "Label placement pushes callouts far away with long diagonal dashed leaders cutting across schematics (e.g. C5 in ESP32 PI, K2/L2 in pump control, T1 crossing H3 in ATS).",
+      "verifiedBy": ["hard-gate", "gemini-4-neon-blind", "opus-5.6-blind", "circuit-symbol-legibility-test"],
+      "summary": "Label placement anchors compact multi-line labels near components; ESP32 C5 leader shortened from ~1320px to ~92px and remote-pump/ATS crossing diagonal leaders eliminated.",
       "cases": [
         "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring",
         "circuit-professional-2026-09-20-remote-pump-control",
@@ -99,11 +103,41 @@
       "type": "logic",
       "severity": "major",
       "category": "layout-and-groups",
+      "status": "fixed-verified",
+      "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
+      "verifiedBy": ["hard-gate", "gemini-4-neon-blind", "opus-5.6-blind", "logic-sequential-layout-test"],
+      "summary": "Sequential logic breaks flip-flop/latch feedback cycles into left-to-right multi-column stages (traffic light 1400x7852 -> 1226x1023), keeps group titles obstacle-protected, and centers Q-bar overlines.",
+      "cases": [
+        "chatdiagram-2026-09-30-logic-four-way-traffic-light-controller-logic",
+        "chatdiagram-2026-09-30-logic-3-bit-magnitude-comparator"
+      ]
+    },
+    {
+      "id": "finding-r3-circuit-title-rail-and-ground-hook",
+      "type": "circuit",
+      "severity": "minor",
+      "category": "layout-margins-and-rails",
       "status": "open",
       "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
-      "summary": "Sequential logic with feedback stacks gates into a single very tall column (~1400x7852) and wires/halos clip group titles.",
+      "summary": "Top diagram title can touch the top power rail on tall schematics (ESP32 PI), and bottom-left ground returns sometimes form a small detour hook above the ground rail (remote-pump, ATS, ESP32 PI).",
       "cases": [
-        "chatdiagram-2026-09-30-logic-four-way-traffic-light-controller-logic"
+        "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring",
+        "circuit-professional-2026-09-20-remote-pump-control",
+        "circuit-weekly-2026-09-20-ats-wiring"
+      ]
+    },
+    {
+      "id": "finding-r3-circuit-junction-dots-and-esp32-budget",
+      "type": "circuit",
+      "severity": "minor",
+      "category": "routing-polish-and-perf",
+      "status": "open",
+      "discoveredBy": ["opus-5.6-blind", "hard-gate"],
+      "summary": "Some fallback T-joins lack explicit junction dots (remote-pump, ATS), and dense multi-net circuit routing on ESP32 PI still runs near the 5s CPU budget under load.",
+      "cases": [
+        "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring",
+        "circuit-professional-2026-09-20-remote-pump-control",
+        "circuit-weekly-2026-09-20-ats-wiring"
       ]
     }
   ]

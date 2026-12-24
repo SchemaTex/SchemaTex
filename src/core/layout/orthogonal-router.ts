@@ -10,6 +10,8 @@ export interface RouteBox {
   right: number;
   top: number;
   bottom: number;
+  /** Clearance outside the painted obstacle, negotiable only in fallback. */
+  padding?: number;
 }
 export interface RoutedNet {
   net: string;
@@ -414,6 +416,161 @@ export function obstacleFreeRoute(
   throw new RouteFailure("blocked", start, end, []);
 }
 
+/** After the grid budget is gone, sweep one track at a time. A perpendicular
+ * crossing is legal, but never trade a shared run for fewer bends or body hits. */
+function offsetRoute(start: RoutePoint, end: RoutePoint, boxes: RouteBox[], routes: RoutedNet[], net: string) {
+  const gap = 8;
+  const foreign = routes.filter(r => r.net !== net).flatMap(r => r.points.slice(1).map((b, i) => {
+    const a = r.points[i]!;
+    return { vertical: a.x === b.x, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x),
+      top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) };
+  }));
+  let best: RoutePoint[] = [], shared = Infinity, hits = Infinity, cost = Infinity;
+  const consider = (path: RoutePoint[]) => {
+    const points = compactRoute(path);
+    let overlap = 0, obstacles = 0, score = 28 * Math.max(0, points.length - 2);
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!, b = points[i]!, vertical = a.x === b.x;
+      const lo = vertical ? Math.min(a.y, b.y) : Math.min(a.x, b.x);
+      const hi = vertical ? Math.max(a.y, b.y) : Math.max(a.x, b.x);
+      score += hi - lo;
+      for (const wire of foreign) {
+        const from = vertical ? wire.top : wire.left, to = vertical ? wire.bottom : wire.right;
+        if (to < lo || from > hi) continue;
+        const fixed = vertical ? a.x : a.y;
+        if (vertical !== wire.vertical) {
+          if (fixed >= (vertical ? wire.left : wire.top) && fixed <= (vertical ? wire.right : wire.bottom)) score += 40;
+          continue;
+        }
+        const distance = Math.abs(fixed - (vertical ? wire.left : wire.top));
+        const length = Math.min(hi, to) - Math.max(lo, from);
+        // Reject exact reuse even in a sub-pixel corridor. Then separate
+        // strokes whose centres differ by less than one painted wire width.
+        if (distance < 1e-6 && length > 0) return;
+        if (distance < 2) overlap += length;
+        else if (distance < gap && length > 0) score += (gap - distance) * (length + 40);
+        if (overlap > shared) return;
+      }
+      // A port trapped inside a clearance box must still escape by the
+      // nearest edge. Counting hits alone would permit a full body traverse.
+      for (const box of boxes) if (intersectsBox(a, b, box)) {
+        const pad = box.padding ?? 0;
+        if (!pad || intersectsBox(a, b, {
+          left: box.left + pad, right: box.right - pad, top: box.top + pad, bottom: box.bottom - pad,
+        })) obstacles++;
+        const inside = Math.min(hi, vertical ? box.bottom : box.right) - Math.max(lo, vertical ? box.top : box.left);
+        score += 40 * inside;
+      }
+      if (overlap === shared && obstacles > hits) return;
+    }
+    if (overlap < shared || (overlap === shared && (obstacles < hits || (obstacles === hits && score < cost)))) {
+      best = points; shared = overlap; hits = obstacles; cost = score;
+    }
+  };
+  // Obstacle edges give a direct bypass even for a very wide body. Include
+  // both port columns/rows so the same sweep also covers straight and L paths.
+  for (const axis of ["x", "y"] as const) {
+    const tracks = new Set([start[axis], end[axis], (start[axis] + end[axis]) / 2]);
+    for (const p of [start, end]) for (const sign of [-1, 1]) {
+      tracks.add(p[axis] + sign * gap);
+      tracks.add(p[axis] + sign * 2 * gap);
+    }
+    for (const box of boxes) {
+      tracks.add((axis === "x" ? box.left : box.top) - gap);
+      tracks.add((axis === "x" ? box.right : box.bottom) + gap);
+    }
+    for (const t of tracks) consider([start, { ...start, [axis]: t }, { ...end, [axis]: t }, end]);
+  }
+  if (!shared && !hits) return best;
+
+  // A whole bank can need the same bypass. Extend the occupied band by
+  // one track on either side instead of exhausting a fixed set of offsets.
+  for (const axis of ["x", "y"] as const) {
+    const tracks = new Set<number>();
+    for (const wire of foreign) if (wire.vertical === (axis === "x")) {
+      const t = axis === "x" ? wire.left : wire.top;
+      tracks.add(t - gap);
+      tracks.add(t + gap);
+    }
+    for (const t of tracks) consider([start, { ...start, [axis]: t }, { ...end, [axis]: t }, end]);
+  }
+  if (!shared && !hits) return best;
+
+  // A port may be on an occupied row and its peer on an occupied column.
+  // Escape each independently before turning. Choose an unused track on each
+  // side, stopping short of the first collinear obstruction on the way out.
+  const escapes = (p: RoutePoint) => {
+    const result: RoutePoint[] = [];
+    for (const axis of ["x", "y"] as const) for (const sign of [-1, 1]) {
+      let limit = Infinity;
+      const occupied = new Set<number>();
+      for (const w of foreign) {
+        if (w.vertical === (axis === "x")) {
+          occupied.add(axis === "x" ? w.left : w.top);
+          continue;
+        }
+        if (axis === "x" ? w.top !== p.y : w.left !== p.x) continue;
+        const lo = (axis === "x" ? w.left : w.top) - p[axis];
+        const hi = (axis === "x" ? w.right : w.bottom) - p[axis];
+        if (sign > 0 ? hi > 0 : lo < 0) limit = Math.min(limit, sign > 0 ? lo : -hi);
+      }
+      if (limit <= 0) continue;
+      let step = gap;
+      for (let n = 0; n < occupied.size && step < limit && occupied.has(p[axis] + sign * step); n++) step += gap;
+      if (step >= limit) {
+        step = limit / 2;
+        while (occupied.has(p[axis] + sign * step) && step > 1e-6) step /= 2;
+      }
+      result.push({ ...p, [axis]: p[axis] + sign * step });
+    }
+    return result;
+  };
+  const exits = escapes(end);
+  for (const a of escapes(start)) for (const b of exits) {
+    consider([start, a, { x: a.x, y: b.y }, b, end]);
+    consider([start, a, { x: b.x, y: a.y }, b, end]);
+    // Parallel escapes may need one more turn between the two free tracks.
+    if ((shared || hits) && (a.x === start.x) === (b.x === end.x)) {
+      const axis = a.x === start.x ? "x" : "y";
+      let t = (a[axis] + b[axis]) / 2;
+      const tracks = foreign.filter(w => w.vertical === (axis === "x"))
+        .map(w => axis === "x" ? w.left : w.top).sort((u, v) => u - v);
+      for (const track of tracks) if (Math.abs(t - track) < gap) t = track + gap;
+      consider([start, a, { ...a, [axis]: t }, { ...b, [axis]: t }, b, end]);
+    }
+  }
+  // A single full-length bypass can be blocked at either port. Try going
+  // around intervening bodies locally, keeping both approaches. Bound
+  // these passes too, even when the endpoints are inside clearance boxes.
+  for (let pass = 0; pass < 3 && hits && best.length; pass++) {
+    const path = best, previousHits = hits;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1]!, b = path[i]!;
+      const along = a.x === b.x ? "y" : "x", across = along === "x" ? "y" : "x";
+      const sign = Math.sign(b[along] - a[along]);
+      for (const box of boxes) {
+        if (!intersectsBox(a, b, box)) continue;
+        const lo = along === "x" ? box.left : box.top, hi = along === "x" ? box.right : box.bottom;
+        if (lo <= Math.min(a[along], b[along]) && hi >= Math.max(a[along], b[along])) continue;
+        for (const margin of [0, gap, gap * 2]) {
+          const entry = { ...a, [along]: sign > 0 ? Math.max(a[along], lo - margin) : Math.min(a[along], hi + margin) };
+          const exit = { ...b, [along]: sign > 0 ? Math.min(b[along], hi + margin) : Math.max(b[along], lo - margin) };
+          const sides = across === "x" ? [box.left, box.right] : [box.top, box.bottom];
+          for (const track of [sides[0]! - margin, sides[1]! + margin]) {
+            consider([...path.slice(0, i), entry, { ...entry, [across]: track },
+              { ...exit, [across]: track }, exit, ...path.slice(i)]);
+          }
+        }
+        if (hits < previousHits) break;
+      }
+    }
+    if (hits >= previousHits) break;
+  }
+  // If a port is itself at the intersection of two foreign runs, every
+  // orthogonal departure overlaps one. Preserve connectivity and degradation.
+  return best.length ? best : compactRoute([start, { x: start.x, y: end.y }, end]);
+}
+
 /** Connectivity is preserved even when no isolated route was found. */
 export function orthogonalRouteDetailed(
   ...args: Parameters<typeof obstacleFreeRoute>
@@ -424,16 +581,8 @@ export function orthogonalRouteDetailed(
     if (!(error instanceof RouteFailure)) throw error;
     degradation = error.reason;
   }
-  const [start, end, boxes] = args;
-  const candidates = [
-    [start, { x: end.x, y: start.y }, end],
-    [start, { x: start.x, y: end.y }, end],
-    [start, { x: (start.x + end.x) / 2, y: start.y }, { x: (start.x + end.x) / 2, y: end.y }, end],
-    [start, { x: start.x, y: (start.y + end.y) / 2 }, { x: end.x, y: (start.y + end.y) / 2 }, end],
-  ].map(compactRoute);
-  const crossings = (path: RoutePoint[]) => path.slice(1).reduce((sum, p, i) =>
-    sum + boxes.filter(box => intersectsBox(path[i]!, p, box)).length, 0);
-  const points = candidates.sort((a, b) => crossings(a) - crossings(b) || a.length - b.length)[0]!;
+  const [start, end, boxes, routes = [], net = ""] = args;
+  const points = offsetRoute(start, end, boxes, routes, net);
   return { points, degradation };
 }
 

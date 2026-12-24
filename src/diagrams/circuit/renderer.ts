@@ -1,12 +1,10 @@
-import { boxOf, flagBoxes, labelBox, placeLabels, routeNet } from "./schematic-layout";
-import { labelLeader } from "../../core/label-placement";
+import { CAPTION_LINE_HEIGHT, boxOf, captionLeader, flagBoxes, labelBox, placeLabels, rerouteCircuitNetlist, routeNet } from "./schematic-layout";
 import { estimateTextWidth } from "../../core/text-metrics";
 import type { CircuitAST, CircuitSymbolSet, RenderConfig, SceneItem } from "../../core/types";
 import { componentCaption, layoutCircuit, type LaidOutComponent, type CircuitLayoutResult } from "./layout";
 import {
   RAIL_LABEL,
   layoutCircuitNetlist,
-  rerouteCircuitNetlist,
   type AutoLayoutResult,
   type RoutedWire,
   type SupplyFlagMark,
@@ -170,7 +168,7 @@ function renderItem(
 
   // Layout and bounds always use the base symbol geometry.
   const draw = (symbols === "iec" ? IEC_SYMBOLS[comp.componentType] : undefined) ?? sym.svg;
-  const body = draw(comp.label, comp.value, comp.attrs, pins);
+  const body = draw(comp.label, comp.value, comp.attrs, pins, it.rotation);
   const transform = it.mirrorX
     ? `translate(${tx + it.length}, ${ty}) scale(-1, 1)`
     : `translate(${tx}, ${ty}) rotate(${it.rotation})`;
@@ -181,26 +179,18 @@ function renderItem(
   if (caption || comp.value) {
     const labelX = it.labelPos!.x + offX;
     const labelY = it.labelPos!.y + offY;
-    const bounds = labelBox(comp, { x: labelX, y: labelY });
-    const bodyBounds = boxOf(it, 0);
-    const centre = { x: labelX, y: (bounds.minY + bounds.maxY) / 2 };
-    const attachment = { x: Math.max(bodyBounds.minX, Math.min(bodyBounds.maxX, centre.x - offX)) + offX,
-      y: Math.max(bodyBounds.minY, Math.min(bodyBounds.maxY, centre.y - offY)) + offY };
-    const leader = labelLeader({ x: bounds.minX, y: bounds.minY, width: bounds.maxX - bounds.minX, height: bounds.maxY - bounds.minY }, [attachment, attachment]);
-    if (leader) labels.push(line({ x1: leader.from.x, y1: leader.from.y, x2: leader.to.x, y2: leader.to.y, class: "schematex-circuit-label-leader" }));
+    const leader = captionLeader(boxOf(it, 0), labelBox(comp, it.labelPos!));
+    if (leader) labels.push(line({ x1: leader.from.x + offX, y1: leader.from.y + offY,
+      x2: leader.to.x + offX, y2: leader.to.y + offY, class: "schematex-circuit-label-leader" }));
     if (caption) {
-      labels.push(
-        text(
-          {
-            x: labelX,
-            y: labelY,
-            class: "schematex-circuit-label",
-            "text-anchor": "middle",
-            "data-sx-role": scene && comp.labelSourceRange ? "label" : undefined,
-          },
-          caption
-        )
-      );
+      const attrs = {
+        x: labelX, y: labelY, class: "schematex-circuit-label", "text-anchor": "middle",
+        "data-sx-role": scene && comp.labelSourceRange ? "label" : undefined,
+      };
+      const lines = it.labelPos!.lines;
+      labels.push(lines ? el("text", attrs, lines.map((content, i) => el("tspan", {
+        x: labelX, y: labelY - (lines.length - 1 - i) * CAPTION_LINE_HEIGHT,
+      }, escapeXml(content)))) : text(attrs, caption));
     }
     if (comp.value) {
       const valueKey = `${key}:value`;
@@ -343,14 +333,11 @@ export function renderCircuit(ast: CircuitAST, config?: RenderConfig, drawing?: 
   const layout: CircuitLayoutResult & { routes?: RoutedWire[]; flags?: SupplyFlagMark[] } = isNetlist
     ? drawing ?? layoutCircuitNetlist(ast)
     : layoutCircuit(ast);
-  const baseRoutes = layout.routes?.map((route) => ({
-    ...route,
-    points: route.points.map((point) => ({ ...point })),
-    junctions: route.junctions?.map((point) => ({ ...point })),
-  })) ?? [];
   applyCircuitPins(layout, config?.__pins, topOff);
   if (isNetlist && config?.__pins?.size) {
-    layout.routes = rerouteCircuitNetlist(ast, layout.items, baseRoutes);
+    const rerouted = rerouteCircuitNetlist(ast, layout.items, config.__pins);
+    layout.routes = rerouted.routes;
+    layout.flags = rerouted.flags;
   }
   // Conductor captions belong to their routed electrical net. Keeping them out
   // of items prevents a zero-resistance connection from consuming a layout slot.
@@ -377,9 +364,15 @@ export function renderCircuit(ast: CircuitAST, config?: RenderConfig, drawing?: 
   const positionalWires: RoutedWire[] = layout.items
     .filter((item) => item.component.componentType === "wire")
     .map((item) => ({ netId: item.component.id, points: [item.anchors.start, item.anchors.end] }));
-  placeLabels(layout.items, [...(layout.routes ?? []), ...positionalWires], layout.flags ?? [], topOff);
+  // Both the initial layout and the pin reroute already placed their captions.
+  if (!isNetlist || ast.nets.some(net => net.conductors?.length)) {
+    placeLabels(layout.items, [...(layout.routes ?? []), ...positionalWires], layout.flags ?? [], topOff);
+  }
   const labelBounds = layout.items.filter((item) => item.labelPos).map((item) => labelBox(item.component, item.labelPos!));
-  const painted = [...labelBounds, ...layout.items.map((item) => boxOf(item, 0)), ...flagBoxes(layout.flags ?? [], topOff)];
+  const painted = [
+    ...labelBounds, ...layout.items.map((item) => boxOf(item, 0)), ...flagBoxes(layout.flags ?? [], topOff),
+    ...(layout.routes ?? []).flatMap(r => r.points.map(p => ({ minX: p.x, maxX: p.x, minY: p.y, maxY: p.y }))),
+  ];
   const padding = 8; // Match the existing label/canvas margin used by state diagrams.
   const left = Math.min(0, ...painted.map((box) => box.minX + layout.offsetX - padding));
   const top = Math.min(0, ...painted.map((box) => box.minY + layout.offsetY - padding));
