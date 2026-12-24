@@ -5,7 +5,8 @@ export interface GateGeometry {
   width: number;
   height: number;
   inputPins: Array<{ id: string; x: number; y: number; label?: string }>;
-  outputPins: Array<{ id: string; x: number; y: number; label?: string; bubble?: boolean }>;
+  /** `overline` marks a complemented signal; the renderer draws the bar itself, since fonts misplace a combining one. */
+  outputPins: Array<{ id: string; x: number; y: number; label?: string; overline?: boolean; bubble?: boolean }>;
   /** Body SVG path (ANSI) */
   ansiPath: string;
   /** Layout expands crowded pin rows; bake this factor into artwork coordinates. */
@@ -224,7 +225,7 @@ export function getGateGeometry(
         width: 60, height, inputPins,
         outputPins: [
           { id: "Q", x: 60, y: 20, label: "Q" },
-          { id: "Qn", x: 60, y: height - 20, label: "Q̄", bubble: true },
+          { id: "Qn", x: 60, y: height - 20, label: "Q", overline: true, bubble: true },
         ],
         ansiPath: getGatePaths(gateType, 60, height).body,
         clockPin, iecLabel: label,

@@ -1,11 +1,13 @@
 import type { DiagramPlugin, DiagramType, RenderConfig, SceneItem, SourceRange } from "./types";
 import {
+  commentLineRanges,
   normalizeDslInput,
+  placeFrontmatterTitle,
   stripLineComment,
   UNIVERSAL_COMMENT_MARKERS,
 } from "./dsl-preprocess";
 import { parseMachineSections } from "./editing";
-import { createSourceLocator, findFirstQuotedRange } from "./source-range";
+import { createSourceLocator } from "./source-range";
 import { normalizeQuotePairs } from "./quotes";
 import { sourceRevision } from "./revision";
 import { TITLE_SCENE_ID } from "./title-scene";
@@ -178,6 +180,8 @@ interface PreparedInput extends MappedText {
   source: string;
   pins: Map<string, { x: number; y: number }>;
   diagnostics: SchematexDiagnostic[];
+  /** Title from the frontmatter, placed once the diagram type is known. */
+  frontmatterTitle?: { value: string; range: SourceRange };
   /** Original authored range when a frontmatter title was synthesized into the parser header. */
   frontmatterTitleRange?: SourceRange;
 }
@@ -326,26 +330,27 @@ function blankUniversalComments(input: MappedText, owners = plugins): MappedText
   return result;
 }
 
-function appendFrontmatterTitle(
-  input: MappedText,
-  titleValue: string | undefined
-): { mapped: MappedText; inserted: boolean } {
-  if (!titleValue) return { mapped: input, inserted: false };
-  const safeTitle = titleValue.replace(/"/g, '\\"');
-  for (const line of textLines(input.text)) {
-    const trimmed = line.text.trim();
-    if (trimmed === "" || trimmed.startsWith("%%")) continue;
-    if (findFirstQuotedRange(trimmed)) {
-      return { mapped: input, inserted: false };
-    }
-    let insertAt = line.contentEnd;
-    while (insertAt > line.start && /[ \t]/.test(input.text[insertAt - 1]!)) insertAt--;
-    return {
-      mapped: replaceMapped(input, insertAt, insertAt, ` "${safeTitle}"`),
-      inserted: true,
-    };
+function blankCommentLines(input: MappedText, type?: DiagramType): MappedText {
+  return commentLineRanges(input.text, type)
+    .reduce((mapped, range) => blankMapped(mapped, range.start, range.end), input);
+}
+
+/** Write the frontmatter title into the DSL; its characters map back to the frontmatter. */
+function insertFrontmatterTitle(input: PreparedInput, type: DiagramType): PreparedInput {
+  const title = input.frontmatterTitle;
+  if (!title) return input;
+  let mapped: MappedText = input;
+  let inserted = false;
+  for (const edit of placeFrontmatterTitle(input.text, title.value, type)) {
+    mapped = replaceMapped(mapped, edit.start, edit.end, edit.text);
+    if (!edit.title) continue;
+    inserted = true;
+    mapped.boundaries.fill(title.range.start, edit.start + edit.title.start, edit.start + edit.title.end);
+    mapped.boundaries[edit.start + edit.title.end] = title.range.end;
   }
-  return { mapped: input, inserted: false };
+  return inserted
+    ? { ...input, text: mapped.text, boundaries: mapped.boundaries, frontmatterTitleRange: title.range }
+    : input;
 }
 
 function preprocess(source: string): PreparedInput {
@@ -360,16 +365,16 @@ function preprocess(source: string): PreparedInput {
     : undefined;
   const machine = parseMachineSections(mapped.text);
   mapped = { text: machine.body, boundaries: mapped.boundaries };
-  mapped = blankUniversalComments(mapped);
-  const titled = appendFrontmatterTitle(mapped, frontmatter.data.title);
-  mapped = titled.mapped;
+  mapped = blankCommentLines(blankUniversalComments(mapped));
   return {
     source,
     text: mapped.text,
     boundaries: mapped.boundaries,
     pins: machine.pins,
     diagnostics: machine.diagnostics,
-    ...(titled.inserted && frontmatterTitleRange ? { frontmatterTitleRange } : {}),
+    ...(frontmatter.data.title && frontmatterTitleRange
+      ? { frontmatterTitle: { value: frontmatter.data.title, range: frontmatterTitleRange } }
+      : {}),
   };
 }
 
@@ -387,9 +392,9 @@ function prepareForPlugin(
     ...input,
     text: normalizeQuotePairs(input.text, plugin.reservedQuotes),
   };
-  const normalized = normalizeHeader(blankUniversalComments(quoted, [plugin]), type);
-  const recovered = recoverHeader(plugin, normalized, forced, type);
-  return { ...input, text: recovered.text, boundaries: recovered.boundaries };
+  const uncommented = blankCommentLines(blankUniversalComments(quoted, [plugin]), type);
+  const recovered = recoverHeader(plugin, normalizeHeader(uncommented, type), forced, type);
+  return insertFrontmatterTitle({ ...input, text: recovered.text, boundaries: recovered.boundaries }, type);
 }
 
 function remapRange(

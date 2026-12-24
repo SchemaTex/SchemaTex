@@ -1,6 +1,8 @@
 import type { RouteDegradation } from "../../core/layout/orthogonal-router";
 import type { LogicGateAST } from "../../core/types";
 import { getGateGeometry, type GateGeometry } from "./symbols";
+import { assignColumns, signalId } from "./columns";
+import { placeRows, type RowItem, type RowLink } from "./rows";
 import { routeLogicWires } from "./routing";
 import { estimateTextWidth } from "../../core/text-metrics";
 
@@ -48,67 +50,74 @@ export interface LogicLayoutResult {
   modules: LogicLayoutModule[];
 }
 
-const LAYER_GAP = 80; // extra horizontal gap between layers
-const ROW_GAP = 80;   // includes a readable signal channel between gate captions
+const CHANNEL = 80; // minimum horizontal space between columns
+const TRACK = 10; // extra channel width per signal turning in it
+const STUB = 18; // straight run the router keeps beside every pin
 const PORT_SIZE = 40; // input/output port pseudo-box width
 const PORT_H = 30;
+const ROW_MARGIN = 40; // half the gap between two gates, caption included
+const PORT_MARGIN = 12; // half the gap between two port labels or lanes
+
+/** Height of a group's title band. Wires never enter it. */
+export const MODULE_HEADER = 24;
+const MODULE_LABEL_SIZE = 11;
+const MODULE_SIDE = 24;
+const MODULE_TOP = MODULE_HEADER + 20;
+const MODULE_BOTTOM = 44; // gate caption plus clearance
+const MODULE_MARGIN = 20;
+
+/** A group, one loose gate, or one input. */
+interface Block {
+  moduleId?: string;
+  members: string[];
+  first: number;
+  last: number;
+}
+
+/** Side padding that keeps a group's title inside its frame. */
+function frameSide(label: string, contentWidth: number): number {
+  return Math.max(MODULE_SIDE, (estimateTextWidth(label, MODULE_LABEL_SIZE) + 28 - contentWidth) / 2);
+}
+
+const pathPoints = (path: string) =>
+  [...path.matchAll(/[ML] ([\d.-]+),([\d.-]+)/g)].map(m => ({ x: +m[1]!, y: +m[2]! }));
+
+/** Slide frame borders off wires that run along them. Titles stay put. */
+function settleFrames(modules: LogicLayoutModule[], wires: LogicLayoutWire[]): void {
+  const segments = wires.flatMap(w => {
+    const points = pathPoints(w.path);
+    return points.slice(1).map((b, i) => ({ a: points[i]!, b }));
+  });
+  const CLEARANCE = 5, SLIDE = 10;
+  for (const m of modules) {
+    /** Offset nearest zero whose border clears every parallel wire beside it. */
+    const free = (vertical: boolean, at: number, from: number, to: number) => {
+      const parallel = segments.flatMap(({ a, b }) => {
+        const [p, q, across, other] = vertical ? [a.y, b.y, a.x, b.x] : [a.x, b.x, a.y, b.y];
+        return across === other && Math.max(p, q) > from && Math.min(p, q) < to ? [across] : [];
+      });
+      const clearance = (offset: number) => Math.min(CLEARANCE, ...parallel.map(v => Math.abs(v - at - offset)));
+      let best = 0;
+      for (let step = 1; step <= SLIDE && clearance(best) < CLEARANCE; step++) {
+        for (const offset of [step, -step]) if (clearance(offset) > clearance(best)) best = offset;
+      }
+      return best;
+    };
+    const left = free(true, m.x, m.y, m.y + m.height);
+    const right = free(true, m.x + m.width, m.y, m.y + m.height);
+    const bottom = free(false, m.y + m.height, m.x, m.x + m.width);
+    m.x += left;
+    m.width += right - left;
+    m.height += bottom;
+  }
+}
 
 export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
-  // Determine layer per signal id using longest-path layering
-  const layerOf = new Map<string, number>();
-  for (const inp of ast.inputs) layerOf.set(inp.id, 0);
+  const { order, column, links } = assignColumns(ast);
+  const outputLayer = Math.max(0, ...column.values()) + 1;
+  // Outputs get their own terminal ids: `output Y; Y = AND(A,B)` names both.
+  const portOutputs = ast.outputs.map(o => ({ ...o, termId: `$out$${o.id}`, source: o.from }));
 
-  // Build dependency map for gates
-  const pending = new Set(ast.gates.map((g) => g.id));
-  let safety = 0;
-  while (pending.size > 0 && safety++ < 1000) {
-    for (const g of ast.gates) {
-      if (!pending.has(g.id)) continue;
-      let maxDep = 0;
-      let ready = true;
-      for (const inp of g.inputs) {
-        const clean = inp.startsWith("~") ? inp.slice(1) : inp;
-        const l = layerOf.get(clean);
-        if (l === undefined) {
-          ready = false;
-          break;
-        }
-        if (l > maxDep) maxDep = l;
-      }
-      if (ready) {
-        layerOf.set(g.id, maxDep + 1);
-        pending.delete(g.id);
-      }
-    }
-  }
-  if (pending.size > 0) {
-    // cycle or unresolved: force layer 1
-    for (const id of pending) layerOf.set(id, 1);
-  }
-
-  const outputLayer =
-    Math.max(0, ...Array.from(layerOf.values())) + 1;
-  // All outputs get a terminal label node. Use synthetic id to avoid colliding
-  // with a gate that shares the output's name (e.g. `output Y; Y = AND(A,B)`).
-  const outTermId = (o: { id: string }) => `$out$${o.id}`;
-  const portOutputs = ast.outputs.map((o) => ({
-    ...o,
-    termId: outTermId(o),
-    source: o.from,
-  }));
-  for (const o of portOutputs) layerOf.set(o.termId, outputLayer);
-
-  // Group ids by layer
-  const layers = new Map<number, string[]>();
-  const addToLayer = (id: string, layer: number) => {
-    if (!layers.has(layer)) layers.set(layer, []);
-    layers.get(layer)!.push(id);
-  };
-  for (const i of ast.inputs) addToLayer(i.id, 0);
-  for (const g of ast.gates) addToLayer(g.id, layerOf.get(g.id)!);
-  for (const o of portOutputs) addToLayer(o.termId, outputLayer);
-
-  // Compute sizes per node (precompute geometries for gates)
   const gateGeoms = new Map<string, GateGeometry>();
   const inputWidth = Math.max(PORT_SIZE, ...ast.inputs.map(input => estimateTextWidth(input.label, 13) + 20));
   for (const g of ast.gates) {
@@ -116,128 +125,145 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
     const rows = [...new Set(geometry.inputPins.map(pin => pin.y))].sort((a,b) => a - b);
     const spacing = Math.min(Infinity, ...rows.slice(1).map((y,i) => y - rows[i]!));
     if (spacing < 14) {
-      const factor = 14 / spacing;
+      const factor = Math.ceil(30 * 14 / spacing) / 30; // keeps the output pin on a whole pixel
       geometry.bodyScaleY = factor;
       geometry.height *= factor;
       geometry.inputPins = geometry.inputPins.map(pin => ({ ...pin, y: pin.y * factor }));
       geometry.outputPins = geometry.outputPins.map(pin => ({ ...pin, y: pin.y * factor }));
     }
+    // Whole pixels throughout, so level pins give exactly straight wires.
+    geometry.inputPins = geometry.inputPins.map(pin => ({ ...pin, y: Math.round(pin.y) }));
     if (ast.style === "iec") {
       geometry.inputPins = geometry.inputPins.map(pin => ({ ...pin, x: pin.y >= geometry.height ? pin.x : 0 }));
     }
     gateGeoms.set(g.id, geometry);
   }
 
-  // Assign coordinates
+  // Blocks: one per input, non-empty group and loose gate, in drawing order.
+  const inputsOf = new Map(ast.gates.map(g => [g.id, g.inputs]));
+  const moduleOf = new Map(ast.gates.map(g => [g.id, g.moduleId]));
+  const moduleLabel = new Map((ast.modules ?? []).map(m => [m.id, m.label]));
+  const blocks: Block[] = ast.inputs.map(i => ({ members: [i.id], first: 0, last: 0 }));
+  const blockOf = new Map(blocks.map(block => [block.members[0]!, block]));
+  const blockOfModule = new Map<string, Block>();
+  for (const id of order) {
+    const moduleId = moduleOf.get(id);
+    let block = moduleId === undefined ? undefined : blockOfModule.get(moduleId);
+    if (!block) {
+      block = { moduleId, members: [], first: Infinity, last: 0 };
+      blocks.push(block);
+      if (moduleId !== undefined) blockOfModule.set(moduleId, block);
+    }
+    block.members.push(id);
+    block.first = Math.min(block.first, column.get(id)!);
+    block.last = Math.max(block.last, column.get(id)!);
+    blockOf.set(id, block);
+  }
+
+  // Columns are as wide as their widest node; channels between them grow with
+  // the signals that turn there and with the group frames that end there.
+  const widths = Array.from({ length: outputLayer + 1 }, () => 60);
+  widths[0] = Math.max(60, inputWidth);
+  widths[outputLayer] = Math.max(60, ...ast.outputs.map(o => estimateTextWidth(o.label, 13) + 16));
+  for (const id of order) widths[column.get(id)!] = Math.max(widths[column.get(id)!]!, gateGeoms.get(id)!.width);
+  const turning = widths.map(() => new Set<string>());
+  for (const g of ast.gates) for (const input of g.inputs) {
+    const from = signalId(input);
+    turning[column.get(g.id)! - 1]!.add(from);
+    turning[column.get(from) ?? 0]!.add(from);
+  }
+  for (const o of portOutputs) turning[outputLayer - 1]!.add(o.source);
+  const sidePad = (block: Block): number => block.moduleId === undefined ? STUB
+    : frameSide(moduleLabel.get(block.moduleId)!,
+      widths.slice(block.first, block.last + 1).reduce((sum, w) => sum + w, (block.last - block.first) * CHANNEL));
+  const columnX = [20];
+  for (let c = 0; c < outputLayer; c++) {
+    const right = Math.max(STUB, ...blocks.filter(b => b.last === c).map(sidePad));
+    const left = Math.max(STUB, ...blocks.filter(b => b.first === c + 1).map(sidePad));
+    columnX.push(columnX[c]! + widths[c]! + Math.max(CHANNEL, right + left + TRACK * turning[c]!.size));
+  }
+  const totalW = columnX[outputLayer]! + widths[outputLayer]! + 20;
+
+  const outputPinY = (id: string) => gateGeoms.get(id)?.outputPins[0]!.y ?? 0;
+  const inputPinY = (id: string, pin: number) => gateGeoms.get(id)!.inputPins[pin]?.y ?? 0;
+  const forward = [
+    ...order.flatMap(to => inputsOf.get(to)!.flatMap((input, pin) =>
+      gateGeoms.has(signalId(input)) ? [] : [{ from: signalId(input), to, pin }])),
+    ...links.filter(l => !l.feedback),
+  ];
+
+  // Rows: inputs, gates and outputs settle together. A signal that skips
+  // columns also reserves a straight corridor through them.
+  const signals = [...ast.inputs.map(i => i.id).filter(id => !gateGeoms.has(id)), ...order];
+  const slot = new Map(signals.map((id, i) => [id, i]));
+  const port = (first: number, last: number): RowItem => ({ first, last, above: PORT_MARGIN, below: PORT_MARGIN });
+  const items: RowItem[] = signals.map(id => {
+    const layer = column.get(id);
+    return layer === undefined ? port(0, 0) : {
+      first: layer, last: layer, above: ROW_MARGIN, below: gateGeoms.get(id)!.height + ROW_MARGIN, group: blockOf.get(id)!.moduleId,
+    };
+  });
+  const rowLinks: RowLink[] = forward.map(({ from, to, pin }) =>
+    ({ a: slot.get(from)!, aOffset: outputPinY(from), b: slot.get(to)!, bOffset: inputPinY(to, pin) }));
+  const firstOutput = items.length;
+  for (const o of portOutputs) {
+    const a = slot.get(o.source);
+    if (a === undefined) throw new Error(`Cannot connect logic output "${o.id}" to "${o.source}"`);
+    const link = { a, aOffset: outputPinY(o.source), b: items.push(port(outputLayer, outputLayer)) - 1, bOffset: 0 };
+    rowLinks.push(link, link); // counts double, so terminal wires are the straightest
+  }
+  const corridorItem = new Map<string, { first: number; item: number }>();
+  for (const id of signals) {
+    const first = blockOf.get(id)!.last + 1;
+    const skipping = forward.filter(l => l.from === id && blockOf.get(l.to)!.first > first);
+    const last = Math.max(0, ...skipping.map(l => blockOf.get(l.to)!.first - 1));
+    const output = portOutputs.findIndex(o => o.source === id);
+    if (!column.has(id)) { items[slot.get(id)!]!.last = last; continue; }
+    if (output < 0 && !skipping.length) continue;
+    // The corridor of a declared output is the output itself.
+    let corridor = firstOutput + output;
+    if (output >= 0) items[corridor]!.first = first;
+    else {
+      corridor = items.push(port(first, last)) - 1;
+      rowLinks.push({ a: slot.get(id)!, aOffset: outputPinY(id), b: corridor, bOffset: 0 });
+    }
+    corridorItem.set(id, { first, item: corridor });
+    for (const l of skipping) rowLinks.push({ a: corridor, aOffset: 0, b: slot.get(l.to)!, bOffset: inputPinY(l.to, l.pin) });
+  }
+  const rows = placeRows(items, rowLinks, {
+    above: MODULE_TOP + MODULE_MARGIN - ROW_MARGIN, below: MODULE_BOTTOM + MODULE_MARGIN - ROW_MARGIN,
+  });
+  const top = (id: string) => rows[slot.get(id)!]!;
+
   const nodes: LogicLayoutNode[] = [];
-  const sortedLayers = Array.from(layers.keys()).sort((a, b) => a - b);
-
-  // compute each layer's widest node
-  const layerWidth = new Map<number, number>();
-  for (const [layerIdx, ids] of layers) {
-    let maxW = 60;
-    for (const id of ids) {
-      const g = gateGeoms.get(id);
-      if (g && g.width > maxW) maxW = g.width;
-      if (!g && layerIdx === 0) maxW = Math.max(maxW, inputWidth);
-      if (!g && layerIdx === outputLayer) maxW = Math.max(maxW, ...ast.outputs.map(output => estimateTextWidth(output.label, 13) + 16));
-    }
-    layerWidth.set(layerIdx, maxW);
-  }
-
-  let cursorX = 20;
-  const layerStartMap = new Map<number, number>();
-  for (const layerIdx of sortedLayers) {
-    layerStartMap.set(layerIdx, cursorX);
-    cursorX += (layerWidth.get(layerIdx) ?? 60) + LAYER_GAP;
-  }
-  const totalW = cursorX;
-
-  // Compute vertical placement per layer
-  const heightOf = (id: string): number => {
-    const g = gateGeoms.get(id);
-    if (g) return g.height;
-    return PORT_H;
-  };
-
-  // find max column height
-  let maxColH = 0;
-  for (const ids of layers.values()) {
-    const total = ids.reduce((s, id) => s + heightOf(id), 0) + (ids.length - 1) * ROW_GAP;
-    if (total > maxColH) maxColH = total;
-  }
-
   const nodeInfo = new Map<string, LogicLayoutNode>();
-  for (const [layerIdx, ids] of layers) {
-    const xStart = layerStartMap.get(layerIdx)!;
-    const total = ids.reduce((s, id) => s + heightOf(id), 0) + (ids.length - 1) * ROW_GAP;
-    let y = 40 + (maxColH - total) / 2;
-    for (const id of ids) {
-      const h = heightOf(id);
-      const g = gateGeoms.get(id);
-      let node: LogicLayoutNode;
-      if (layerIdx === 0) {
-        const inp = ast.inputs.find((i) => i.id === id)!;
-        node = {
-          id,
-          kind: "input",
-          x: xStart,
-          y,
-          layer: 0,
-          label: inp.label,
-          isActiveLow: inp.isActiveLow,
-          portWidth: inputWidth,
-        };
-      } else if (layerIdx === outputLayer && !g && id.startsWith("$out$")) {
-        const out = portOutputs.find((o) => o.termId === id)!;
-        node = {
-          id,
-          kind: "output",
-          x: xStart,
-          y,
-          layer: outputLayer,
-          label: out.label,
-          isActiveLow: out.isActiveLow,
-        };
-      } else {
-        node = {
-          id,
-          kind: "gate",
-          x: xStart,
-          y,
-          layer: layerIdx,
-          geometry: g,
-          gateType: ast.gates.find((gg) => gg.id === id)!.gateType,
-          rawType: ast.gates.find((gg) => gg.id === id)!.rawType,
-          label: id,
-        };
-      }
-      nodes.push(node);
-      nodeInfo.set(id, node);
-      y += h + ROW_GAP;
-    }
+  const add = (node: LogicLayoutNode) => { nodes.push(node); nodeInfo.set(node.id, node); };
+  for (const input of ast.inputs) {
+    add({
+      id: input.id, kind: "input", x: columnX[0]!, y: top(input.id) - PORT_H / 2, layer: 0,
+      label: input.label, isActiveLow: input.isActiveLow, portWidth: inputWidth,
+    });
+  }
+  for (const g of ast.gates) {
+    const layer = column.get(g.id)!;
+    add({
+      id: g.id, kind: "gate", x: columnX[layer]!, y: top(g.id), layer,
+      geometry: gateGeoms.get(g.id), gateType: g.gateType, rawType: g.rawType, label: g.id,
+    });
   }
 
-  // Align single-node stages and terminal outputs to their driving gates.
-  // Multi-node columns keep separate rows; labels no longer introduce arbitrary
-  // output elbows simply because the preceding column contains fewer gates.
-  for (const layer of sortedLayers) {
-    const column = nodes.filter(n => n.layer === layer && n.kind === "gate");
-    if (column.length !== 1) continue;
-    const node = column[0]!;
-    const gate = ast.gates.find(g => g.id === node.id)!;
-    const drivers = gate.inputs.map(id => nodeInfo.get(id.replace(/^~/,""))).filter(n => n?.geometry);
-    if (drivers.length) node.y = drivers.reduce((sum,n) => sum+n!.y+n!.geometry!.outputPins[0]!.y,0)/drivers.length-node.geometry!.outputPins[0]!.y;
+  // Frames are fixed before routing so that wires can keep out of the titles.
+  const modules: LogicLayoutModule[] = [];
+  for (const { id, label } of ast.modules ?? []) {
+    const block = blockOfModule.get(id);
+    if (!block) continue;
+    const members = block.members.map(member => nodeInfo.get(member)!);
+    const left = Math.min(...members.map(n => n.x)), right = Math.max(...members.map(n => n.x + n.geometry!.width));
+    const upper = Math.min(...members.map(n => n.y)), lower = Math.max(...members.map(n => n.y + n.geometry!.height));
+    const side = frameSide(label, right - left);
+    modules.push({ id, label, x: left - side, y: upper - MODULE_TOP, width: right - left + 2 * side, height: lower - upper + MODULE_TOP + MODULE_BOTTOM });
   }
-  for (const output of portOutputs) {
-    const source = nodeInfo.get(output.source), target = nodeInfo.get(output.termId)!;
-    if (source?.geometry) target.y = source.y+source.geometry.outputPins[0]!.y-PORT_H/2;
-  }
-  let outputBottom = -Infinity;
-  for (const output of nodes.filter(n=>n.kind==="output").sort((a,b)=>a.y-b.y)) {
-    output.y=Math.max(output.y,outputBottom);outputBottom=output.y+PORT_H+10;
-  }
-  let bypassY = Math.max(...nodes.filter(n=>n.geometry).map(n=>n.y+n.geometry!.height+48),40);
+
   // Placement and wiring must resolve the same physical terminal. An invalid
   // geometry is a layout error, never permission to omit an authored edge.
   const terminal = (id: string, index: number) => {
@@ -246,18 +272,11 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
     if (!target || !pin) throw new Error(`Missing input ${index + 1} on logic gate "${id}"`);
     return { target, pin };
   };
-  let inputBottom = 0;
-  for (const input of ast.inputs) {
-    const consumers = ast.gates.filter(g=>g.inputs.some(id=>id.replace(/^~/,"")===input.id))
-      .sort((a,b)=>(layerOf.get(a.id)??0)-(layerOf.get(b.id)??0));
-    const first = consumers[0], node = nodeInfo.get(input.id);
-    if (!first) continue;
-    if (!node) throw new Error(`Missing logic input "${input.id}"`);
-    const { target, pin } = terminal(first.id, first.inputs.findIndex(id => id.replace(/^~/, "") === input.id));
-    const center = target.layer>1 ? (bypassY+=24) : target.y+pin.y;
-    node.y = Math.max(center,inputBottom)-PORT_H/2;
-    inputBottom = node.y+PORT_H/2+14;
-  }
+
+  portOutputs.forEach((o, i) => add({
+    id: o.termId, kind: "output", x: columnX[outputLayer]!, y: rows[firstOutput + i]! - PORT_H / 2, layer: outputLayer,
+    label: o.label, isActiveLow: o.isActiveLow,
+  }));
 
   // Wires
   const wires: LogicLayoutWire[] = [];
@@ -314,42 +333,14 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
     });
   }
 
-  const degradation = routeLogicWires(nodes, wires);
+  const corridors = new Map([...corridorItem].map(([id, { first, item }]) =>
+    [id, { x: columnX[first]! - STUB, y: rows[item]! }]));
+  const degradation = routeLogicWires(nodes, wires, modules, corridors);
+  settleFrames(modules, wires);
 
-  // Module bounding boxes (dashed enclosure for sub-circuits)
-  const modules: LogicLayoutModule[] = [];
-  if (ast.modules && ast.modules.length > 0) {
-    const PAD = 24;
-    for (const mod of ast.modules) {
-      const memberIds = new Set(
-        ast.gates.filter((g) => g.moduleId === mod.id).map((g) => g.id)
-      );
-      if (memberIds.size === 0) continue;
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const n of nodes) {
-        if (!memberIds.has(n.id)) continue;
-        const w = n.geometry?.width ?? 60;
-        const h = (n.geometry?.height ?? 60) + 20;
-        if (n.x < minX) minX = n.x;
-        if (n.y < minY) minY = n.y;
-        if (n.x + w > maxX) maxX = n.x + w;
-        if (n.y + h > maxY) maxY = n.y + h;
-      }
-      if (!isFinite(minX)) continue;
-      modules.push({
-        id: mod.id,
-        label: mod.label,
-        x: minX - PAD,
-        y: minY - PAD - 4,
-        width: maxX - minX + PAD * 2,
-        height: maxY - minY + PAD * 2 + 4,
-      });
-    }
-  }
-
-  const points = wires.flatMap(w => [...w.path.matchAll(/[ML] ([\d.-]+),([\d.-]+)/g)].map(m => ({ x: +m[1]!, y: +m[2]! })));
+  const points = wires.flatMap(w => pathPoints(w.path));
   const shiftX = Math.max(0, 12 - Math.min(12, ...points.map(p => p.x)));
-  const shiftY = 24 - Math.min(maxColH + 40, ...nodes.map(n => n.y), ...modules.map(m => m.y), ...points.map(p => p.y));
+  const shiftY = 24 - Math.min(...nodes.map(n => n.y), ...modules.map(m => m.y), ...points.map(p => p.y));
   if (shiftX || shiftY) {
     for (const node of nodes) { node.x += shiftX; node.y += shiftY; }
     for (const module of modules) { module.x += shiftX; module.y += shiftY; }
@@ -358,5 +349,5 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
       wire.path = wire.path.replace(/([ML]) ([\d.-]+),([\d.-]+)/g, (_, command, x, y) => `${command} ${+x + shiftX},${+y + shiftY}`);
     }
   }
-  return { degradation, width: Math.max(totalW, ...points.map(p => p.x + 12)) + shiftX, height: Math.max(...nodes.map(n=>n.y+(n.geometry?.height??PORT_H)+30), ...modules.map(m=>m.y+m.height+12), ...points.map(p => p.y + shiftY + 12)), nodes, wires, modules };
+  return { degradation, width: Math.ceil(Math.max(totalW, ...points.map(p => p.x + 12)) + shiftX), height: Math.ceil(Math.max(...nodes.map(n=>n.y+(n.geometry?.height??PORT_H)+30), ...modules.map(m=>m.y+m.height+12), ...points.map(p => p.y + shiftY + 12))), nodes, wires, modules };
 }

@@ -162,17 +162,12 @@ function renderGateBody(
   }
   for (const pin of g.outputPins) {
     if (pin.label) {
-      out.push(
-        text(
-          {
-            x: pin.x - 6,
-            y: pin.y + 3,
-            class: "schematex-logic-pin-label",
-            "text-anchor": "end",
-          },
-          pin.label
-        )
-      );
+      // Centred, so the bar sits over the letter whatever the font's width.
+      const x = pin.x - 10;
+      out.push(text({ x, y: pin.y + 3, class: "schematex-logic-pin-label", "text-anchor": "middle" }, pin.label));
+      if (pin.overline) {
+        out.push(el("line", { x1: x - 3.5, y1: pin.y - 6, x2: x + 3.5, y2: pin.y - 6, class: "schematex-logic-pin-overline" }));
+      }
     }
   }
 
@@ -357,6 +352,7 @@ export function renderLogic(ast: LogicGateAST, config?: RenderConfig, layout = l
 .schematex-logic-junction { fill: ${t.strokeHeavy}; }
 .schematex-logic-port-label { font: 13px system-ui, sans-serif; fill: ${t.text}; }
 .schematex-logic-pin-label { font: 9px sans-serif; fill: ${t.stroke}; }
+.schematex-logic-pin-overline { stroke: ${t.stroke}; stroke-width: 1; }
 .schematex-logic-gate-type { font: 10px sans-serif; fill: ${t.textMuted}; }
 .schematex-logic-gate-iec-label { font: bold 13px sans-serif; fill: ${t.text}; }
 .schematex-logic-title { font: 700 16px sans-serif; fill: ${t.text}; }
@@ -396,8 +392,9 @@ export function renderLogic(ast: LogicGateAST, config?: RenderConfig, layout = l
       group(
         { transform: `translate(0, ${ast.title ? 20 : 0})` },
         [
-          group({ class: "schematex-logic-modules" }, moduleSvgs),
           group({ class: "schematex-logic-wires" }, wireSvgs),
+          // Above the wires: their crossing halos would erase the borders.
+          group({ class: "schematex-logic-modules" }, moduleSvgs),
           group({ class: "schematex-logic-junctions" }, junctions),
           group({ class: "schematex-logic-gates" }, gateSvgs),
           group({ class: "schematex-logic-input-bubbles" }, inputBubbles),

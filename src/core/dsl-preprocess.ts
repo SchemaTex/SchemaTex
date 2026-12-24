@@ -1,4 +1,7 @@
 import { QUOTE_PAIRS } from "./quotes";
+import { findFirstQuotedRange } from "./source-range";
+import type { DiagramType } from "./types";
+
 /**
  * DSL preprocessing shared across all diagram parsers.
  *
@@ -20,14 +23,16 @@ import { QUOTE_PAIRS } from "./quotes";
  *            ...
  *
  *      We strip the block before the parser runs and return the parsed
- *      keys as a metadata bag. Parsers that already accept an inline title
- *      (`flowchart TD "..."`, `genogram "..."`) can merge the frontmatter
- *      title in if no inline one was provided.
+ *      keys as a metadata bag. {@link placeFrontmatterTitle} then writes the
+ *      title where the diagram's own grammar expects one, unless the diagram
+ *      already names itself.
  *
  *   3. **Comments** — different parsers historically supported different
  *      comment markers (`#`, `//`, Mermaid's `%%`). {@link stripLineComment}
  *      strips all three, respecting double-quoted regions so URLs with `//`
  *      and CSS-style values containing `#` don't get truncated.
+ *      {@link commentLineRanges} finds lines that are nothing but a `//` or
+ *      `#` comment, which every diagram accepts.
  *
  * These helpers are intentionally narrow: they only do what every parser
  * needs. Diagram-specific lexing stays in each parser.
@@ -318,6 +323,105 @@ export function stripComments(
     .split("\n")
     .map((line) => stripLineComment(line, markers))
     .join("\n");
+}
+
+/**
+ * Where a line that starts with `# ` is content instead of a comment: mindmap
+ * headings anywhere, UML protected members inside a class body.
+ */
+const HASH_LINE_CONTENT: Partial<Record<DiagramType, "always" | "inside-braces">> = {
+  mindmap: "always",
+  umlclass: "inside-braces",
+};
+
+/**
+ * Lines that hold only a `//` or `#` comment. `#` counts when whitespace or the
+ * end of the line follows, so `#ff0000` and `#id` are never touched, and only
+ * once the diagram type is known. Trailing comments stay with each grammar.
+ * Lines inside a multi-line quoted label are content.
+ */
+export function commentLineRanges(text: string, type?: DiagramType): DslRemovalRange[] {
+  const hashContent = type && HASH_LINE_CONTENT[type];
+  const ranges: DslRemovalRange[] = [];
+  let quoted = false, depth = 0, start = 0;
+  for (const line of text.split("\n")) {
+    const hash = type !== undefined && hashContent !== "always" && !(hashContent && depth > 0);
+    if (!quoted && (/^\s*\/\//.test(line) || (hash && /^\s*#+(?:\s|$)/.test(line)))) {
+      ranges.push({ start, end: start + line.length });
+    } else {
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (quoted && ch === "\\") i++;
+        else if (ch === '"') quoted = !quoted;
+        else if (!quoted && ch === "{") depth++;
+        else if (!quoted && ch === "}") depth = Math.max(0, depth - 1);
+      }
+    }
+    start += line.length + 1;
+  }
+  return ranges;
+}
+
+/** Grammars that name the diagram on a `title:` line instead of the header. */
+const TITLE_LINE_TYPES: ReadonlySet<DiagramType> = new Set<DiagramType>(["breadboard", "erd", "bpmn", "prisma"]);
+
+export interface TitleEdit {
+  start: number;
+  end: number;
+  text: string;
+  /** Where the title itself sits inside `text`. */
+  title?: DslRemovalRange;
+}
+
+/**
+ * Edits that write a frontmatter title into `text` in the diagram's own syntax,
+ * last one first. Empty when the diagram already has a title. Expects comments
+ * to be blanked. The number of lines never changes, so diagnostics keep
+ * pointing at the authored line.
+ */
+export function placeFrontmatterTitle(text: string, title: string, type: DiagramType): TitleEdit[] {
+  let offset = 0;
+  const lines = text.split("\n").map(raw => {
+    const start = offset;
+    offset += raw.length + 1;
+    return { start, text: raw.trimEnd(), end: start + raw.trimEnd().length };
+  });
+  const isContent = (line: string) => line.trim() !== "" && !line.trim().startsWith("%%");
+  const at = lines.findIndex(line => isContent(line.text));
+  const header = lines[at];
+  if (!header) return [];
+  const token = `"${title.replace(/"/g, '\\"')}"`;
+  const insert = (position: number, before: string, value: string, after = ""): TitleEdit => ({
+    start: position, end: position, text: before + value + after,
+    title: { start: before.length, end: before.length + value.length },
+  });
+
+  if (type === "mindmap") {
+    // The central topic is the title, so an authored one always wins.
+    const topics = lines.filter(line => isContent(line.text) && line.text.trim().toLowerCase() !== "mindmap");
+    const blank = lines[at - 1];
+    if (!blank || !topics.length || topics.some(line => !/^\s*(?:[-*+]|#{2,})\s/.test(line.text))) return [];
+    return [insert(blank.start, "# ", title)];
+  }
+
+  if (TITLE_LINE_TYPES.has(type)) {
+    if (lines.some(line => /^\s*title\s*:/i.test(line.text))) return [];
+    // Reuse a blank line beside the header; the frontmatter always left some.
+    const spare = [at - 1, at + 1].find(i => lines[i]?.text === "");
+    const edits = [insert(header.end, "\n", `title: ${token}`)];
+    edits[0]!.title = { start: 8, end: 8 + token.length };
+    if (spare !== undefined && spare + 1 < lines.length) {
+      const removal = { start: lines[spare]!.start, end: lines[spare + 1]!.start, text: "" };
+      if (spare < at) edits.push(removal); else edits.unshift(removal);
+    }
+    return edits;
+  }
+
+  // An authored title, or statements on the header line that it would corrupt.
+  if (findFirstQuotedRange(header.text) || header.text.includes(";")) return [];
+  // Ahead of a trailing comment and of the brace that opens the body.
+  const position = header.start + header.text.replace(/\s(?:#|\/\/)\s.*$/, "").replace(/\s*\{?\s*$/, "").length;
+  return [insert(position, " ", token)];
 }
 
 /** Returns true if the trimmed line is blank or a pure comment. */
