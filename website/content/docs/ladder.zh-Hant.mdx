@@ -133,6 +133,8 @@ rung 2 "Reset on stop or fault":
 
 ```
 TON(timer_tag, PT=5000)
+TON(timer_tag, PT=T#5s)
+TON(timer_tag, RunCmd, T#5s)
 ```
 
 計時器標籤儲存已過時間。計時器的 `Q` 位元（完成輸出）可透過下游接點中的標籤名稱存取。
@@ -254,12 +256,12 @@ rung 1 "Start from either local or remote":
 |---|---|---|
 | `rung 1`（無冒號） | 正確解析 | 末尾冒號可省略 |
 | `ONF(TAG)` | `LadderParseError: unknown element type "ONF"` | 下降緣接點是 `OSF`，不是 `ONF` |
-| `parallel:` 中沒有 `branch:` | 空的並聯區塊——階沒有元素 | 在 `parallel:` 內加上至少一個 `branch:` |
+| `parallel:` 中沒有 `branch:` | 正確解析：每一行自成一個分支 | 一個分支包含多個元素時使用 `branch:` |
 | `branch:` 在 `parallel:` 之前 | `LadderParseError: branch: without parallel:` | 始終先開啟 `parallel:` |
 | `OTE()`——無標籤 | `LadderParseError: element missing tag` | 標籤是必填的：`OTE(MY_TAG)` |
 | `var StartBtn: bool`（變數宣告） | `LadderParseError: invalid element syntax` | 沒有變數宣告——直接使用標籤 |
 | 空階（`rung N:` 之後沒有元素） | `LadderParseError: Rung N: empty rung` | 每階至少加一個元素 |
-| `TON(T1, T#5s)` | `LadderParseError: invalid element syntax`（T# 不是有效數字） | 使用毫秒整數：`TON(T1, PT=5000)` |
+| `TON(T1, T#5s)` | 正確解析 | 等同於 `TON(T1, PT=T#5s)`，或以毫秒書寫的 `TON(T1, PT=5000)` |
 
 ---
 
@@ -294,6 +296,8 @@ fb-type       = "TON" | "TOFF" | "TP"
 arg           = quoted-string             // positional (address)
               | key "=" quoted-string     // keyword (e.g. name="…")
               | key "=" number            // keyword (e.g. PT=5000)
+              | key "=" duration          // PT=T#5s, PT=500ms
+              | operand                   // TON(T1, RunCmd, T#5s)
 
 parallel-block = INDENT≥2 "parallel:" NEWLINE
                    ( INDENT branch-block )+

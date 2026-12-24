@@ -1,0 +1,19 @@
+{
+  "id": "synth-blockdiagram-dual-nested-feedback",
+  "type": "blockdiagram",
+  "title": "Cascaded Servo Motor Position & Velocity Control Loop",
+  "goal": "Tests nested dual feedback loops with two summing junctions and feedforward path: feedback branches route externally below without crossing forward blocks or overlapping labels.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "Zero overlapping labels/wires/blocks; clean proportions and readable text."
+    }
+  ]
+}

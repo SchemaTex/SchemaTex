@@ -133,6 +133,8 @@ rung 2 "Reset on stop or fault":
 
 ```
 TON(timer_tag, PT=5000)
+TON(timer_tag, PT=T#5s)
+TON(timer_tag, RunCmd, T#5s)
 ```
 
 定时器标签存储已过去的时间。定时器的 `Q` 位（完成输出）通过下游接点的标签名访问。
@@ -254,12 +256,12 @@ rung 1 "Start from either local or remote":
 |---|---|---|
 | `rung 1`（无冒号） | 正确解析 | 末尾冒号可省略 |
 | `ONF(TAG)` | `LadderParseError: unknown element type "ONF"` | 下降沿接点是 `OSF`，不是 `ONF` |
-| `parallel:` 内没有 `branch:` | 空并联块——梯级无元素 | 在 `parallel:` 内添加至少一个 `branch:` |
+| `parallel:` 内没有 `branch:` | 正确解析：每一行自成一个分支 | 一个分支包含多个元素时使用 `branch:` |
 | `branch:` 在 `parallel:` 之前 | `LadderParseError: branch: without parallel:` | 始终先打开 `parallel:` |
 | `OTE()`（无标签） | `LadderParseError: element missing tag` | 标签必填：`OTE(MY_TAG)` |
 | `var StartBtn: bool`（变量声明） | `LadderParseError: invalid element syntax` | 不支持变量声明——直接使用标签 |
 | 空梯级（`rung N:` 后无元素） | `LadderParseError: Rung N: empty rung` | 为每个梯级添加至少一个元素 |
-| `TON(T1, T#5s)` | `LadderParseError: invalid element syntax`（T# 不是有效数字） | 使用毫秒整数：`TON(T1, PT=5000)` |
+| `TON(T1, T#5s)` | 正确解析 | 等同于 `TON(T1, PT=T#5s)`，或以毫秒书写的 `TON(T1, PT=5000)` |
 
 ---
 
@@ -294,6 +296,8 @@ fb-type       = "TON" | "TOFF" | "TP"
 arg           = quoted-string             // positional (address)
               | key "=" quoted-string     // keyword (e.g. name="…")
               | key "=" number            // keyword (e.g. PT=5000)
+              | key "=" duration          // PT=T#5s, PT=500ms
+              | operand                   // TON(T1, RunCmd, T#5s)
 
 parallel-block = INDENT≥2 "parallel:" NEWLINE
                    ( INDENT branch-block )+

@@ -1,0 +1,19 @@
+{
+  "id": "synth-blockdiagram-18block-microgrid-scale",
+  "type": "blockdiagram",
+  "title": "18-Block Smart Microgrid Energy Management System",
+  "goal": "Tests 2x scale-up with 18 blocks, parallel generation/storage inputs, DC/AC conversion stages, protection, and supervisory feedback loops with balanced aspect ratio and zero crossings.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "Zero overlapping labels/wires/blocks; clean proportions and readable text."
+    }
+  ]
+}

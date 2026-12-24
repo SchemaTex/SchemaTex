@@ -1,0 +1,20 @@
+{
+  "id": "synth-sld-hospital-3tier-redundant",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "Hospital 3-Tier Critical Power System",
+  "goal": "Tests 2x scale-up with 3 voltage/redundancy tiers (11 kV dual incomers, 400V normal/essential buses, dual generators, dual ATS, UPS, and 8 outgoing clinical feeders).",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

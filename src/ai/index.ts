@@ -16,6 +16,8 @@ export {
   inspectDiagram,
   applyDiagramEdits,
   type DiagramListItem,
+  type CompactDiagramListItem,
+  type ListDiagramsOptions,
   type GetSyntaxOptions,
   type GetSyntaxResult,
   type GetExamplesResult,
@@ -57,7 +59,7 @@ export {
   type PromptContext,
 } from "./prompt-context";
 
-export type { Example, GetExamplesOptions } from "./examples";
+export type { CompactExample, Example, GetExamplesOptions } from "./examples";
 export { getExampleBySlug } from "./examples";
 export type { GenerationProfile } from "./profiles";
 export type { SyntaxDetail, SyntaxDoc } from "./syntax";

@@ -1,0 +1,20 @@
+{
+  "id": "synth-sld-12feeder-mcc",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "400V Industrial MCC — 12 Outgoing Feeders",
+  "goal": "Renders a wide 12-feeder motor control centre with compact aspect ratio (wrapped or segmented bus), zero overlapping labels, and every declared feeder visible.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

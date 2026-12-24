@@ -66,6 +66,17 @@ export function lintSLDAst(ast: SLDAST): SchematexDiagnostic[] {
     });
   }
 
+  for (const link of ast.connections) {
+    if (link.from !== link.to) continue;
+    out.push({
+      severity: "warning",
+      code: "SLD_SELF_CONNECTION",
+      message: `connection "${link.from} -> ${link.to}" joins a device to itself and has no conductor to draw`,
+      hint: "Name the other device this conductor runs to, or remove the line.",
+      fatal: false,
+    });
+  }
+
   if (!isIecFamily(ast.standard)) return out;
 
   const stdName = ast.standard === "abnt" ? "ABNT NBR 5410" : ast.standard === "as-nzs" ? "AS/NZS 3000" : "IEC 60617";

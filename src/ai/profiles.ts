@@ -61,12 +61,12 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
       "  john -conflict- mary",
     ],
     prefer: [
-      "Declare every individual (`id [sex, year, attrs]`) before any couple or emotional line that references them.",
+      "Declare every individual (`id [sex, year, attrs]`) before any couple or emotional line that references them. Among themselves people and families may come in any order, children before parents included.",
       "Use couple operators `--` (married), `~/~` (cohabiting-ended), `~x~` (divorced), `-/-` (separated), `==` (consanguineous), `~` (cohabiting) on their own line; indent children beneath.",
       "Annotate conditions as `conditions: name(fill, #color) + name2(fill2)`, e.g. `conditions: diabetes(half-left, #ff9800) + cancer(quad-tr, #9c27b0)`.",
       "Mark the identified patient with the `index` attribute so the concentric double-border is drawn.",
       'Use `helper [other, label: "Counsellor", external: true]` for an outside support contact, then connect them with an emotional line such as `helper -close- alice`. Contacts with only emotional ties sit beside directly connected family members; actual family relationships take precedence.',
-      "Describe people and relationships; the engine chooses coordinates, spacing and emotional routes.",
+      "Describe people and relationships; the engine packs the generations and chooses coordinates, spacing and emotional routes. When editing a chart that ends in an `@overrides` block, keep its `pin` lines: those people were placed by hand.",
     ],
     avoid: [
       "Don't use pedigree genetic-status tokens (`affected`, `carrier`, `proband`) in a genogram — use `conditions:` fill patterns instead.",
@@ -330,9 +330,11 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
       'Declare blocks `ID = block("label") [role: …]`, junctions `ID = sum(+a, -b)`, and signals `ID = signal("label")`, then wire ids with directed `->` (chainable: `a -> b -> c`).',
       "Model feedback through an explicit `sum(+ref, -fb)` — the signs are visual (+ enters, − subtracts), not computed; send a long return path over the top with `[route: above]` on the sensor block.",
       'Roles for styling: controller, plant, sensor, actuator, reference, disturbance, generic. The reserved ids `in` and `out` render as boundary ports when they are not explicitly declared as blocks; annotate an edge with `["label"]`.',
-      "Use explicit `\\n` breaks inside long hardware labels. Node bounds are measured before layered placement, so fan-out peers receive separate rows.",
+      "Use explicit `\\n` breaks inside long hardware labels.",
+      "Write a long chain as one chain. The engine folds it into left-to-right rows and routes wires around blocks.",
     ],
     avoid: [
+      "Don't split a chain, reorder lines or add dummy blocks to shape the layout.",
       "Don't reference a bare undeclared id on a `->` line — it is a hard error. Declare the block first, or use the intentional `[ID]` shorthand.",
       "Avoid drawing feedback as a bare reverse arrow with no junction; route it into a `sum(...)` so the loop reads correctly.",
       'Don\'t quote ids; quotes belong only inside `block("…")` / `signal("…")` labels and edge `["…"]` labels.',
@@ -340,6 +342,7 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
     repair: [
       "'Invalid connection: <line>' -> a `->` line needs an id on both sides (e.g. `err -> C`); `C ->` or `-> C` alone is rejected.",
       "'undeclared endpoint' -> declare the missing `ID = block(\"…\")`; use `[ID]` only when an id-as-label shorthand is intentional. Reserved `in`/`out` remain boundary ports.",
+      "'blockdiagram/unconnected-element' -> connect the named element with `->` or delete its declaration; until then it is drawn in a tray below the diagram.",
       "'unrecognized statement' -> repair the exact source line; the parser never drops an unknown declaration and returns clean success.",
     ],
   },
@@ -348,7 +351,7 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
     header: 'ladder "Title"',
     mode: "rungs with IEC 61131-3 contacts / coils / function blocks; OR branches via parallel:/branch:",
     keywords:
-      'rung N ["comment"]: · contacts XIC XIO ONS OSF · coils OTE OTL OTU OTN · reset instruction RES · function blocks TON TOFF TP CTU CTD CTUD ADD SUB MUL DIV MOV EQU NEQ GRT LES GEQ LEQ · parallel: branch: (OR branch block) · element syntax ELEM(tag [, address] [, name="…"])',
+      'rung N ["comment"]: · contacts XIC XIO ONS OSF · coils OTE OTL OTU OTN · reset instruction RES · function blocks TON TOFF TP CTU CTD CTUD ADD SUB MUL DIV MOV EQU NEQ GRT LES GEQ LEQ · parallel: branch: (OR block, nestable) · contacts/coils ELEM(tag [, "address"] [, name="…"]) · blocks ELEM(tag [, operand…] [, KEY=value…] [, name="…"]) with keys PT PV IN1 IN2 · durations T#5s T#1h30m 500ms or plain milliseconds',
     forms: [
       'ladder "Motor Start/Stop"',
       'rung 1 "Seal-in circuit":',
@@ -361,10 +364,13 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
       '  OTE(MOTOR_CMD, "OUT 2.0", name="Motor Command")',
     ],
     prefer: [
-      "Use uppercase element names: contacts `XIC` `XIO` `ONS` `OSF`; coils `OTE` `OTL` `OTU` `OTN`; reset instruction `RES`; function blocks `TON` `TOFF` `TP` `CTU` `CTD` `CTUD` `ADD` `SUB` `MUL` `DIV` `MOV` `EQU` `NEQ` `GRT` `LES` `GEQ` `LEQ`.",
+      "Use uppercase element names from the vocabulary.",
+      "Write block arguments by key, `TON(T1, PT=T#5s)`, `CTU(C1, PV=10)`, or by position, `TON(T1, Run, T#5s)`.",
+      "On a block, `name=` is its caption or formula: `ADD(Total, name=\"Total := Total + 1\")`.",
       "Keep the tag as the first argument in parentheses; optional address (second positional) and `name=` follow: `XIC(START_PB, \"IN 1.0\", name=\"Start Button\")`.",
       "`OTL`/`OTU` draw Allen-Bradley L/U coils; `ONS`/`RES` draw bracketed inline instructions; timer/counter blocks have a ruled header.",
-      "Model parallel contacts (OR logic) with an indented `parallel:` block containing two or more `branch:` sub-blocks.",
+      "Model OR logic with an indented `parallel:` block holding two or more `branch:` sub-blocks; a branch may hold its own `parallel:`.",
+      "Write rung elements in logic order, outputs last. The engine right-aligns outputs and wraps long rung comments.",
     ],
     avoid: [
       "Don't invent element types — an unrecognised name throws `unknown element type` and halts the parse; use only the canonical list.",
@@ -399,7 +405,7 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
       "CB1 -> L1",
     ],
     prefer: [
-      "Declare every node as `id = nodeType [attrs]` before any `->` connection references it.",
+      "Declare every node as `id = nodeType [attrs]`. Line order does not matter: the engine lays out several buses, bus ties, ring mains and parallel sources from the connections alone.",
       "Use one `from -> to` edge per line — SLD does not support chained arrows like `a -> b -> c`.",
       "Annotate nodes with `[label: \"…\", rating: \"…\", voltage: \"…\"]`; for IEC residential boards use `consumer_unit`, `rcd`, breaker `curve`/`icn`, RCD `rcd_type`/`sensitivity`, and edge `cable_csa`/`cable_insulation`.",
     ],
@@ -409,7 +415,8 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
       "Avoid using `symbols iec` with ANSI-only devices (`recloser`, `sectionalizer`, `watthour_meter`) — they have no IEC symbol and render with a warning.",
     ],
     repair: [
-      "'Connection references unknown node' -> declare the node with `id = nodeType` before the `->` line that names it.",
+      "'Connection references unknown node' -> declare the node with `id = nodeType`.",
+      "'SLD_SELF_CONNECTION' -> name the other device the conductor runs to, or delete the `A -> A` line.",
       "'Duplicate node id' -> each id must appear on exactly one `id = nodeType` line; rename the second occurrence.",
       "'Cannot parse line' -> every non-blank line must be the `sld` header, a node declaration (`id = type [attrs]`), or a connection (`id -> id [attrs]`).",
       "'unrecognised type' -> replace it with a catalog type or alias. Do not map a PV inverter to `vfd`; use a labeled generic `load` until a dedicated static-converter symbol is available.",
@@ -783,6 +790,7 @@ const PROFILES: Record<DiagramType, GenerationProfile> = {
       "Declare `equip` first, then `line` connections, then `inst` bubbles. Use ISA tag conventions (`FT-101` flow transmitter, `FIC-101` flow indicating controller).",
       "Use the indented `measures LINE_OR_EQUIP` and `controls EQUIP` continuations under an `inst` to declare loop membership.",
       "Use canonical `[type: …]` signal types: `electric` for transmitter->controller and motor/solenoid actuators; `pneumatic` for diaphragm/piston actuators; `software` for DCS/PLC bus.",
+      "Write the whole process train on one sheet. The engine wraps long trains into rows and routes pipes and signals around equipment; `theme: dark` is a render option, not DSL.",
       "Name filter service anchors explicitly: `.backwash` for the wash connection and `.drain` for the bottom drain. A misspelled explicit port produces `PID_UNKNOWN_PORT` instead of being silently trusted.",
     ],
     avoid: [

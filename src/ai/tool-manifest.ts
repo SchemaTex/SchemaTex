@@ -10,18 +10,27 @@ export const SCHEMATEX_TOOL_DEFINITIONS = {
   listDiagrams: {
     name: "listDiagrams",
     title: "List Schematex diagrams",
-    description: "List every Schematex diagram type with selection guidance, standards, aliases, and canvas-editing capabilities. Call this first when the best diagram type is not already known.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    description: "Find the diagram type for a request. Pass `query` when you know the domain (\"electrical\", \"family\", \"plc\") to get only the closest matches. Omit it to browse all types, or if a query returns [].",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string" },
+        cluster: { type: "string", description: "A `cluster` value from a result." },
+        detail: { type: "string", enum: ["compact", "full"], description: "full adds when-to-use notes." },
+      },
+      additionalProperties: false,
+    },
   },
   getSyntax: {
     name: "getSyntax",
     title: "Get diagram syntax",
-    description: "Return syntax for one diagram type. The default canonical detail is the compact generation path; request reference detail only for advanced forms or imported adapters.",
+    description: "Get the syntax card for a diagram type. Call before writing DSL; `examples: 1` adds a worked example.",
     inputSchema: {
       type: "object",
       properties: {
-        type: { type: "string", description: "Diagram type id from listDiagrams." },
-        detail: { type: "string", enum: ["canonical", "reference"], description: "Defaults to canonical." },
+        type: { type: "string" },
+        detail: { type: "string", enum: ["canonical", "reference"], description: "reference is the long manual, for forms the card lacks." },
+        examples: { type: "integer", minimum: 0, maximum: 3 },
       },
       required: ["type"],
       additionalProperties: false,
@@ -30,12 +39,13 @@ export const SCHEMATEX_TOOL_DEFINITIONS = {
   getExamples: {
     name: "getExamples",
     title: "Get curated examples",
-    description: "Return curated real-world DSL examples for one diagram type. Use a small result as few-shot context before generating DSL.",
+    description: "Get more worked DSL examples. `query` puts the closest scenario first, e.g. \"solar backup\".",
     inputSchema: {
       type: "object",
       properties: {
         type: { type: "string" },
-        limit: { type: "integer", minimum: 1, maximum: 10 },
+        query: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 10, default: 2 },
         preferFeatured: { type: "boolean" },
         maxComplexity: { type: "integer", minimum: 1, maximum: 5 },
       },
@@ -46,7 +56,7 @@ export const SCHEMATEX_TOOL_DEFINITIONS = {
   validateDsl: {
     name: "validateDsl",
     title: "Validate Schematex DSL",
-    description: "Validate DSL and return structured line, column, message, and repair hints. Call before returning generated DSL and self-correct invalid output.",
+    description: "Check DSL before returning it. Reports line and repair hint; fix and repeat until ok.",
     inputSchema: {
       type: "object",
       properties: { type: { type: "string" }, dsl: { type: "string" } },
@@ -57,13 +67,13 @@ export const SCHEMATEX_TOOL_DEFINITIONS = {
   renderDsl: {
     name: "renderDsl",
     title: "Render DSL to SVG",
-    description: "Render Schematex DSL to an SVG artifact. Use when the client needs the final diagram output; apps that render Schematex locally should return validated DSL instead.",
+    description: "Render DSL to SVG when the client needs the image. Apps that render Schematex themselves need only validated DSL.",
     inputSchema: {
       type: "object",
       properties: {
         type: { type: "string" },
         dsl: { type: "string" },
-        theme: { type: "string" },
+        theme: { type: "string", description: "default, monochrome, or dark." },
         padding: { type: "number" },
       },
       required: ["dsl"],
@@ -73,7 +83,7 @@ export const SCHEMATEX_TOOL_DEFINITIONS = {
   getDiagramCapabilities: {
     name: "getDiagramCapabilities",
     title: "Get diagram editing capabilities",
-    description: "Return the safe canvas text and position-editing model for one diagram type. Use before proposing direct manipulation or geometry changes.",
+    description: "Get which label and position edits a diagram type supports.",
     inputSchema: {
       type: "object",
       properties: { type: { type: "string" } },
@@ -84,7 +94,7 @@ export const SCHEMATEX_TOOL_DEFINITIONS = {
   inspectDiagram: {
     name: "inspectDiagram",
     title: "Inspect editable diagram items",
-    description: "Parse existing DSL and return stable editable targets, visible labels, bounds, and allowed edit modes. Source offsets are intentionally hidden from the model.",
+    description: "List the editable items in existing DSL (target keys, labels, bounds, allowed edits) and its revision.",
     inputSchema: {
       type: "object",
       properties: { type: { type: "string" }, dsl: { type: "string" } },
@@ -95,13 +105,13 @@ export const SCHEMATEX_TOOL_DEFINITIONS = {
   applyDiagramEdits: {
     name: "applyDiagramEdits",
     title: "Apply atomic diagram edits",
-    description: "Apply a batch of label or position edits to an inspected diagram revision. Returns updated DSL only when every edit succeeds and the result still renders.",
+    description: "Apply label or position edits to an inspected revision, all or nothing. Returns the new DSL.",
     inputSchema: {
       type: "object",
       properties: {
         type: { type: "string" },
         dsl: { type: "string" },
-        revision: { type: "integer", minimum: 0, description: "Revision returned by inspectDiagram." },
+        revision: { type: "integer", minimum: 0, description: "From inspectDiagram." },
         edits: {
           type: "array",
           minItems: 1,
@@ -109,11 +119,11 @@ export const SCHEMATEX_TOOL_DEFINITIONS = {
           items: {
             type: "object",
             properties: {
-              target: { type: "string", description: "Scene target key returned by inspectDiagram." },
+              target: { type: "string", description: "Key from inspectDiagram." },
               op: { type: "string", enum: ["setLabel", "setPosition"] },
-              value: { type: "string", description: "Required for setLabel." },
-              x: { type: "number", description: "Required for setPosition; SVG bbox top-left x." },
-              y: { type: "number", description: "Required for setPosition; SVG bbox top-left y." },
+              value: { type: "string", description: "setLabel only." },
+              x: { type: "number", description: "setPosition only: bbox left." },
+              y: { type: "number", description: "setPosition only: bbox top." },
             },
             required: ["target", "op"],
             additionalProperties: false,

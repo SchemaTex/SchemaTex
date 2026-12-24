@@ -16,12 +16,18 @@ import {
   inspectDiagram,
   applyDiagramEdits,
   SCHEMATEX_TOOL_DEFINITIONS as definitions,
+  type DiagramCluster,
   type DiagramEdit,
 } from "schematex/ai";
 import { buildRenderDslContent } from "./render-content.js";
 
 const NAME = "schematex";
 const VERSION = "1.0.0";
+
+/** Compact JSON: indentation would add about a fifth to every response. */
+function jsonContent(value: unknown): { content: { type: "text"; text: string }[] } {
+  return { content: [{ type: "text", text: JSON.stringify(value) }] };
+}
 
 export function createSchematexMcpServer(): McpServer {
   const server = new McpServer({
@@ -34,11 +40,17 @@ export function createSchematexMcpServer(): McpServer {
     {
       title: definitions.listDiagrams.title,
       description: definitions.listDiagrams.description,
-      inputSchema: {},
+      inputSchema: {
+        query: z.string().optional(),
+        cluster: z.string().optional().describe("A `cluster` value from a result."),
+        detail: z
+          .enum(["compact", "full"])
+          .default("compact")
+          .describe("full adds when-to-use notes."),
+      },
     },
-    async () => ({
-      content: [{ type: "text", text: JSON.stringify(listDiagrams(), null, 2) }],
-    })
+    async ({ query, cluster, detail }) =>
+      jsonContent(listDiagrams({ query, cluster: cluster as DiagramCluster | undefined, detail }))
   );
 
   server.registerTool(
@@ -47,22 +59,15 @@ export function createSchematexMcpServer(): McpServer {
       title: definitions.getSyntax.title,
       description: definitions.getSyntax.description,
       inputSchema: {
-        type: z
-          .string()
-          .describe(
-            "Diagram type id from listDiagrams (e.g. 'genogram', 'sld', 'fishbone')."
-          ),
+        type: z.string(),
         detail: z
           .enum(["canonical", "reference"])
           .optional()
-          .describe(
-            "Default `canonical` is best for generation. Use `reference` for the fuller grammar/tutorial."
-          ),
+          .describe("reference is the long manual, for forms the card lacks."),
+        examples: z.number().int().min(0).max(3).optional(),
       },
     },
-    async ({ type, detail }) => ({
-      content: [{ type: "text", text: JSON.stringify(getSyntax(type, { detail }), null, 2) }],
-    })
+    async ({ type, detail, examples }) => jsonContent(getSyntax(type, { detail, examples }))
   );
 
   server.registerTool(
@@ -71,39 +76,17 @@ export function createSchematexMcpServer(): McpServer {
       title: definitions.getExamples.title,
       description: definitions.getExamples.description,
       inputSchema: {
-        type: z.string().describe("Diagram type id."),
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(10)
-          .optional()
-          .describe("Max examples to return (default 5)."),
-        preferFeatured: z
-          .boolean()
-          .optional()
-          .describe("Rank featured examples first."),
-        maxComplexity: z
-          .number()
-          .int()
-          .min(1)
-          .max(5)
-          .optional()
-          .describe("Only return examples with complexity <= this value."),
+        type: z.string(),
+        query: z.string().optional(),
+        limit: z.number().int().min(1).max(10).default(2),
+        preferFeatured: z.boolean().optional(),
+        maxComplexity: z.number().int().min(1).max(5).optional(),
       },
     },
-    async ({ type, limit, preferFeatured, maxComplexity }) => ({
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(
-            getExamples(type, { limit, preferFeatured, maxComplexity }),
-            null,
-            2
-          ),
-        },
-      ],
-    })
+    async ({ type, query, limit, preferFeatured, maxComplexity }) =>
+      jsonContent(
+        getExamples(type, { query, limit, preferFeatured, maxComplexity, detail: "compact" })
+      )
   );
 
   server.registerTool(
@@ -112,18 +95,11 @@ export function createSchematexMcpServer(): McpServer {
       title: definitions.validateDsl.title,
       description: definitions.validateDsl.description,
       inputSchema: {
-        type: z
-          .string()
-          .optional()
-          .describe(
-            "Selected diagram type. Optional for adapters/autodetect, but explicit canonical types are more robust."
-          ),
-        dsl: z.string().describe("The DSL source text to validate."),
+        type: z.string().optional(),
+        dsl: z.string(),
       },
     },
-    async ({ type, dsl }) => ({
-      content: [{ type: "text", text: JSON.stringify(validateDsl(type, dsl), null, 2) }],
-    })
+    async ({ type, dsl }) => jsonContent(validateDsl(type, dsl))
   );
 
   server.registerTool(
@@ -132,13 +108,10 @@ export function createSchematexMcpServer(): McpServer {
       title: definitions.renderDsl.title,
       description: definitions.renderDsl.description,
       inputSchema: {
-        type: z
-          .string()
-          .optional()
-          .describe("Selected diagram type. Prefer passing it once chosen."),
-        dsl: z.string().describe("The DSL source text to render."),
-        theme: z.string().optional().describe("Theme name, e.g. 'default'."),
-        padding: z.number().optional().describe("Outer padding in pixels."),
+        type: z.string().optional(),
+        dsl: z.string(),
+        theme: z.string().optional().describe("default, monochrome, or dark."),
+        padding: z.number().optional(),
       },
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- SDK's CallToolResult content is a strict discriminated union; our helper returns the same shape but typed loosely so it can be shared with the HTTP route. Trust at the boundary.
@@ -151,11 +124,9 @@ export function createSchematexMcpServer(): McpServer {
     {
       title: definitions.getDiagramCapabilities.title,
       description: definitions.getDiagramCapabilities.description,
-      inputSchema: { type: z.string().describe("Diagram type id.") },
+      inputSchema: { type: z.string() },
     },
-    async ({ type }) => ({
-      content: [{ type: "text", text: JSON.stringify(getDiagramCapabilities(type), null, 2) }],
-    })
+    async ({ type }) => jsonContent(getDiagramCapabilities(type))
   );
 
   server.registerTool(
@@ -165,12 +136,10 @@ export function createSchematexMcpServer(): McpServer {
       description: definitions.inspectDiagram.description,
       inputSchema: {
         type: z.string().optional(),
-        dsl: z.string().describe("Existing Schematex DSL source."),
+        dsl: z.string(),
       },
     },
-    async ({ type, dsl }) => ({
-      content: [{ type: "text", text: JSON.stringify(inspectDiagram(type, dsl), null, 2) }],
-    })
+    async ({ type, dsl }) => jsonContent(inspectDiagram(type, dsl))
   );
 
   server.registerTool(
@@ -181,19 +150,15 @@ export function createSchematexMcpServer(): McpServer {
       inputSchema: {
         type: z.string().optional(),
         dsl: z.string(),
-        revision: z.number().int().nonnegative(),
+        revision: z.number().int().nonnegative().describe("From inspectDiagram."),
         edits: z.array(z.discriminatedUnion("op", [
           z.object({ target: z.string(), op: z.literal("setLabel"), value: z.string() }),
           z.object({ target: z.string(), op: z.literal("setPosition"), x: z.number(), y: z.number() }),
         ])).min(1).max(50),
       },
     },
-    async ({ type, dsl, revision, edits }) => ({
-      content: [{
-        type: "text",
-        text: JSON.stringify(applyDiagramEdits(type, dsl, revision, edits as DiagramEdit[]), null, 2),
-      }],
-    })
+    async ({ type, dsl, revision, edits }) =>
+      jsonContent(applyDiagramEdits(type, dsl, revision, edits as DiagramEdit[]))
   );
 
   return server;

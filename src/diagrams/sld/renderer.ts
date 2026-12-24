@@ -13,12 +13,14 @@ import {
   type IndustrialTokens,
   type ResolvedTheme,
 } from "../../core/theme";
-import { layoutSLD, type SLDLayoutNode } from "./layout";
+import { estimateTextWidth, wrapTextToWidth } from "../../core/text-metrics";
+import { layoutSLD, type SLDLayoutNode, type SLDLayoutResult } from "./layout";
 import { renderSymbol } from "./symbols";
 
 type IT = ResolvedTheme<IndustrialTokens>;
 
 const TITLE_BASELINE_Y = 22;
+const TITLE_LINE_HEIGHT = 20;
 const TITLE_DESCENT = 4;
 const TITLE_TO_SOURCE_GAP = 12;
 
@@ -73,26 +75,38 @@ function standardBadge(standard: SLDAST["standard"]): string | undefined {
 }
 
 function renderLabels(ln: SLDLayoutNode): string[] {
+  // Captions under a symbol are centred by the viewer's own font metrics.
+  const centred = !ln.labelSide && ln.nodeType !== "bus";
   return ln.labels.map((l) =>
-    textEl({ x: l.x, y: l.y, class: l.className }, l.text),
+    textEl(
+      centred
+        ? { x: ln.x, y: l.y, class: l.className.replace("-side", "") }
+        : { x: l.x, y: l.y, class: l.className },
+      l.text,
+    ),
   );
 }
 
-export function renderSLD(ast: SLDAST, config?: RenderConfig): string {
-  const layout = layoutSLD(ast);
+export function renderSLD(ast: SLDAST, config?: RenderConfig, layout: SLDLayoutResult = layoutSLD(ast)): string {
   const t = resolveIndustrialTheme(config?.theme ?? "default");
   const sourceLabelTop = Math.min(...layout.nodes.flatMap(node => [node.topY, ...node.labels.map(l => l.y-l.fontSize)]));
+  const width = Math.ceil(layout.width);
+  const badge = standardBadge(ast.standard);
+  const badgeWidth = badge ? estimateTextWidth(badge, 10, { fontWeight: 700 }) + 24 : 0;
+  const titleLines = ast.title
+    ? wrapTextToWidth(ast.title, 16, Math.max(160, width - 40 - badgeWidth), { fontWeight: 700 })
+    : [];
   const titleOffset =
     ast.title && Number.isFinite(sourceLabelTop)
       ? Math.max(
           12,
           TITLE_BASELINE_Y +
+            (titleLines.length - 1) * TITLE_LINE_HEIGHT +
             TITLE_DESCENT +
             TITLE_TO_SOURCE_GAP -
             sourceLabelTop,
         )
       : 12;
-  const width = Math.ceil(layout.width);
   const height = Math.ceil(layout.height + titleOffset);
 
   const children: string[] = [];
@@ -104,22 +118,21 @@ export function renderSLD(ast: SLDAST, config?: RenderConfig): string {
   );
   children.push(el("style", {}, buildCss(t)));
 
-  if (ast.title) {
+  for (const [i, line] of titleLines.entries()) {
     children.push(
       textEl(
         {
           x: 20,
-          y: TITLE_BASELINE_Y,
+          y: TITLE_BASELINE_Y + i * TITLE_LINE_HEIGHT,
           class: "lt-sld-title",
           "data-sld-role": "title",
         },
-        ast.title,
+        line,
       ),
     );
   }
 
   // Standard-compliance badge (top-right), localised for the jurisdiction.
-  const badge = standardBadge(ast.standard);
   if (badge) {
     children.push(
       textEl(
@@ -148,7 +161,9 @@ export function renderSLD(ast: SLDAST, config?: RenderConfig): string {
       }),
     );
     for (const l of e.labels) {
-      inner.push(textEl({ x: l.x, y: l.y, class: "lt-sld-cable" }, l.text));
+      inner.push(textEl(l.anchor === "end"
+        ? { x: l.x + l.width, y: l.y, class: "lt-sld-cable", "text-anchor": "end" }
+        : { x: l.x, y: l.y, class: "lt-sld-cable" }, l.text));
     }
   }
 
@@ -215,7 +230,7 @@ export function renderSLD(ast: SLDAST, config?: RenderConfig): string {
       continue;
     }
     const attrs: Record<string, string> = {
-      transform: `translate(${ln.x}, ${ln.y})`,
+      transform: `translate(${ln.x}, ${ln.y})${ln.rotation ? ` rotate(${ln.rotation})` : ""}`,
       "data-type": ln.nodeType,
       "data-id": ln.node.id,
     };
@@ -228,7 +243,7 @@ export function renderSLD(ast: SLDAST, config?: RenderConfig): string {
         : ln.nodeType === "unknown"
           ? ln.node.rawType
           : (ln.node as SLDNode).deviceNumber;
-    inner.push(group(attrs, [renderSymbol(ln.nodeType, detail, ast.standard)]));
+    inner.push(group(attrs, [renderSymbol(ln.nodeType, detail, ast.standard, ln.mirrored)]));
     for (const piece of renderLabels(ln)) inner.push(piece);
   }
 

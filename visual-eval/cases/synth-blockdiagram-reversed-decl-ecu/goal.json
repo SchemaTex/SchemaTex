@@ -1,0 +1,19 @@
+{
+  "id": "synth-blockdiagram-reversed-decl-ecu",
+  "type": "blockdiagram",
+  "title": "Automotive BMS ECU Architecture (Reversed Declarations)",
+  "goal": "Tests declaration-order invariance and multi-output fan-out: outputs, actuators, and diagnostics are declared before sensors and MCU, yet layout flows cleanly left-to-right.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "Zero overlapping labels/wires/blocks; clean proportions and readable text."
+    }
+  ]
+}

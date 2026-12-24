@@ -1,0 +1,19 @@
+{
+  "id": "synth-blockdiagram-10stage-dsp-chain",
+  "type": "blockdiagram",
+  "title": "10-Stage SDR Receiver DSP Pipeline",
+  "goal": "Tests long serial pipeline wrapping: 10 sequential blocks fold cleanly into balanced rows (AR 0.5-2.5) instead of a 3500px-wide ribbon, with readable edge labels.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "Zero overlapping labels/wires/blocks; clean proportions and readable text."
+    }
+  ]
+}

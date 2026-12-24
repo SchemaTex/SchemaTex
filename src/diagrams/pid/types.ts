@@ -2,9 +2,8 @@
  * P&ID (Piping & Instrumentation Diagram) types.
  * See docs/reference/22-PID-STANDARD.md for the full ISA-5.1 / ISO 10628 spec.
  *
- * MVP scope: ~10 process-equipment types, 5 valve types, 4 instrument-bubble
- * categories, 5 line types, manual left→right placement with Manhattan routing
- * for signal lines.
+ * Equipment is placed by process topology and every pipe and signal is routed
+ * around the symbols by the shared orthogonal router.
  */
 
 export type PidDirection = "LR" | "TB";
@@ -123,10 +122,10 @@ export interface PidInstrument {
   /** Tag like "FT-101", "FIC-201" */
   tag: string;
   category: PidInstrumentCategory;
-  /** Equipment id or line id this instrument measures (optional). */
-  measures?: string;
-  /** Equipment id (a valve) this instrument controls. */
-  controls?: string;
+  /** Equipment ids or line ids this instrument measures. */
+  measures: string[];
+  /** Equipment ids (valves, pumps, …) this instrument controls. */
+  controls: string[];
   attrs: Record<string, string>;
 }
 
@@ -145,6 +144,28 @@ export interface PidAST {
 
 // ── Layout types ─────────────────────────────────────────────
 
+export interface PidPoint {
+  x: number;
+  y: number;
+}
+
+/** Axis-aligned box in canvas coordinates. */
+export interface PidBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Wrapped text block; `y` is the first baseline. */
+export interface PidLabel {
+  lines: string[];
+  x: number;
+  y: number;
+  anchor: "start" | "middle" | "end";
+  box: PidBox;
+}
+
 export interface PidLayoutEquipment {
   equip: PidEquipment;
   /** Top-left of bounding box */
@@ -156,7 +177,10 @@ export interface PidLayoutEquipment {
   cx: number;
   cy: number;
   /** Map of port-name → absolute coordinates */
-  ports: Record<string, { x: number; y: number }>;
+  ports: Record<string, PidPoint>;
+  /** Crown nozzles carry separate pipes, so their joining header is not drawn. */
+  splitCrown: boolean;
+  tag: PidLabel;
 }
 
 export interface PidLayoutInstrument {
@@ -168,21 +192,59 @@ export interface PidLayoutInstrument {
   r: number;
 }
 
+/**
+ * A line end that is not declared on this sheet (`source`, `dest`, `Feed`,
+ * `SteamHeader`). Drawn as a flag so the pipe never disappears.
+ */
+export interface PidLayoutOffPage {
+  lineId: string;
+  role: "from" | "to";
+  /** The name written in the DSL. */
+  ref: string;
+  label: string[];
+  cx: number;
+  cy: number;
+  width: number;
+  height: number;
+}
+
 export interface PidLayoutLine {
   line: PidLine;
-  /** SVG path d= */
+  /** Route in flow order, `from` first. */
+  points: PidPoint[];
+  /** SVG path d=, starting at `pathStart`. */
   path: string;
-  /** Mid-point for the line tag (if any) */
-  midX: number;
-  midY: number;
+  /**
+   * Signals sharing a bus are all drawn from the shared instrument outward, so
+   * their dashes coincide on the common run instead of filling it in.
+   */
+  pathStart: "from" | "to";
+  /** Size / service / tag annotation. Absent when nothing was authored or it cannot fit clear of the drawing. */
+  callout?: PidLabel & { boxed: boolean };
+}
+
+/** Association implied by an instrument's `measures` / `controls` clause. */
+export interface PidLayoutLink {
+  tag: string;
+  target: string;
+  kind: "tap" | "electric" | "pneumatic";
+  points: PidPoint[];
+  path: string;
 }
 
 export interface PidLayoutResult {
+  /** Canvas origin; pipes may run outside the equipment field, so it can be negative. */
+  x: number;
+  y: number;
   width: number;
   height: number;
   equipment: PidLayoutEquipment[];
   instruments: PidLayoutInstrument[];
+  offPage: PidLayoutOffPage[];
   lines: PidLayoutLine[];
+  links: PidLayoutLink[];
+  /** Points where pipes of one hydraulic node branch or merge. */
+  junctions: PidPoint[];
   title?: string;
   titleSourceRange?: import("../../core/types").SourceRange;
 }

@@ -3,8 +3,33 @@ import { estimateTextWidth } from "../../core/text-metrics";
 import { placeLabel, labelLeader, edgeLabelObstacles, type LabelBox } from "../../core/label-placement";
 import { relationshipPoints } from "./line-forms";
 
+/** Baseline distance between a person's caption lines, with clear space between them. */
+export function captionLineHeight(fontSize: number): number {
+  return Math.max(9, fontSize) * 1.25 + 4;
+}
+
 /** The same caption lines drive rendering, spacing, and canvas bounds. */
 export function individualCaptions(ind: Individual): Array<{ kind: string; text: string }> {
+  return captionParagraphs(ind).flatMap(({ kind, text }) => wrapCaption(text).map(line => ({ kind, text: line })));
+}
+
+/** Sentence-length captions would claim the room of several people, so they
+ *  break into lines of similar length. Widths are in multiples of the font size. */
+function wrapCaption(text: string): string[] {
+  const width = estimateTextWidth(text, 1);
+  const words = text.split(" ");
+  if (width <= 26 || words.length < 2) return [text];
+  const target = width / Math.ceil(width / 18);
+  const lines = [words[0]];
+  for (const word of words.slice(1)) {
+    const line = lines[lines.length - 1];
+    if (estimateTextWidth(`${line} ${word}`, 1) - estimateTextWidth(word, 1) / 2 <= target) lines[lines.length - 1] = `${line} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+function captionParagraphs(ind: Individual): Array<{ kind: string; text: string }> {
   const label = ind.label || ind.id;
   let name = label.charAt(0).toUpperCase() + label.slice(1);
   const dates = vitalDatesLine(ind);
@@ -25,7 +50,7 @@ export function individualCaptions(ind: Individual): Array<{ kind: string; text:
 export function captionGeometry(node: LayoutNode, fontSize: number) {
   const x = node.x + node.width / 2;
   return individualCaptions(node.individual).map((caption, index) => {
-    const y = node.y + node.height + 6 + fontSize + index * (Math.max(9, fontSize) + 1);
+    const y = node.y + node.height + 6 + fontSize + index * captionLineHeight(fontSize);
     const size = caption.kind === "label" ? fontSize : Math.max(9, fontSize - 1);
     const width = estimateTextWidth(caption.text, Math.max(size, fontSize));
     const box = { x: x - width / 2, y: y - Math.max(size, fontSize),

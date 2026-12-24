@@ -1,0 +1,62 @@
+sld "400V Industrial MCC — 12 Outgoing Feeders"
+GRID = utility [voltage: "11 kV", label: "Plant 11 kV Supply"]
+TX = transformer_dy [rating: "2000 kVA", voltage: "11/0.4 kV", label: "MCC Transformer"]
+INC = breaker [rating: "3200A 65kA", label: "Main ACB"]
+MTR = watthour_meter [label: "Main Power Meter"]
+MCC = bus [voltage: "400V 3Ph", label: "Main MCC Busbar 3200A"]
+CB1 = breaker [rating: "250A", label: "F1"]
+CB2 = breaker [rating: "250A", label: "F2"]
+CB3 = breaker [rating: "160A", label: "F3"]
+CB4 = breaker [rating: "160A", label: "F4"]
+CB5 = breaker [rating: "125A", label: "F5"]
+CB6 = breaker [rating: "125A", label: "F6"]
+CB7 = breaker [rating: "100A", label: "F7"]
+CB8 = breaker [rating: "100A", label: "F8"]
+CB9 = breaker [rating: "63A", label: "F9"]
+CB10 = breaker [rating: "63A", label: "F10"]
+CB11 = breaker [rating: "400A", label: "F11"]
+CB12 = breaker [rating: "200A", label: "F12"]
+VFD1 = vfd [rating: "110 kW", label: "VFD-1"]
+VFD2 = vfd [rating: "110 kW", label: "VFD-2"]
+M1 = motor [rating: "110 kW", label: "Feed Pump A"]
+M2 = motor [rating: "110 kW", label: "Feed Pump B"]
+M3 = motor [rating: "75 kW", label: "Blower 1"]
+M4 = motor [rating: "75 kW", label: "Blower 2"]
+M5 = motor [rating: "55 kW", label: "Conveyor North"]
+M6 = motor [rating: "55 kW", label: "Conveyor South"]
+M7 = motor [rating: "37 kW", label: "Mixer 1"]
+M8 = motor [rating: "37 kW", label: "Mixer 2"]
+L9 = load [rating: "30 kW", label: "Lighting Board"]
+L10 = load [rating: "25 kW", label: "PLC & Controls"]
+CAP = capacitor_bank [rating: "300 kVAr", label: "PFC Bank"]
+HF = harmonic_filter [rating: "150 kVAr", label: "Active Filter"]
+GRID -> TX
+TX -> INC
+INC -> MTR
+MTR -> MCC
+MCC -> CB1
+CB1 -> VFD1
+VFD1 -> M1
+MCC -> CB2
+CB2 -> VFD2
+VFD2 -> M2
+MCC -> CB3
+CB3 -> M3
+MCC -> CB4
+CB4 -> M4
+MCC -> CB5
+CB5 -> M5
+MCC -> CB6
+CB6 -> M6
+MCC -> CB7
+CB7 -> M7
+MCC -> CB8
+CB8 -> M8
+MCC -> CB9
+CB9 -> L9
+MCC -> CB10
+CB10 -> L10
+MCC -> CB11
+CB11 -> CAP
+MCC -> CB12
+CB12 -> HF

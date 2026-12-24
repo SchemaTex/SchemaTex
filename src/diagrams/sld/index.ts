@@ -2,7 +2,9 @@ import type { DiagramPlugin } from "../../core/types";
 import { firstContentLine } from "../../core/dsl-preprocess";
 import { parseSLDDSL } from "./parser";
 import { renderSLD } from "./renderer";
-import { lintSLD } from "./lint";
+import { lintSLDAst } from "./lint";
+import { layoutSLD } from "./layout";
+import { routedPlugin } from "../../core/layout/routed-plugin";
 
 export const sld: DiagramPlugin = {
   type: "sld",
@@ -11,12 +13,7 @@ export const sld: DiagramPlugin = {
     return first.startsWith("sld");
   },
   parse: parseSLDDSL,
-  lint: lintSLD,
-
-  render(text: string, config): string {
-    const ast = parseSLDDSL(text);
-    return renderSLD(ast, config);
-  },
+  ...routedPlugin("SLD_ROUTING_DEGRADED", parseSLDDSL, lintSLDAst, layoutSLD, renderSLD),
 };
 
 export { lintSLD, lintSLDAst } from "./lint";

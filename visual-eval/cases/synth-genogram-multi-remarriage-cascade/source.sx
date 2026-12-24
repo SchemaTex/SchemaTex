@@ -1,0 +1,40 @@
+genogram "Multi-Remarriage Blended Cascade"
+  henry [male, age: 74, label: "Henry Cole"]
+  martha [female, age: 72, label: "Martha Cole"]
+  henry -- martha
+    daniel [male, age: 49, label: "Daniel Cole"]
+    rachel [female, age: 46, label: "Rachel Cole"]
+
+  frank [male, age: 76, label: "Frank Meyer"]
+  susan [female, age: 73, label: "Susan Meyer"]
+  frank -- susan
+    laura [female, age: 47, label: "Laura Meyer"]
+
+  claire [female, age: 48, label: "Claire Bennett"]
+  daniel -x- claire
+    ethan [male, age: 25, label: "Ethan Cole"]
+    chloe_c [female, age: 23, label: "Chloe Cole"]
+
+  nina [female, age: 44, label: "Nina Foster"]
+  daniel ~/~ nina
+    liam [male, age: 19, label: "Liam Cole"]
+
+  victor_m [male, age: 50, label: "Victor Grant"]
+  laura -x- victor_m
+    maya [female, age: 22, label: "Maya Grant"]
+
+  alex [male, age: 48, label: "Alex Brooks"]
+  laura ~/~ alex
+    owen [male, age: 17, label: "Owen Brooks"]
+
+  daniel -- laura
+    sophie [female, index, age: 11, label: "Sophie Cole"]
+    max [male, age: 8, label: "Max Cole"]
+
+  tom [male, age: 48, label: "Tom Price"]
+  rachel -- tom
+    zoe [female, age: 16, label: "Zoe Price"]
+
+  daniel -hostile- claire "Custody dispute"
+  sophie -close- maya
+  liam -distant-> daniel

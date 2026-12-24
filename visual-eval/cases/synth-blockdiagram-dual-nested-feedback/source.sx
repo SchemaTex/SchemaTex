@@ -1,0 +1,33 @@
+blockdiagram "Cascaded Servo Motor Position & Velocity Control"
+sp = block("Motion Profiler
+Trajectory Gen") [role: reference]
+sum_pos = sum(+, -)
+pos_ctrl = block("Position PI
+Controller Kp(s)") [role: controller]
+sum_vel = sum(+, -, +)
+vel_ctrl = block("Velocity PID
+Controller Kv(s)") [role: controller]
+ff = block("Velocity
+Feedforward") [role: generic]
+inv = block("3-Phase PWM
+Inverter") [role: actuator]
+motor = block("PMSM Servo
+Motor + Load") [role: plant]
+tacho = block("Velocity
+Estimator") [role: sensor]
+enc = block("24-bit Optical
+Encoder") [role: sensor]
+in -> sp ["Target Pos"]
+sp -> sum_pos ["θ_ref"]
+sp -> ff ["ω_ff"]
+ff -> sum_vel ["ff"]
+sum_pos -> pos_ctrl ["e_θ"]
+pos_ctrl -> sum_vel ["ω_cmd"]
+sum_vel -> vel_ctrl ["e_ω"]
+vel_ctrl -> inv ["I_q*"]
+inv -> motor ["3φ PWM"]
+motor -> out ["Shaft θ(t)"]
+motor -> tacho ["ω_m"]
+tacho -> sum_vel ["ω_fb"]
+motor -> enc ["θ_m"]
+enc -> sum_pos ["θ_fb"]

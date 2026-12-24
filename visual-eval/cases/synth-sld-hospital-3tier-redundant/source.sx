@@ -1,0 +1,59 @@
+sld "Hospital 3-Tier Redundant Power Distribution"
+G1 = utility [voltage: "11 kV", label: "Utility Feeder A"]
+G2 = utility [voltage: "11 kV", label: "Utility Feeder B"]
+MV_CB1 = breaker_vacuum [rating: "630A", label: "MV CB1"]
+MV_CB2 = breaker_vacuum [rating: "630A", label: "MV CB2"]
+MV_A = bus [voltage: "11 kV", label: "11 kV Bus A"]
+MV_B = bus [voltage: "11 kV", label: "11 kV Bus B"]
+MV_TIE = bus_tie [rating: "630A", label: "11 kV Tie"]
+TX_A = transformer_dy [rating: "1600 kVA", voltage: "11/0.4 kV", label: "TX-A"]
+TX_B = transformer_dy [rating: "1600 kVA", voltage: "11/0.4 kV", label: "TX-B"]
+LV_CB1 = breaker [rating: "2500A", label: "LV Incomer A"]
+LV_CB2 = breaker [rating: "2500A", label: "LV Incomer B"]
+LV_A = bus [voltage: "400V", label: "LV Main Bus A"]
+LV_B = bus [voltage: "400V", label: "LV Main Bus B"]
+LV_TIE = bus_tie [rating: "2500A", label: "LV Coupler"]
+DG1 = generator [rating: "1000 kVA", label: "Gen Set 1"]
+DG2 = generator [rating: "1000 kVA", label: "Gen Set 2"]
+ATS_LIFE = ats [rating: "1000A", label: "ATS Life Safety"]
+ATS_CRIT = ats [rating: "1000A", label: "ATS Critical"]
+ESS_LIFE = bus [voltage: "400V", label: "Life Safety Bus"]
+ESS_CRIT = bus [voltage: "400V", label: "Critical Care Bus"]
+UPS_ICU = ups [rating: "300 kVA", label: "ICU/OR UPS"]
+L_HVAC = motor [rating: "350 kW", label: "Chillers"]
+L_GEN = load [rating: "200 kW", label: "General Wards"]
+L_IMG = load [rating: "280 kW", label: "MRI & CT Suite"]
+L_FIRE = motor [rating: "90 kW", label: "Fire Pumps"]
+L_EMG = load [rating: "65 kW", label: "Emergency Lighting"]
+L_OR = load [rating: "180 kW", label: "Operating Theatres"]
+L_ICU = load [rating: "160 kW", label: "ICU Beds"]
+L_LAB = load [rating: "110 kW", label: "Pathology Lab"]
+G1 -> MV_CB1
+MV_CB1 -> MV_A
+G2 -> MV_CB2
+MV_CB2 -> MV_B
+MV_A -> MV_TIE
+MV_TIE -> MV_B
+MV_A -> TX_A
+TX_A -> LV_CB1
+LV_CB1 -> LV_A
+MV_B -> TX_B
+TX_B -> LV_CB2
+LV_CB2 -> LV_B
+LV_A -> LV_TIE
+LV_TIE -> LV_B
+LV_A -> L_HVAC
+LV_A -> L_GEN
+LV_B -> L_IMG
+LV_A -> ATS_LIFE
+DG1 -> ATS_LIFE
+ATS_LIFE -> ESS_LIFE
+LV_B -> ATS_CRIT
+DG2 -> ATS_CRIT
+ATS_CRIT -> ESS_CRIT
+ESS_LIFE -> L_FIRE
+ESS_LIFE -> L_EMG
+ESS_CRIT -> UPS_ICU
+UPS_ICU -> L_OR
+UPS_ICU -> L_ICU
+ESS_CRIT -> L_LAB

@@ -1,0 +1,43 @@
+genogram "Extended Bilateral Family — Reversed Order"
+  javier [male, age: 38, label: "Javier Alejandro Morales"]
+  patricia [female, age: 37, label: "Patricia Fernanda Castillo"]
+  javier -- patricia
+    valentina [female, index, age: 10, label: "Valentina Morales Castillo"]
+    santiago [male, age: 7, label: "Santiago Morales Castillo"]
+
+  monica [female, age: 41, label: "Monica Isabel Castillo"]
+  roberto [male, age: 42, label: "Roberto Andres Jimenez"]
+  monica -- roberto
+    isabella [female, age: 14, label: "Isabella Jimenez Castillo"]
+    tomas [male, age: 11, label: "Tomas Jimenez Castillo"]
+
+  andrea [female, age: 35, label: "Andrea Morales"]
+  felipe [male, age: 36, label: "Felipe Herrera"]
+  andrea -/- felipe
+    emilia [female, age: 6, label: "Emilia Herrera Morales"]
+
+  ernesto [male, age: 67, label: "Ernesto Morales Vega"]
+  carmen [female, age: 65, label: "Carmen Lucia Rios"]
+  ernesto -- carmen
+    javier
+    andrea
+
+  gustavo [male, deceased, age: 70, label: "Gustavo Castillo"]
+  beatriz_c [female, age: 66, label: "Beatriz Elena Mendoza"]
+  gustavo -- beatriz_c
+    monica
+    patricia
+
+  diana_t [female, age: 62, label: "Diana Rios"]
+  oscar_t [male, age: 64, label: "Oscar Navarro"]
+  diana_t -- oscar_t
+    gabriel [male, age: 34, label: "Gabriel Navarro Rios"]
+
+  manuel_g [male, deceased, age: 91, label: "Manuel Rios"]
+  rosa_g [female, deceased, age: 89, label: "Rosa Pardo"]
+  manuel_g -- rosa_g
+    carmen
+    diana_t
+
+  valentina -close- beatriz_c
+  andrea -hostile- felipe

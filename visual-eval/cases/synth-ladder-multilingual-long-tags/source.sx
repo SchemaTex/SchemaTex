@@ -1,0 +1,26 @@
+ladder "自動包裝產線 PLC 梯形圖 — 進料檢測、定量填充與異常復歸"
+
+rung 1 "啟動條件確認：急停未按下、安全門閉合且氣源壓力達 0.6 MPa 以上方可進入待命狀態":
+  XIO(EmergencyStop_MainPanel_NC, name="主控盤急停")
+  XIC(SafetyDoor_Interlock_Closed, name="安全門閉合")
+  XIC(AirPressure_Switch_06MPa, name="氣源壓力正常")
+  OTE(Line_Ready_Status_M100, name="產線待命就緒")
+
+rung 2 "瓶身到位延遲檢測：光電開關穩定感應 200ms 後確認定位完成，避免輸送帶抖動誤觸發":
+  XIC(Line_Ready_Status_M100, name="產線就緒")
+  XIC(Bottle_InPosition_Photoeye_X10, name="瓶身定位光電")
+  TON(T_BottleStable_200ms, PT=200ms, name="定位防抖延遲")
+  OTE(Fill_Enable_Permissive_M101, name="允許定量填充")
+
+rung 3 "定量計數與完成鎖存：計數達 12 瓶後觸發整箱推料汽缸並點亮滿箱指示燈":
+  XIC(Fill_Enable_Permissive_M101, name="允許填充")
+  ONS(Fill_Complete_OneShot_M102, name="完成單脈波")
+  CTU(C_Carton_12Bottles, PV=12, name="整箱計數器")
+
+rung 4 "滿箱推料與計數復歸：偵測到滿箱信號啟動推料，手動復歸或推料完成後清除計數":
+  parallel:
+    branch:
+      XIC(C_Carton_12Bottles.Q, name="滿箱計數完成")
+    branch:
+      XIC(Manual_Push_Override_PB, name="手動推料按鈕")
+  OTE(Carton_Pusher_Cylinder_Y20, name="推料汽缸輸出")

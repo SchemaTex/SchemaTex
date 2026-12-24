@@ -1,0 +1,20 @@
+{
+  "id": "synth-sld-dual-bus-microgrid-reversed",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "Campus Microgrid (Reversed Declaration Order)",
+  "goal": "Tests declaration-order invariance: loads, sub-buses, and tie switches are declared before utility/solar/generator/UPS sources, yet layout flows cleanly top-to-bottom.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

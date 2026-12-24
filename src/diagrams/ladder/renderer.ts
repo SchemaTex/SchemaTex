@@ -1,8 +1,4 @@
-import type {
-  LadderAST,
-  RenderConfig,
-  SourceRange,
-} from "../../core/types";
+import type { LadderFBType, RenderConfig, SourceRange } from "../../core/types";
 import {
   svgRoot,
   group,
@@ -11,38 +7,49 @@ import {
   text,
   title as titleEl,
   desc,
+  escapeXml,
 } from "../../core/svg";
 import { resolveIndustrialTheme, type IndustrialTokens, type ResolvedTheme } from "../../core/theme";
-import { layoutLadder, type LadderLayoutNode, wrapName } from "./layout";
+import { BLOCK_HEADER, layoutLadder, type LadderLayoutNode, type LadderLayoutRung, type LadderText } from "./layout";
+import type { LadderTree } from "./model";
+import { TEXT_STYLES, typographyCss } from "./typography";
 import { createSourceLocator } from "../../core/source-range";
 
 type IT = ResolvedTheme<IndustrialTokens>;
 
 function buildCss(t: IT): string {
   return `
-.lt-ladder { font-family: system-ui, -apple-system, sans-serif; }
+.lt-ladder-bg { fill: ${t.bg}; }
 .lt-ladder-rail { stroke: ${t.strokeHeavy}; stroke-width: 4; stroke-linecap: square; }
 .lt-ladder-wire { stroke: ${t.stroke}; stroke-width: 1.5; fill: none; }
+.lt-ladder-bus { stroke-linecap: square; }
 .lt-ladder-element { stroke: ${t.stroke}; stroke-width: 2; fill: none; }
 .lt-ladder-coil { stroke: ${t.stroke}; stroke-width: 2; fill: none; }
-.lt-ladder-fb { fill: ${t.bg}; stroke: ${t.stroke}; stroke-width: 2; }
-.lt-ladder-fb-name { font: bold 11px sans-serif; fill: ${t.text}; text-anchor: middle; }
-.lt-ladder-pin { font: 8px sans-serif; fill: ${t.stroke}; }
-.lt-ladder-fb-rule { stroke: ${t.textMuted}; stroke-width: 1; }
-.lt-ladder-fb-heading { text-anchor: start; }
-.lt-ladder-param-name { font: 8px sans-serif; fill: ${t.textMuted}; }
-.lt-ladder-param-value { font: 600 8px sans-serif; fill: ${t.text}; text-anchor: end; }
-.lt-ladder-operand { text-anchor: middle; }
-.lt-ladder-name { font: 9px sans-serif; fill: ${t.text}; text-anchor: middle; }
-.lt-ladder-tag { font: 600 9px ui-monospace, SFMono-Regular, Menlo, monospace; fill: ${t.accent}; text-anchor: middle; }
-.lt-ladder-addr { font: 600 8.5px ui-monospace, monospace; fill: ${t.error}; text-anchor: middle; }
-.lt-ladder-rung-num { font: 10px sans-serif; fill: ${t.textMuted}; text-anchor: end; }
-.lt-ladder-comment { font: italic 10px sans-serif; fill: ${t.textMuted}; }
-.lt-ladder-title { font: 700 16px sans-serif; fill: ${t.text}; }
-.lt-ladder-symbol-label { font: bold 10px sans-serif; fill: ${t.stroke}; text-anchor: middle; }
+.lt-ladder-fb { fill: ${t.fill}; stroke: ${t.stroke}; stroke-width: 1.75; }
+.lt-ladder-fb-header { fill: ${t.fillMuted}; }
+.lt-ladder-fb-rule { stroke: ${t.stroke}; stroke-width: 1; }
+.lt-ladder-comment-band { fill: ${t.fillMuted}; }
+.lt-ladder-symbol-label { font: 700 10px system-ui, -apple-system, sans-serif; fill: ${t.stroke}; text-anchor: middle; }
 .lt-ladder-rung-handle { fill: ${t.bg}; stroke: ${t.accent}; stroke-width: 1.5; rx: 3; }
 .lt-ladder-rung-grip { fill: ${t.accent}; }
+${typographyCss(t)}
 `.trim();
+}
+
+function paintText(label: LadderText): string {
+  return text({ x: label.x, y: label.y, class: TEXT_STYLES[label.role].className }, label.text);
+}
+
+/** Lines of one wrapped sentence stay one `<text>`, so it reads and copies whole. */
+function paintParagraph(lines: LadderText[]): string {
+  const [first] = lines;
+  if (!first) return "";
+  if (lines.length === 1) return paintText(first);
+  return el(
+    "text",
+    { class: TEXT_STYLES[first.role].className },
+    lines.map((line) => el("tspan", { x: line.x, y: line.y }, escapeXml(line.text))).join(" "),
+  );
 }
 
 function rungSourceBlocks(source: string | undefined): SourceRange[] {
@@ -55,32 +62,6 @@ function rungSourceBlocks(source: string | undefined): SourceRange[] {
     offset += rawLine.length + 1;
   }
   return starts.map((start, index) => locator.range(start, starts[index + 1] ?? source.length));
-}
-
-const LINE_H = 11;
-
-function labelsAbove(
-  name: string | undefined,
-  tag: string,
-  cx: number,
-  bodyTopY: number
-): string[] {
-  const pieces: string[] = [];
-  const nameLines = name ? wrapName(name) : [];
-  const totalLines = nameLines.length + 1; // +1 for tag
-  const firstY = bodyTopY - 4 - (totalLines - 1) * LINE_H;
-  nameLines.forEach((line, i) => {
-    pieces.push(
-      text({ x: cx, y: firstY + i * LINE_H, class: "lt-ladder-name" }, line)
-    );
-  });
-  pieces.push(
-    text(
-      { x: cx, y: firstY + nameLines.length * LINE_H, class: "lt-ladder-tag" },
-      tag
-    )
-  );
-  return pieces;
 }
 
 /** The instruction shares contact/coil anchors; only the strokes inside change. */
@@ -128,12 +109,7 @@ function renderContact(node: LadderLayoutNode): string {
     }
   }
 
-  pieces.push(...labelsAbove(c.name, c.tag, cx, y));
-  if (c.address) {
-    pieces.push(
-      text({ x: cx, y: y + h + 10, class: "lt-ladder-addr" }, c.address)
-    );
-  }
+  pieces.push(...node.texts.map(paintText));
   return group({ "data-element": "contact", "data-tag": c.tag }, pieces);
 }
 
@@ -173,74 +149,43 @@ function renderCoil(node: LadderLayoutNode): string {
     }
   }
 
-  pieces.push(...labelsAbove(c.name, c.tag, cx, y));
-  if (c.address) {
-    pieces.push(
-      text({ x: cx, y: y + h + 10, class: "lt-ladder-addr" }, c.address)
-    );
-  }
+  pieces.push(...node.texts.map(paintText));
   return group({ "data-element": "coil", "data-tag": c.tag }, pieces);
 }
+
+const COMPARE_OPERATORS: Partial<Record<LadderFBType, string>> = {
+  EQU: "=", NEQ: "≠", GRT: ">", LES: "<", GEQ: "≥", LEQ: "≤",
+};
 
 function renderCompare(node: LadderLayoutNode): string {
   const fb = node.element;
   if (fb.elementType !== "function_block") return "";
-  const { x, y, width: w, height: h } = node;
-  const cy = y + h / 2;
+  const { x, y, width: w, height: h, rungY: cy } = node;
   const cx = x + w / 2;
-  const pieces: string[] = [];
-  const operators: Partial<Record<typeof fb.fbType, string>> = {
-    EQU: "=", NEQ: "≠", GRT: ">", LES: "<", GEQ: "≥", LEQ: "≤",
-  };
-  const leftBarX = cx - w / 4;
-  const rightBarX = cx + w / 4;
-  for (const bx of [leftBarX, rightBarX]) {
-    pieces.push(el("line", { x1: bx, y1: cy - 8, x2: bx, y2: cy + 8, class: "lt-ladder-element lt-ladder-contact-blade" }));
-  }
-  pieces.push(text({ x: cx, y: cy + 3, class: "lt-ladder-symbol-label" }, operators[fb.fbType] ?? ""));
-  // IN1 is the upper operand even when the DSL lists IN2 first.
-  const operandOrder = (key: string): number => key === "IN1" ? 0 : key === "IN2" ? 1 : 2;
-  const entries = Object.entries(fb.params).sort(([a], [b]) => operandOrder(a) - operandOrder(b));
-  entries.slice(0, 2).forEach(([, v], i) => {
-    pieces.push(
-      text({ x: cx, y: i === 0 ? y + 6 : y + h - 1, class: "lt-ladder-pin lt-ladder-operand" }, String(v))
-    );
-  });
-  pieces.push(el("line", { x1: x, y1: cy, x2: leftBarX, y2: cy, class: "lt-ladder-wire" }));
-  pieces.push(el("line", { x1: rightBarX, y1: cy, x2: x + w, y2: cy, class: "lt-ladder-wire" }));
-  pieces.push(text({ x: cx, y: y - 4, class: "lt-ladder-tag" }, fb.tag));
-  return group({ "data-element": "compare", "data-tag": fb.tag }, pieces);
+  const leftBarX = cx - 10;
+  const rightBarX = cx + 10;
+  return group({ "data-element": "compare", "data-tag": fb.tag }, [
+    el("line", { x1: x, y1: cy, x2: leftBarX, y2: cy, class: "lt-ladder-wire" }),
+    el("line", { x1: rightBarX, y1: cy, x2: x + w, y2: cy, class: "lt-ladder-wire" }),
+    ...[leftBarX, rightBarX].map((bx) =>
+      el("line", { x1: bx, y1: y, x2: bx, y2: y + h, class: "lt-ladder-element lt-ladder-contact-blade" })
+    ),
+    text({ x: cx, y: cy + 3.5, class: "lt-ladder-symbol-label" }, COMPARE_OPERATORS[fb.fbType] ?? ""),
+    ...node.texts.map(paintText),
+  ]);
 }
 
 function renderFunctionBlock(node: LadderLayoutNode): string {
   const fb = node.element;
   if (fb.elementType !== "function_block") return "";
   const { x, y, width: w, height: h } = node;
-  const cy = y + h / 2;
-  const cx = x + w / 2;
-  const pieces: string[] = [];
-
-  pieces.push(el("rect", { x, y, width: w, height: h, class: "lt-ladder-fb" }));
-  pieces.push(text({ x: x + 4, y: y + 14, class: "lt-ladder-fb-name lt-ladder-fb-heading" }, fb.fbType));
-  pieces.push(el("line", { x1: x, y1: y + 20, x2: x + w, y2: y + 20, class: "lt-ladder-fb-rule" }));
-
-  pieces.push(
-    el("line", { x1: x - 6, y1: cy, x2: x, y2: cy, class: "lt-ladder-wire" })
-  );
-  pieces.push(
-    el("line", { x1: x + w, y1: cy, x2: x + w + 6, y2: cy, class: "lt-ladder-wire" })
-  );
-
-  const entries = Object.entries(fb.params);
-  entries.slice(0, 3).forEach(([k, v], i) => {
-    pieces.push(
-      text({ x: x + 4, y: y + 31 + i * 10, class: "lt-ladder-param-name" }, k),
-      text({ x: x + w - 4, y: y + 31 + i * 10, class: "lt-ladder-param-value" }, String(v))
-    );
-  });
-
-  pieces.push(text({ x: cx, y: y - 4, class: "lt-ladder-tag" }, fb.tag));
-  return group({ "data-element": "function_block", "data-tag": fb.tag }, pieces);
+  const ruleY = y + BLOCK_HEADER;
+  return group({ "data-element": "function_block", "data-tag": fb.tag }, [
+    el("rect", { x, y, width: w, height: h, class: "lt-ladder-fb" }),
+    el("rect", { x: x + 1, y: y + 1, width: w - 2, height: BLOCK_HEADER - 1, class: "lt-ladder-fb-header" }),
+    el("line", { x1: x, y1: ruleY, x2: x + w, y2: ruleY, class: "lt-ladder-fb-rule" }),
+    ...node.texts.map(paintText),
+  ]);
 }
 
 function renderNode(node: LadderLayoutNode): string {
@@ -256,111 +201,78 @@ function renderNode(node: LadderLayoutNode): string {
   }
 }
 
-export function renderLadder(ast: LadderAST, config?: RenderConfig): string {
+/** Drag handle for reordering, drawn under the rung number in the left margin. */
+function renderRungHandle(
+  r: LadderLayoutRung,
+  leftRailX: number,
+  rungBlocks: SourceRange[],
+  config: RenderConfig | undefined,
+): string[] {
+  const block = rungBlocks[r.index];
+  if (!config?.__scene || !block) return [];
+  const key = `ladder:rung:${r.rung.number}:order`;
+  const handleX = leftRailX - 31;
+  const handleY = r.y + 9;
+  config.__scene.push({
+    key,
+    kind: "handle",
+    semanticId: `rung:${r.rung.number}`,
+    label: r.rung.comment ?? `Rung ${r.rung.number}`,
+    bbox: { x: handleX, y: handleY, width: 18, height: 18 },
+    positionSource: {
+      kind: "source-block",
+      range: block,
+      blocks: rungBlocks,
+      index: r.index,
+      step: r.height,
+    },
+    editable: { label: false, position: "move-y" },
+  });
+  return [
+    group({ "data-sx-key": key, "aria-label": `Reorder rung ${r.rung.number}` }, [
+      el("rect", { x: handleX, y: handleY, width: 18, height: 18, class: "lt-ladder-rung-handle" }),
+      ...[0, 1, 2].flatMap((row) => [0, 1].map((col) => el("circle", {
+        cx: handleX + 6 + col * 6,
+        cy: handleY + 5 + row * 4,
+        r: 1.25,
+        class: "lt-ladder-rung-grip",
+      }))),
+    ]),
+  ];
+}
+
+export function renderLadder(ast: LadderTree, config?: RenderConfig): string {
   const layout = layoutLadder(ast);
   const t = resolveIndustrialTheme(config?.theme ?? "default");
-  const titleOffset = ast.title ? 30 : 0;
-  const width = layout.width;
-  const height = layout.height + titleOffset;
-
-  const children: string[] = [];
-  children.push(titleEl(ast.title ?? "Ladder Logic"));
-  children.push(
-    desc(`PLC ladder logic diagram with ${ast.rungs.length} rung${ast.rungs.length === 1 ? "" : "s"}`)
-  );
-  children.push(el("style", {}, buildCss(t)));
-
-  if (ast.title) {
-    children.push(
-      text({ x: width / 2, y: 20, class: "lt-ladder-title", "text-anchor": "middle" }, ast.title)
-    );
-  }
-
-  const inner: string[] = [];
+  const { width, height, leftRailX, rightRailX, railTop, railBottom } = layout;
   const rungBlocks = rungSourceBlocks(config?.__source);
 
-  inner.push(
-    el("line", {
-      x1: layout.leftRailX,
-      y1: 0,
-      x2: layout.leftRailX,
-      y2: layout.height,
-      class: "lt-ladder-rail",
-    })
-  );
-  inner.push(
-    el("line", {
-      x1: layout.rightRailX,
-      y1: 0,
-      x2: layout.rightRailX,
-      y2: layout.height,
-      class: "lt-ladder-rail",
-    })
-  );
+  const children: string[] = [
+    titleEl(ast.title ?? "Ladder Logic"),
+    desc(`PLC ladder logic diagram with ${ast.rungs.length} rung${ast.rungs.length === 1 ? "" : "s"}`),
+    el("style", {}, buildCss(t)),
+    el("rect", { x: 0, y: 0, width, height, class: "lt-ladder-bg" }),
+    paintParagraph(layout.title),
+  ];
 
-  for (const [index, r] of layout.rungs.entries()) {
-    const block = rungBlocks[index];
-    if (config?.__scene && block) {
-      const key = `ladder:rung:${r.rung.number}:order`;
-      const handleX = layout.leftRailX - 31;
-      const handleY = r.y - 9;
-      config.__scene.push({
-        key,
-        kind: "handle",
-        semanticId: `rung:${r.rung.number}`,
-        label: r.rung.comment ?? `Rung ${r.rung.number}`,
-        bbox: { x: handleX, y: handleY + titleOffset, width: 18, height: 18 },
-        positionSource: {
-          kind: "source-block",
-          range: block,
-          blocks: rungBlocks,
-          index,
-          step: r.height,
-        },
-        editable: { label: false, position: "move-y" },
-      });
-      inner.push(group({ "data-sx-key": key, "aria-label": `Reorder rung ${r.rung.number}` }, [
-        el("rect", { x: handleX, y: handleY, width: 18, height: 18, class: "lt-ladder-rung-handle" }),
-        ...[0, 1, 2].flatMap((row) => [0, 1].map((col) => el("circle", {
-          cx: handleX + 6 + col * 6,
-          cy: handleY + 5 + row * 4,
-          r: 1.25,
-          class: "lt-ladder-rung-grip",
-        }))),
-      ]));
-    }
-    inner.push(
-      text(
-        { x: layout.leftRailX - 6, y: r.y + 3, class: "lt-ladder-rung-num" },
-        `Rung ${String(r.rung.number).padStart(3, "0")}`
-      )
+  for (const { comment } of layout.rungs) {
+    if (!comment) continue;
+    children.push(
+      el("rect", { x: leftRailX, y: comment.y, width: rightRailX - leftRailX, height: comment.height, class: "lt-ladder-comment-band" }),
+      paintParagraph(comment.lines),
     );
-    if (r.rung.comment) {
-      // Place comment above the tallest element label on this rung (and above the parallel bus if any).
-      const commentY = Math.max(14, r.y - (r.headerHeight + 6));
-      inner.push(
-        text(
-          {
-            x: layout.leftRailX + 10,
-            y: commentY,
-            class: "lt-ladder-comment",
-          },
-          `— ${r.rung.comment} —`
-        )
-      );
-    }
   }
-
   for (const w of layout.wires) {
-    inner.push(pathEl({ d: w.path, class: "lt-ladder-wire" }));
+    // Only the vertical branch buses extend past their ends, to square the corners.
+    children.push(el("line", { ...w, class: w.x1 === w.x2 ? "lt-ladder-wire lt-ladder-bus" : "lt-ladder-wire" }));
   }
-
-  for (const n of layout.nodes) {
-    inner.push(renderNode(n));
+  for (const x of [leftRailX, rightRailX]) {
+    children.push(el("line", { x1: x, y1: railTop, x2: x, y2: railBottom, class: "lt-ladder-rail" }));
   }
-
-  const wrap = group({ transform: `translate(0, ${titleOffset})` }, inner);
-  children.push(wrap);
+  for (const r of layout.rungs) {
+    children.push(paintText(r.number), ...renderRungHandle(r, leftRailX, rungBlocks, config));
+  }
+  for (const n of layout.nodes) children.push(renderNode(n));
 
   return svgRoot(
     {

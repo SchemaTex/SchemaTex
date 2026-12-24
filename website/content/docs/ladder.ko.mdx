@@ -133,6 +133,8 @@ rung 2 "Reset on stop or fault":
 
 ```
 TON(timer_tag, PT=5000)
+TON(timer_tag, PT=T#5s)
+TON(timer_tag, RunCmd, T#5s)
 ```
 
 타이머 태그는 경과 시간을 저장합니다. 타이머의 `Q` 비트(완료 출력)는 다운스트림 접점에서 태그 이름으로 접근합니다.
@@ -254,12 +256,12 @@ rung 1 "Start from either local or remote":
 |---|---|---|
 | `rung 1` (콜론 없음) | 올바르게 파싱됨 | 뒤의 콜론은 선택 사항 |
 | `ONF(TAG)` | `LadderParseError: unknown element type "ONF"` | 하강 엣지 접점은 `OSF`, `ONF` 가 아님 |
-| `branch:` 없는 `parallel:` | 빈 병렬 블록 — 런에 요소 없음 | `parallel:` 내부에 적어도 하나의 `branch:` 추가 |
+| `branch:` 없는 `parallel:` | 정상적으로 파싱됨: 각 줄이 하나의 분기가 됨 | 한 분기에 요소가 둘 이상이면 `branch:` 사용 |
 | `parallel:` 이전의 `branch:` | `LadderParseError: branch: without parallel:` | 항상 `parallel:` 을 먼저 열 것 |
 | `OTE()` — 태그 없음 | `LadderParseError: element missing tag` | 태그 필수: `OTE(MY_TAG)` |
 | `var StartBtn: bool` (변수 선언) | `LadderParseError: invalid element syntax` | 변수 선언 없음 — 태그를 직접 사용 |
 | 빈 런 (`rung N:` 뒤에 요소 없음) | `LadderParseError: Rung N: empty rung` | 각 런에 적어도 하나의 요소 추가 |
-| `TON(T1, T#5s)` | `LadderParseError: invalid element syntax` (T#은 유효한 숫자가 아님) | 밀리초 정수 사용: `TON(T1, PT=5000)` |
+| `TON(T1, T#5s)` | 정상적으로 파싱됨 | `TON(T1, PT=T#5s)` 또는 밀리초 단위의 `TON(T1, PT=5000)` 과 동일 |
 
 ---
 
@@ -294,6 +296,8 @@ fb-type       = "TON" | "TOFF" | "TP"
 arg           = quoted-string             // positional (address)
               | key "=" quoted-string     // keyword (e.g. name="…")
               | key "=" number            // keyword (e.g. PT=5000)
+              | key "=" duration          // PT=T#5s, PT=500ms
+              | operand                   // TON(T1, RunCmd, T#5s)
 
 parallel-block = INDENT≥2 "parallel:" NEWLINE
                    ( INDENT branch-block )+

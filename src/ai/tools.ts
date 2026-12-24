@@ -21,11 +21,18 @@ import {
   DIAGRAM_REGISTRY,
   getDiagramMeta,
   resolveDiagramType,
+  type DiagramCluster,
   type DiagramMeta,
 } from "./registry";
 import type { SchematexValidationError } from "./errors";
-import { getExamplesForType, type Example, type GetExamplesOptions } from "./examples";
+import {
+  getExamplesForType,
+  type CompactExample,
+  type Example,
+  type GetExamplesOptions,
+} from "./examples";
 import { getGenerationProfile } from "./profiles";
+import { matchesTerm, searchTerms } from "./search";
 import {
   getSyntaxForType,
   type SyntaxDetail,
@@ -51,8 +58,44 @@ export interface DiagramListItem {
   interactive: Pick<InteractiveCapabilities, "text" | "position" | "reason">;
 }
 
-export function listDiagrams(): DiagramListItem[] {
-  return DIAGRAM_REGISTRY.map((d) => ({
+/** The fields a model needs to choose a type, and nothing else. */
+export type CompactDiagramListItem = Pick<
+  DiagramListItem,
+  "type" | "name" | "tagline" | "cluster" | "standard"
+>;
+
+export interface ListDiagramsOptions {
+  /** Domain or diagram name, e.g. `"plc"`. Returns the closest matches (at most 8), best first. */
+  query?: string;
+  cluster?: DiagramCluster;
+  /** `full` (default) adds selection guidance, aliases, and editing capabilities. */
+  detail?: "compact" | "full";
+}
+
+export function listDiagrams(
+  options?: ListDiagramsOptions & { detail?: "full" }
+): DiagramListItem[];
+export function listDiagrams(
+  options: ListDiagramsOptions & { detail: "compact" }
+): CompactDiagramListItem[];
+export function listDiagrams(
+  options?: ListDiagramsOptions
+): DiagramListItem[] | CompactDiagramListItem[];
+export function listDiagrams(
+  { query, cluster, detail = "full" }: ListDiagramsOptions = {}
+): DiagramListItem[] | CompactDiagramListItem[] {
+  const matches = searchRegistry(query, cluster);
+  if (detail === "compact") {
+    return matches.map(({ type, name, tagline, cluster, standard }) => ({
+      type,
+      name,
+      // Taglines read "headline — elaboration"; the headline is enough to choose by.
+      tagline: tagline.split(" — ")[0]!,
+      cluster,
+      standard,
+    }));
+  }
+  return matches.map((d) => ({
     type: d.type,
     name: d.name,
     tagline: d.tagline,
@@ -66,6 +109,38 @@ export function listDiagrams(): DiagramListItem[] {
   }));
 }
 
+const MAX_MATCHES = 8;
+
+function searchRegistry(query?: string, cluster?: DiagramCluster): readonly DiagramMeta[] {
+  if (cluster && !DIAGRAM_REGISTRY.some((d) => d.cluster === cluster)) {
+    const known = [...new Set(DIAGRAM_REGISTRY.map((d) => d.cluster))];
+    throw new Error(`Unknown cluster '${cluster}'. Use one of: ${known.join(", ")}.`);
+  }
+  const pool = cluster ? DIAGRAM_REGISTRY.filter((d) => d.cluster === cluster) : DIAGRAM_REGISTRY;
+  const terms = searchTerms(query ?? "");
+  if (terms.length === 0) return pool;
+  return pool
+    .map((meta) => ({ meta, score: relevance(meta, terms) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_MATCHES)
+    .map(({ meta }) => meta);
+}
+
+/** Each term counts once, at the most telling field it appears in. */
+function relevance(meta: DiagramMeta, terms: readonly string[]): number {
+  const fields: [weight: number, text: string][] = [
+    [8, [meta.type, meta.name, ...(meta.aliases ?? [])].join(" ")],
+    [4, [meta.tagline, ...(meta.keywords ?? [])].join(" ")],
+    [2, meta.useWhen],
+    [1, `${meta.standard} ${meta.cluster}`],
+  ];
+  return terms.reduce(
+    (total, term) => total + (fields.find(([, text]) => matchesTerm(text, term))?.[0] ?? 0),
+    0
+  );
+}
+
 // ─── getSyntax ──────────────────────────────────────────────────
 
 export interface GetSyntaxResult {
@@ -73,11 +148,15 @@ export interface GetSyntaxResult {
   name: string;
   standard: string;
   syntax: SyntaxDoc;
+  /** Present when `examples` was requested. */
+  examples?: CompactExample[];
 }
 
 export interface GetSyntaxOptions {
   /** `canonical` is the compact first-shot generation surface. */
   detail?: SyntaxDetail;
+  /** Worked examples to include, 0–3, featured first. Default 0. */
+  examples?: number;
 }
 
 export function getSyntax(
@@ -94,26 +173,42 @@ export function getSyntax(
   if (!syntax) {
     throw new Error(`No syntax doc available for '${type}' (key: ${meta.syntaxKey}).`);
   }
+  const limit = Math.min(opts.examples ?? 0, 3);
   return {
     type: meta.type,
     name: meta.name,
     standard: meta.standard,
     syntax,
+    ...(limit > 0
+      ? {
+          examples: getExamples(meta.type, {
+            limit, preferFeatured: true, detail: "compact",
+          }).examples,
+        }
+      : {}),
   };
 }
 
 // ─── getExamples ────────────────────────────────────────────────
 
-export interface GetExamplesResult {
+export interface GetExamplesResult<E = Example> {
   type: string;
   count: number;
-  examples: Example[];
+  examples: E[];
 }
 
 export function getExamples(
   type: string,
+  opts?: GetExamplesOptions & { detail?: "full" }
+): GetExamplesResult;
+export function getExamples(
+  type: string,
+  opts: GetExamplesOptions & { detail: "compact" }
+): GetExamplesResult<CompactExample>;
+export function getExamples(
+  type: string,
   opts: GetExamplesOptions = {}
-): GetExamplesResult {
+): GetExamplesResult | GetExamplesResult<CompactExample> {
   const meta = getDiagramMeta(type);
   if (!meta) {
     throw new Error(
@@ -121,6 +216,15 @@ export function getExamples(
     );
   }
   const examples = getExamplesForType(meta.type, opts);
+  if (opts.detail === "compact") {
+    return {
+      type: meta.type,
+      count: examples.length,
+      examples: examples.map(({ slug, title, description, dsl }) => ({
+        slug, title, description, dsl,
+      })),
+    };
+  }
   return { type: meta.type, count: examples.length, examples };
 }
 
@@ -153,18 +257,14 @@ export function validateDsl(type: string | undefined, dsl: string): ValidateDslR
       ok: true,
       type: result.type,
       status: result.status,
-      warnings: result.diagnostics.map((diagnostic) =>
-        toValidationError(diagnostic, result.type)
-      ),
+      warnings: toValidationErrors(result.diagnostics, result.type),
     };
   }
   return {
     ok: false,
     type: result.type ?? resolvedType ?? resolveTypeFromText(dsl),
     status: "invalid",
-    errors: result.diagnostics.map((diagnostic) =>
-      toValidationError(diagnostic, result.type ?? resolvedType)
-    ),
+    errors: toValidationErrors(result.diagnostics, result.type ?? resolvedType),
   };
 }
 
@@ -209,9 +309,7 @@ export function renderDsl(
     status: result.status,
     type: result.type ?? resolvedType ?? resolveTypeFromText(dsl),
     svg: result.svg,
-    errors: result.diagnostics.map((diagnostic) =>
-      toValidationError(diagnostic, result.type ?? resolvedType)
-    ),
+    errors: toValidationErrors(result.diagnostics, result.type ?? resolvedType),
   };
 }
 
@@ -264,7 +362,7 @@ export function inspectDiagram(type: string | undefined, dsl: string): InspectDi
       ok: false,
       type: result.type,
       revision,
-      errors: result.diagnostics.map((entry) => toValidationError(entry, result.type)),
+      errors: toValidationErrors(result.diagnostics, result.type),
     };
   }
   return {
@@ -282,7 +380,7 @@ export function inspectDiagram(type: string | undefined, dsl: string): InspectDi
         ...(item.bbox ? { bbox: item.bbox } : {}),
         editable: item.editable,
       })),
-    warnings: result.diagnostics.map((entry) => toValidationError(entry, result.type)),
+    warnings: toValidationErrors(result.diagnostics, result.type),
   };
 }
 
@@ -308,7 +406,7 @@ export type ApplyDiagramEditsResult =
     };
 
 function editError(message: string, hint?: string): SchematexValidationError {
-  return { message, hint };
+  return { message, ...(hint !== undefined ? { hint } : {}) };
 }
 
 export function applyDiagramEdits(
@@ -339,7 +437,7 @@ export function applyDiagramEdits(
         dsl,
         revision,
         code: "INVALID_RESULT",
-        errors: rendered.diagnostics.map((entry) => toValidationError(entry, rendered.type)),
+        errors: toValidationErrors(rendered.diagnostics, rendered.type),
       };
     }
     const item = (rendered.scene ?? []).find((entry) => entry.key === edit.target);
@@ -364,7 +462,7 @@ export function applyDiagramEdits(
         revision,
         code: "EDIT_REJECTED",
         errors: edited.diagnostics.length > 0
-          ? edited.diagnostics.map((entry) => toValidationError(entry, rendered.type))
+          ? toValidationErrors(edited.diagnostics, rendered.type)
           : [editError(`Edit for '${edit.target}' did not change the source.`)],
       };
     }
@@ -379,7 +477,7 @@ export function applyDiagramEdits(
       dsl,
       revision,
       code: "INVALID_RESULT",
-      errors: final.diagnostics.map((entry) => toValidationError(entry, final.type)),
+      errors: toValidationErrors(final.diagnostics, final.type),
     };
   }
   return {
@@ -387,7 +485,7 @@ export function applyDiagramEdits(
     type: final.type,
     dsl: next,
     revision: sourceRevision(next),
-    warnings: final.diagnostics.map((entry) => toValidationError(entry, final.type)),
+    warnings: toValidationErrors(final.diagnostics, final.type),
   };
 }
 
@@ -398,52 +496,66 @@ function resolveTypeFromText(text: string): string | null {
   return resolveDiagramType(first) ?? null;
 }
 
-function toValidationError(
-  diagnostic: SchematexDiagnostic,
+const RETRY_HINT =
+  "Fix the reported DSL error, then call validateDsl again before rendering or returning DSL.";
+
+/**
+ * Every hint is stated once: a repeated one is dropped from later entries. The
+ * retry reminder goes on the first blocking error the parser gave no hint for;
+ * warnings do not block, so they never carry it.
+ */
+function toValidationErrors(
+  diagnostics: readonly SchematexDiagnostic[],
   type?: string | null
+): SchematexValidationError[] {
+  const resolved = type ? resolveDiagramType(type) : undefined;
+  const repairs = resolved ? getGenerationProfile(resolved).repair : [];
+  const reminded = diagnostics.find((d) => d.severity === "error" && d.hint === undefined);
+  const seen = new Set<string>();
+  return diagnostics.map((diagnostic) => {
+    const specific = diagnostic.hint ?? matchRepair(repairs, diagnostic);
+    const isNew = specific !== undefined && !seen.has(specific);
+    if (isNew) seen.add(specific);
+    const hint = [isNew ? specific : undefined, diagnostic === reminded ? RETRY_HINT : undefined]
+      .filter(Boolean)
+      .join(" ");
+    return toValidationError(diagnostic, hint || undefined);
+  });
+}
+
+function toValidationError(
+  { code, line, column, source, token, message }: SchematexDiagnostic,
+  hint?: string
 ): SchematexValidationError {
   return {
-    code: diagnostic.code,
-    line: diagnostic.line,
-    column: diagnostic.column,
-    source: diagnostic.source,
-    token: diagnostic.token,
-    message: diagnostic.message,
-    hint: diagnostic.hint ?? repairHint(type, diagnostic.message),
+    ...(code !== undefined ? { code } : {}),
+    ...(line !== undefined ? { line } : {}),
+    ...(column !== undefined ? { column } : {}),
+    ...(source !== undefined ? { source } : {}),
+    ...(token !== undefined ? { token } : {}),
+    message,
+    ...(hint !== undefined ? { hint } : {}),
   };
 }
 
-function repairHint(type?: string | null, message?: string): string {
-  const resolved = type ? resolveDiagramType(type) : undefined;
-  const profile = resolved ? getGenerationProfile(resolved) : undefined;
-  // Repair entries are authored as `'<real error message>' -> <fix>`. When we
-  // have the actual diagnostic, only attach a repair whose quoted error fragment
-  // genuinely matches it — a non-matching entry targets a *different* error and
-  // would mislead. Fall back to repair[0] only when there is no diagnostic to
-  // match against (the message itself is already shown to the model).
-  const typeHint = message
-    ? profile
-      ? matchRepair(profile.repair, message)
-      : undefined
-    : profile?.repair[0];
-  return [
-    typeHint,
-    "Fix the reported DSL error, then call validateDsl again before rendering or returning DSL.",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
+/**
+ * Repair entries are authored as `'<diagnostic code or message>' -> <fix>`.
+ * Only a genuine match is returned; any other entry targets a different error
+ * and would mislead. The quoted part is dropped because the caller already
+ * shows the code and message.
+ */
 function matchRepair(
   repairs: readonly string[],
-  message: string
+  { code, message }: SchematexDiagnostic
 ): string | undefined {
-  for (const r of repairs) {
-    const quoted = r.match(/^['"]([^'"]+)['"]/);
-    if (!quoted) continue;
+  for (const repair of repairs) {
+    const entry = repair.match(/^(['"])(.+?)\1.*?->\s*([\s\S]+)$/);
+    if (!entry) continue;
+    const quoted = entry[2]!;
+    if (quoted === code) return entry[3];
     // Stable prefix before any ": X" / ": …" placeholder.
-    const fragment = quoted[1].split(":")[0].trim();
-    if (fragment.length >= 6 && message.includes(fragment)) return r;
+    const fragment = quoted.split(":")[0]!.trim();
+    if (fragment.length >= 6 && message.includes(fragment)) return entry[3];
   }
   return undefined;
 }

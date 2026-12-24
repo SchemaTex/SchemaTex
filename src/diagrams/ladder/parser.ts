@@ -1,8 +1,6 @@
 import type {
   LadderAST,
-  LadderRung,
   LadderElement,
-  LadderBranch,
   LadderContact,
   LadderCoil,
   LadderFunctionBlock,
@@ -12,6 +10,8 @@ import type {
 } from "../../core/types";
 import { matchQuotedTitle } from "../../core/quotes";
 import { didYouMean } from "../../core/dsl-suggest";
+import { stripLineComment } from "../../core/dsl-preprocess";
+import { isCompare, isMath, powerPins, type LadderSeries, type LadderTree, type LadderTreeRung } from "./model";
 
 export class LadderParseError extends Error {
   constructor(
@@ -105,6 +105,32 @@ function splitOpAndArgs(line: string): { op: string; inside: string } | null {
   return { op, inside: line.slice(start, end) };
 }
 
+/** `100`, `2.5s`, `T#5s`: a literal, as opposed to a tag reference. */
+const LITERAL = /^(?:[A-Z\d]+#)?-?\d/i;
+
+/**
+ * Block arguments written without a key, as in `TON(T1, Run, T#5s)`. A quoted
+ * one is the I/O address, like on contacts and coils. The rest become operands:
+ * on the pin the standard assigns when that is unambiguous, otherwise numbered.
+ */
+function positionalParams(fbType: LadderFBType, args: string[]): Record<string, string> {
+  const params: Record<string, string> = {};
+  const bare: string[] = [];
+  for (const arg of args) {
+    if (arg.startsWith('"')) params.address = stripQuotes(arg);
+    else if (arg) bare.push(arg);
+  }
+  bare.forEach((value, i) => {
+    let key: string;
+    if (isCompare(fbType)) key = bare.length === 1 ? "IN2" : `IN${i + 1}`;
+    else if (isMath(fbType)) key = `arg ${i + 2}`;
+    else if (LITERAL.test(value)) key = fbType.startsWith("CT") ? "PV" : "PT";
+    else key = powerPins(fbType).in;
+    params[key in params ? `arg ${i + 2}` : key] = value;
+  });
+  return params;
+}
+
 /** Parse one element line, e.g. XIC(START), TON(T1, PT=5000), OTE(MOTOR). */
 function parseElement(line: string, lineNo: number): LadderElement {
   const m = splitOpAndArgs(line);
@@ -160,9 +186,12 @@ function parseElement(line: string, lineNo: number): LadderElement {
   }
 
   if (FB_TYPES.has(op as LadderFBType)) {
-    const params: Record<string, string | number> = {};
-    for (let i = 1; i < args.length; i++) {
-      const a = args[i];
+    const isKeyed = (a: string): boolean => /^\w+\s*=/.test(a);
+    const params: Record<string, string | number> = positionalParams(
+      op as LadderFBType,
+      args.slice(1).filter((a) => !isKeyed(a)),
+    );
+    for (const a of args.slice(1)) {
       const kv = a.match(/^(\w+)\s*=\s*(.+)$/);
       if (kv) {
         const v = stripQuotes(kv[2]);
@@ -187,34 +216,56 @@ function parseElement(line: string, lineNo: number): LadderElement {
   );
 }
 
+/** An open `parallel:` block. Its branches close by indentation. */
+interface OpenParallel {
+  indent: number;
+  branches: LadderSeries[];
+  branchIndent?: number;
+  /** Branch contents are written at the same indent as `branch:` itself. */
+  flush?: boolean;
+}
+
+/** Strip a trailing comment, leaving `#` in quoted text and in `T#5s` literals. */
+function stripComment(raw: string): string {
+  const masked = raw.replace(/(\b(?:L?TIME|L?T|S5T|C))#(?=-?\d)/gi, "$1\uE000");
+  return stripLineComment(masked).replace(/\uE000/g, "#");
+}
+
 export function parseLadderDSL(text: string): LadderAST {
   const rawLines = text.split("\n").map((l) => l.replace(/\r$/, ""));
   let title: string | undefined;
-  const rungs: LadderRung[] = [];
+  const rungs: LadderTreeRung[] = [];
+  let currentRung: LadderTreeRung | null = null;
+  const open: OpenParallel[] = [];
 
-  let currentRung: LadderRung | null = null;
-  let currentParallel: LadderBranch[] | null = null;
-  let currentBranch: LadderBranch | null = null;
-  let parallelIndent = -1;
-  let branchIndent = -1;
-
-  function finishParallel() {
-    if (currentRung && currentParallel) {
-      currentRung.elements.push({ parallel: currentParallel });
+  /** Close the blocks a line at `indent` has left; return where it belongs. */
+  function seriesAt(rung: LadderTreeRung, indent: number): LadderSeries {
+    while (open.length > 0 && indent <= open.at(-1)!.indent) open.pop();
+    const block = open.at(-1);
+    if (!block) return rung;
+    const branch = block.branches.at(-1);
+    if (branch && block.branchIndent !== undefined) {
+      if (indent === block.branchIndent && branch.elements.length === 0) block.flush = true;
+      if (indent > block.branchIndent || block.flush) return branch;
     }
-    currentParallel = null;
-    currentBranch = null;
-    parallelIndent = -1;
-    branchIndent = -1;
+    // Directly under `parallel:`, without `branch:` — an alternative of its own.
+    const implicit: LadderSeries = { elements: [] };
+    block.branches.push(implicit);
+    return implicit;
+  }
+
+  function closeRung(): void {
+    if (!currentRung) return;
+    if (currentRung.elements.length === 0) {
+      throw new LadderParseError(`Rung ${currentRung.number}: empty rung`);
+    }
+    rungs.push(currentRung);
+    open.length = 0;
   }
 
   for (let i = 0; i < rawLines.length; i++) {
-    const raw = rawLines[i];
     const lineNo = i + 1;
-    // Strip `#`, `//`, or Mermaid `%%` line comments. Quote-awareness is
-    // overkill here: ladder lines don't carry URL-shaped attributes, and
-    // a literal `#` inside a quoted PLC tag is exceedingly rare.
-    const stripped = raw.replace(/(#|\/\/|%%).*$/, "");
+    const stripped = stripComment(rawLines[i]!);
     if (!stripped.trim()) continue;
 
     // indentation = count of leading spaces/tabs (tab = 2)
@@ -238,18 +289,8 @@ export function parseLadderDSL(text: string): LadderAST {
     // it's not in the training data). The optional quoted comment is unchanged.
     const rungMatch = line.match(/^rung\s+(\d+)(?:\s+"([^"]*)")?\s*:?\s*$/i);
     if (rungMatch) {
-      finishParallel();
-      if (currentRung) {
-        if (currentRung.elements.length === 0) {
-          throw new LadderParseError(`Rung ${currentRung.number}: empty rung`);
-        }
-        rungs.push(currentRung);
-      }
-      currentRung = {
-        number: Number(rungMatch[1]),
-        comment: rungMatch[2],
-        elements: [],
-      };
+      closeRung();
+      currentRung = { number: Number(rungMatch[1]), comment: rungMatch[2], elements: [] };
       continue;
     }
 
@@ -257,51 +298,43 @@ export function parseLadderDSL(text: string): LadderAST {
       throw new LadderParseError(`element outside of rung: ${line}`, lineNo, undefined, line);
     }
 
-    // parallel:
     if (/^parallel\s*:\s*$/i.test(line)) {
-      finishParallel();
-      currentParallel = [];
-      parallelIndent = indent;
+      const branches: LadderSeries[] = [];
+      seriesAt(currentRung, indent).elements.push({ parallel: branches });
+      open.push({ indent, branches });
       continue;
     }
 
-    // branch:
     if (/^branch\s*:\s*$/i.test(line)) {
-      if (!currentParallel) {
+      // Leave nested blocks this `branch:` is outside of; the outermost block
+      // accepts it at any indent.
+      while (open.length > 1) {
+        const block = open.at(-1)!;
+        if (indent > block.indent) break;
+        if (indent === block.indent && (block.branchIndent ?? indent) === indent) break;
+        open.pop();
+      }
+      const block = open.at(-1);
+      if (!block) {
         throw new LadderParseError(`branch: without parallel:`, lineNo, undefined, line);
       }
-      currentBranch = { elements: [] };
-      currentParallel.push(currentBranch);
-      branchIndent = indent;
+      block.branches.push({ elements: [] });
+      block.branchIndent = indent;
+      block.flush = false;
       continue;
-    }
-
-    // If we're in a parallel block but indent fell back, close it.
-    if (currentParallel && indent <= parallelIndent) {
-      finishParallel();
     }
 
     const element = parseElement(line, lineNo);
-
-    if (currentParallel && currentBranch && indent > branchIndent) {
-      currentBranch.elements.push(element);
-    } else {
-      if (currentParallel) finishParallel();
-      currentRung.elements.push(element);
-    }
+    seriesAt(currentRung, indent).elements.push(element);
   }
 
-  finishParallel();
-  if (currentRung) {
-    if (currentRung.elements.length === 0) {
-      throw new LadderParseError(`Rung ${currentRung.number}: empty rung`);
-    }
-    rungs.push(currentRung);
-  }
-
+  closeRung();
   if (rungs.length === 0) {
     throw new LadderParseError("Ladder diagram has no rungs");
   }
 
-  return { type: "ladder", title, rungs };
+  const tree: LadderTree = { title, rungs };
+  // Core `LadderBranch` holds elements only; nested groups are the one place
+  // the tree is wider, and the ladder layout reads it as a `LadderTree`.
+  return { type: "ladder", ...tree } as LadderAST;
 }

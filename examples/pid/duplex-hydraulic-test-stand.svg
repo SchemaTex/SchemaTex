@@ -1,10 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1334.8882" height="461" viewBox="0 0 1334.8882 461" class="lt-pid" data-diagram-type="pid"><title>P&amp;ID — Duplex Hydraulic Test Stand</title>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="776" height="652" viewBox="-30 -34 776 652" class="lt-pid" data-diagram-type="pid"><title>P&amp;ID — Duplex Hydraulic Test Stand</title>
 <desc>ISA-5.1 / ISO 10628 P&amp;ID rendered by Schematex</desc>
-<defs><marker id="lt-pid-arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth"><polygon points="0,0 10,3 0,6" fill="#1d1d1d"/></marker>
-<style>
+<defs><style>
+.lt-pid-bg { fill: #ffffff; }
 .lt-pid-equip { fill: #ffffff; stroke: #1d1d1d; stroke-width: 1.6; }
 .lt-pid-equip-tag { font: 600 11px system-ui, sans-serif; fill: #1d1d1d; }
-.lt-pid-equip-tag-bg { fill: #ffffff; stroke: none; }
 .lt-pid-tray-line { stroke: #555; stroke-width: 1; fill: none; }
 .lt-pid-actuator-letter { font: 700 11px ui-monospace, monospace; fill: #1d1d1d; }
 .lt-pid-fail-position { font: 700 8px ui-monospace, monospace; fill: #1d1d1d; }
@@ -17,8 +16,10 @@
 .lt-pid-capillary { stroke: #1d1d1d; stroke-width: 1.4; fill: none; stroke-dasharray: 1 5; stroke-linecap: round; }
 .lt-pid-software { stroke: #6a6a6a; stroke-width: 1.3; fill: none; stroke-dasharray: 2 4; }
 .lt-pid-mechanical { stroke: #1d1d1d; stroke-width: 1.4; fill: none; stroke-dasharray: 3 2 1 2; }
+.lt-pid-tap { stroke: #1d1d1d; stroke-width: 1; fill: none; }
 
 .lt-pid-pneumatic-tick { stroke: #1d1d1d; stroke-width: 1.2; }
+.lt-pid-arrow { fill: #1d1d1d; stroke: none; }
 
 .lt-inst-body { fill: #ffffff; stroke: #1d1d1d; stroke-width: 1.4; }
 .lt-inst-tag { font: 600 9.5px system-ui, sans-serif; fill: #1d1d1d; }
@@ -26,10 +27,13 @@
 .lt-inst-local-line { stroke: #1d1d1d; stroke-width: 1; stroke-dasharray: 2 2; }
 .lt-pid-valve-body { fill: #ffffff; stroke: #1d1d1d; stroke-width: 1.4; }
 
-.lt-pid-line-path { fill: none; }
+.lt-pid-line-path { fill: none; stroke-linejoin: round; }
 .lt-pid-junction { fill: #1d1d1d; stroke: #ffffff; stroke-width: 0.8; }
 .lt-pid-line-tag-bg { fill: #ffffff; stroke: #1d1d1d; stroke-width: 0.6; }
 .lt-pid-line-tag-text { font: 9px ui-monospace, monospace; fill: #1d1d1d; }
+.lt-pid-line-note { font: 9.5px system-ui, sans-serif; fill: #6a6a6a; }
+.lt-pid-offpage { fill: #ffffff; stroke: #1d1d1d; stroke-width: 1.2; }
+.lt-pid-offpage-label { font: 600 10px system-ui, sans-serif; fill: #1d1d1d; }
 
 .lt-pid-title { font: 700 16px system-ui, sans-serif; fill: #1d1d1d; }
 
@@ -37,62 +41,85 @@
 .lt-pid-unknown-mark { font: 700 18px system-ui, sans-serif; fill: #c0392b; }
 .lt-pid-unknown-type { font: 9px ui-monospace, monospace; fill: #6a6a6a; }
 </style></defs>
-<text x="667.4441" y="22" class="lt-pid-title" text-anchor="middle">Duplex Hydraulic Test Stand</text>
-<g class="lt-pid-lines lt-pid-process-lines"><g class="lt-pid-line" data-id="S1"><path d="M 124.1558 301 L 124.1558 311 L 271.8764 311 L 271.8764 149 L 291.8764 149" class="lt-pid-process lt-pid-line-path" data-line-id="S1" data-service=""/></g>
-<g class="lt-pid-line" data-id="S2"><path d="M 124.1558 301 L 124.1558 311 L 271.8764 311 L 271.8764 363 L 291.8764 363" class="lt-pid-process lt-pid-line-path" data-line-id="S2" data-service=""/></g>
-<g class="lt-pid-line" data-id="D1"><path d="M 349.8764 127 L 416.7002 127 L 416.7002 149 L 483.524 149" class="lt-pid-process lt-pid-line-path" data-line-id="D1" data-service=""/></g>
-<g class="lt-pid-line" data-id="D2"><path d="M 349.8764 341 L 416.7002 341 L 416.7002 363 L 483.524 363" class="lt-pid-process lt-pid-line-path" data-line-id="D2" data-service=""/></g>
-<g class="lt-pid-line" data-id="H1"><path d="M 519.524 149 L 584.0138 149 L 584.0138 256 L 648.5036 256" class="lt-pid-process lt-pid-line-path" data-line-id="H1" data-service=""/></g>
-<g class="lt-pid-line" data-id="H2"><path d="M 519.524 363 L 584.0138 363 L 584.0138 256 L 648.5036 256" class="lt-pid-process lt-pid-line-path" data-line-id="H2" data-service=""/></g>
-<g class="lt-pid-line" data-id="H3"><path d="M 718.5036 256 L 781.0695000000001 256 L 781.0695000000001 268 L 843.6354 268" class="lt-pid-process lt-pid-line-path" data-line-id="H3" data-service=""/></g>
-<g class="lt-pid-line" data-id="H4"><path d="M 879.6354 268 L 924.7529 268 L 924.7529 256 L 969.8704 256" class="lt-pid-process lt-pid-line-path" data-line-id="H4" data-service=""/></g>
-<g class="lt-pid-line" data-id="H5"><path d="M 1099.8704 256 L 1151.5293000000001 256 L 1151.5293000000001 231 L 1203.1882 231" class="lt-pid-process lt-pid-line-path" data-line-id="H5" data-service=""/></g>
-<g class="lt-pid-line" data-id="R1"><path d="M 1238.1882 321 L 1238.1882 431 L 61.1558 431 L 61.1558 193 L 124.1558 193 L 124.1558 211" class="lt-pid-process lt-pid-line-path" data-line-id="R1" data-service="return"/></g></g>
-<g class="lt-pid-junctions"><circle cx="124.1558" cy="301" r="3.6" class="lt-pid-junction"/>
-<circle cx="648.5036" cy="256" r="3.6" class="lt-pid-junction"/></g>
-<g class="lt-pid-equipment"><g class="lt-pid-equip-wrap" data-id="T-101" data-type="tank_atm" transform="translate(124.1558 256)"><g><g><path d="M 0 -45 V -35 M 0 35 V 45 M -45 0 H -40 M 40 0 H 45" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
+
+<text x="358" y="-10" class="lt-pid-title" text-anchor="middle">Duplex Hydraulic Test Stand</text>
+<g class="lt-pid-lines lt-pid-process-lines"><g class="lt-pid-line" data-id="S1"><title>S1</title>
+<path d="M 75 130 L 75 161 L 304 161" class="lt-pid-process lt-pid-line-path" data-line-id="S1" data-service=""/>
+<polygon points="304,161 294.8,165.6 294.8,156.4" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="S2"><title>S2</title>
+<path d="M 75 130 L 75 292 L 304 292" class="lt-pid-process lt-pid-line-path" data-line-id="S2" data-service=""/>
+<polygon points="304,292 294.8,296.6 294.8,287.4" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="D1"><title>D1</title>
+<path d="M 362 139 L 488 139" class="lt-pid-process lt-pid-line-path" data-line-id="D1" data-service=""/>
+<polygon points="488,139 478.8,143.6 478.8,134.4" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="D2"><title>D2</title>
+<path d="M 362 270 L 488 270" class="lt-pid-process lt-pid-line-path" data-line-id="D2" data-service=""/>
+<polygon points="488,270 478.8,274.6 478.8,265.4" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="H1"><title>H1</title>
+<path d="M 524 139 L 623 139" class="lt-pid-process lt-pid-line-path" data-line-id="H1" data-service=""/>
+<polygon points="623,139 613.8,143.6 613.8,134.4" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="H2"><title>H2</title>
+<path d="M 524 270 L 546.29 270 L 546.29 139 L 623 139" class="lt-pid-process lt-pid-line-path" data-line-id="H2" data-service=""/>
+<polygon points="623,139 613.8,143.6 613.8,134.4" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="H3"><title>H3</title>
+<path d="M 693 139 L 713.58 139 L 713.58 415.55 L 2.09 415.55 L 2.09 481.55 L 42 481.55" class="lt-pid-process lt-pid-line-path" data-line-id="H3" data-service=""/>
+<polygon points="42,481.55 32.8,486.15 32.8,476.95" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="H4"><title>H4</title>
+<path d="M 78 481.55 L 147 481.55" class="lt-pid-process lt-pid-line-path" data-line-id="H4" data-service=""/>
+<polygon points="147,481.55 137.8,486.15 137.8,476.95" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="H5"><title>H5</title>
+<path d="M 277 481.55 L 363 481.55" class="lt-pid-process lt-pid-line-path" data-line-id="H5" data-service=""/>
+<polygon points="363,481.55 353.8,486.15 353.8,476.95" class="lt-pid-arrow"/></g>
+<g class="lt-pid-line" data-id="R1"><title>R1 · return</title>
+<path d="M 398 571.55 L 398 585.55 L 14.09 585.55 L 14.09 26 L 75 26 L 75 40" class="lt-pid-process lt-pid-line-path" data-line-id="R1" data-service="return"/>
+<polygon points="75,40 70.4,30.8 79.6,30.8" class="lt-pid-arrow"/>
+<text x="20.09" y="308.275" text-anchor="start" class="lt-pid-line-note">return</text></g></g>
+<g class="lt-pid-junctions"><circle cx="75" cy="161" r="3.6" class="lt-pid-junction"/>
+<circle cx="546.29" cy="139" r="3.6" class="lt-pid-junction"/></g>
+<g class="lt-pid-equipment"><g class="lt-pid-equip-wrap" data-id="T-101" data-type="tank_atm" transform="translate(75 85)"><g><path d="M 0 -45 V -35 M 0 35 V 45 M -45 0 H -40 M 40 0 H 45" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
 <path d="M -40 -22 V 35 H 40 V -22 A 40 13 0 0 0 -40 -22 Z" class="lt-pid-equip" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.6"/></g>
-<text x="0" y="69" text-anchor="middle" class="lt-pid-equip-tag">Reservoir T-101</text></g></g>
-<g class="lt-pid-equip-wrap" data-id="P-101A" data-type="pump_centrifugal" transform="translate(321.8764 149)"><g><g><path d="M -30 0 H -29 M 29 0 H 33 V -22 H 28" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
+<text x="11" y="61" text-anchor="start" class="lt-pid-equip-tag">Reservoir T-101</text></g>
+<g class="lt-pid-equip-wrap" data-id="P-101A" data-type="pump_centrifugal" transform="translate(334 161)"><g><path d="M -30 0 H -29 M 28 -7.55 V -22" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
 <circle cx="0" cy="0" r="29" class="lt-pid-equip" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.6"/>
 <path d="M 0 -29 L 29 0 L 0 29" class="lt-pid-tray-line" fill="none" stroke="#555" stroke-width="1"/>
 <path d="M -29 0 H 29" class="lt-pid-tray-line" fill="none" stroke="#555" stroke-width="1"/></g>
-<text x="0" y="54" text-anchor="middle" class="lt-pid-equip-tag">Duty Pump P-101A</text></g></g>
-<g class="lt-pid-equip-wrap" data-id="P-101B" data-type="pump_centrifugal" transform="translate(321.8764 363)"><g><g><path d="M -30 0 H -29 M 29 0 H 33 V -22 H 28" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
+<text x="0" y="46" text-anchor="middle" class="lt-pid-equip-tag">Duty Pump P-101A</text></g>
+<g class="lt-pid-equip-wrap" data-id="P-101B" data-type="pump_centrifugal" transform="translate(334 292)"><g><path d="M -30 0 H -29 M 28 -7.55 V -22" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
 <circle cx="0" cy="0" r="29" class="lt-pid-equip" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.6"/>
 <path d="M 0 -29 L 29 0 L 0 29" class="lt-pid-tray-line" fill="none" stroke="#555" stroke-width="1"/>
 <path d="M -29 0 H 29" class="lt-pid-tray-line" fill="none" stroke="#555" stroke-width="1"/></g>
-<text x="0" y="54" text-anchor="middle" class="lt-pid-equip-tag">Standby Pump P-101B</text></g></g>
-<g class="lt-pid-equip-wrap" data-id="V-101A" data-type="valve_check" transform="translate(501.524 149)"><g><g><g><line x1="-18" y1="0" x2="-12.1" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
+<text x="0" y="46" text-anchor="middle" class="lt-pid-equip-tag">Standby Pump P-101B</text></g>
+<g class="lt-pid-equip-wrap" data-id="V-101A" data-type="valve_check" transform="translate(506 139)"><g><g><line x1="-18" y1="0" x2="-12.1" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
 <line x1="12.1" y1="0" x2="18" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
 <path d="M -12.1 -7.7 L -12.1 7.7 L 0 0 Z M 12.1 -7.7 L 12.1 7.7 L 0 0 Z" class="lt-pid-valve-body" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.4" stroke-linejoin="round"/></g>
 <g class="lt-pid-tray-line"><circle cx="-12.1" cy="-7.7" r="2.475" fill="#1d1d1d" stroke="none"/></g></g>
-<text x="0" y="35" text-anchor="middle" class="lt-pid-equip-tag">NRV-101A</text></g></g>
-<g class="lt-pid-equip-wrap" data-id="V-101B" data-type="valve_check" transform="translate(501.524 363)"><g><g><g><line x1="-18" y1="0" x2="-12.1" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
+<text x="0" y="27" text-anchor="middle" class="lt-pid-equip-tag">NRV-101A</text></g>
+<g class="lt-pid-equip-wrap" data-id="V-101B" data-type="valve_check" transform="translate(506 270)"><g><g><line x1="-18" y1="0" x2="-12.1" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
 <line x1="12.1" y1="0" x2="18" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
 <path d="M -12.1 -7.7 L -12.1 7.7 L 0 0 Z M 12.1 -7.7 L 12.1 7.7 L 0 0 Z" class="lt-pid-valve-body" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.4" stroke-linejoin="round"/></g>
 <g class="lt-pid-tray-line"><circle cx="-12.1" cy="-7.7" r="2.475" fill="#1d1d1d" stroke="none"/></g></g>
-<text x="0" y="35" text-anchor="middle" class="lt-pid-equip-tag">NRV-101B</text></g></g>
-<g class="lt-pid-equip-wrap" data-id="F-101" data-type="filter" transform="translate(683.5036 256)"><g><g><path d="M -35 0 H -25 M 25 0 H 35 M 0 -35 V -28 M 0 28 V 35 M -35 22 H -25" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
+<text x="0" y="27" text-anchor="middle" class="lt-pid-equip-tag">NRV-101B</text></g>
+<g class="lt-pid-equip-wrap" data-id="F-101" data-type="filter" transform="translate(658 139)"><g><path d="M -35 0 H -25 M 25 0 H 35 M 0 -35 V -28 M 0 28 V 35 M -35 22 H -25" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
 <rect x="-25" y="-28" width="50" height="56" class="lt-pid-equip" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.6"/>
 <path d="M -21 0 H -11 M -5 0 H 5 M 11 0 H 21" class="lt-pid-tray-line" fill="none" stroke="#555" stroke-width="1"/></g>
-<text x="0" y="59" text-anchor="middle" class="lt-pid-equip-tag">Pressure Filter F-101</text></g></g>
-<g class="lt-pid-equip-wrap" data-id="V-102" data-type="valve_control" transform="translate(861.6354 256)"><g><g><g transform="translate(0 12)"><g><line x1="-18" y1="0" x2="-15.4" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
+<text x="0" y="-57" text-anchor="middle" class="lt-pid-equip-tag">Pressure Filter</text>
+<text x="0" y="-43" text-anchor="middle" class="lt-pid-equip-tag">F-101</text></g>
+<g class="lt-pid-equip-wrap" data-id="V-102" data-type="valve_control" transform="translate(60 469.55)"><g><g transform="translate(0 12)"><g><line x1="-18" y1="0" x2="-15.4" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
 <line x1="15.4" y1="0" x2="18" y2="0" class="lt-pid-process" stroke="#1d1d1d" stroke-width="2.6"/>
 <path d="M -15.4 -9.8 L -15.4 9.8 L 0 0 Z M 15.4 -9.8 L 15.4 9.8 L 0 0 Z" class="lt-pid-valve-body" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.4" stroke-linejoin="round"/></g></g>
 <g class="lt-pid-actuator" data-actuator="diaphragm"><line x1="0" y1="12" x2="0" y2="-4.1" class="lt-pid-tray-line" stroke="#555" stroke-width="1"/>
 <path d="M -14 -13.2 A 14 9.8 0 0 1 14 -13.2 Z" class="lt-pid-equip" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.6"/>
 <line x1="0" y1="-4.1" x2="0" y2="-13.2" class="lt-pid-tray-line" stroke="#555" stroke-width="1"/>
 <line x1="0" y1="-34" x2="0" y2="-23" class="lt-pid-tray-line" stroke="#555" stroke-width="1"/></g></g>
-<text x="0" y="62" text-anchor="middle" class="lt-pid-equip-tag">PCV-102</text></g></g>
-<g class="lt-pid-equip-wrap" data-id="E-101" data-type="hx_shell_tube" transform="translate(1034.8704 256)"><g><g><path d="M -65 0 H -59 M 59 0 H 65 M 0 -30 V -25 M 0 25 V 30" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
+<text x="0" y="54" text-anchor="middle" class="lt-pid-equip-tag">PCV-102</text></g>
+<g class="lt-pid-equip-wrap" data-id="E-101" data-type="hx_shell_tube" transform="translate(212 481.55)"><g><path d="M -65 0 H -59 M 59 0 H 65 M 0 -30 V -25 M 0 25 V 30" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
 <rect x="-59" y="-25" width="118" height="50" class="lt-pid-equip" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.6"/>
 <path d="M -44.84 -25 V 25 M 44.84 -25 V 25 M -44.84 -15 H 44.84 M -44.84 -5 H 44.84 M -44.84 5 H 44.84 M -44.84 15 H 44.84" class="lt-pid-tray-line" fill="none" stroke="#555" stroke-width="1"/></g>
-<text x="0" y="54" text-anchor="middle" class="lt-pid-equip-tag">Oil Cooler E-101</text></g></g>
-<g class="lt-pid-equip-wrap" data-id="T-102" data-type="vessel_v" transform="translate(1238.1882 256)"><g><g><path d="M 0 -65 V -62 H -14.5 V -53.06 M 0 -62 H 14.5 V -53.06 M 0 55 V 65 M -35 0 H -29 M 29 0 H 35 M -35 -25 H -29 M 29 25 H 35" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
+<text x="0" y="46" text-anchor="middle" class="lt-pid-equip-tag">Oil Cooler E-101</text></g>
+<g class="lt-pid-equip-wrap" data-id="T-102" data-type="vessel_v" transform="translate(398 506.55)"><g><path d="M 0 -65 V -62 H -14.5 V -53.06 M 0 -62 H 14.5 V -53.06 M 0 55 V 65 M -35 0 H -29 M 29 0 H 35 M -35 -25 H -29 M 29 25 H 35" class="lt-pid-process" fill="none" stroke="#1d1d1d" stroke-width="2.6"/>
 <path d="M -29 -40.5 A 29 14.5 0 0 1 29 -40.5 V 40.5 A 29 14.5 0 0 1 -29 40.5 Z" class="lt-pid-equip" fill="#ffffff" stroke="#1d1d1d" stroke-width="1.6"/></g>
-<text x="0" y="89" text-anchor="middle" class="lt-pid-equip-tag">Test Manifold T-102</text></g></g></g>
-<g class="lt-pid-lines lt-pid-signal-lines"><g><path d="M 683.5036 367 L 683.5036 299 L 683.5036 299 L 683.5036 291" class="lt-pid-electric"/></g></g>
-<g class="lt-pid-instruments"><g class="lt-inst" data-tag="PI-101" data-category="field_discrete" transform="translate(683.5036 367)"><g class="lt-inst-symbol"><circle cx="0" cy="0" r="14" class="lt-inst-body"/>
+<text x="0" y="-73" text-anchor="middle" class="lt-pid-equip-tag">Test Manifold T-102</text></g></g>
+<g class="lt-pid-lines lt-pid-signal-lines"><g class="lt-pid-link" data-tag="PI-101" data-target="F-101"><path d="M 658 220 L 658 167" class="lt-pid-tap lt-pid-line-path"/></g></g>
+<g class="lt-pid-instruments"><g class="lt-inst" data-tag="PI-101" data-category="field_discrete" transform="translate(658 234)"><g class="lt-inst-symbol"><circle cx="0" cy="0" r="14" class="lt-inst-body"/>
 <text x="0" y="-3" text-anchor="middle" class="lt-inst-tag">PI</text>
 <text x="0" y="9" text-anchor="middle" class="lt-inst-tag">101</text></g></g></g></svg>

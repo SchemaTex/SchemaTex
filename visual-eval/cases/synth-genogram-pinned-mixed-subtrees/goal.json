@@ -1,0 +1,19 @@
+{
+  "id": "synth-genogram-pinned-mixed-subtrees",
+  "type": "genogram",
+  "title": "Partially Pinned 3-Generation Extended Family (28 People)",
+  "goal": "Tests that partial @overrides pins (from editor drags) do NOT cause unpinned subtrees to explode horizontally past linear width bounds.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

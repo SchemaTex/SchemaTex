@@ -1,0 +1,31 @@
+ladder "IEC 61131-3 Function Block Suite — Timers, Counters & Math"
+
+rung 1 "Startup Purge Delay (TON) and Valve Pulse (TP)":
+  XIC(Purge_Req, name="Purge Request")
+  TON(T_Purge, PT=15s, name="Purge Delay")
+  OTE(Purge_Done, name="Purge Ready")
+
+rung 2 "Cool-Down Fan Overrun Timer (TOFF)":
+  XIC(Burner_On, name="Burner Active")
+  TOFF(T_Cooldown, PT=30s, name="Fan Overrun")
+  OTE(Cooling_Fan, name="Exhaust Fan")
+
+rung 3 "Lubrication Pulse Generator (TP)":
+  XIC(Cycle_Start, name="Cycle Start")
+  TP(T_LubePulse, PT=500ms, name="Lube Shot")
+  OTE(Lube_Solenoid, name="Lube Valve")
+
+rung 4 "Batch Piece Counter (CTU) with Preset 24":
+  XIC(Line_Run, name="Line Running")
+  ONS(Part_Edge, name="Part Edge")
+  CTU(C_Batch, PV=24, name="Pallet Counter")
+
+rung 5 "Totalizer Calculation (ADD + MUL + MOV)":
+  XIC(C_Batch.Q, name="Batch Complete")
+  ADD(Total_Pallets, name="Total_Pallets := Total_Pallets + 1")
+  MUL(Total_Units, name="Total_Units := Total_Pallets * 24")
+
+rung 6 "High-Count Threshold Check (GEQ) and Counter Reset":
+  XIC(Shift_Active, name="Shift Active")
+  GEQ(Total_Units, name="Total_Units >= 1000")
+  OTE(Shift_Target_Hit, name="Shift Target Lamp")

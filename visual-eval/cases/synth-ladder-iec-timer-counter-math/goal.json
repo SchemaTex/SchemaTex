@@ -1,0 +1,19 @@
+{
+  "id": "synth-ladder-iec-timer-counter-math",
+  "type": "ladder",
+  "title": "IEC 61131-3 Function Blocks: Timers, Counters, Math & Comparators",
+  "goal": "Tests IEC 61131-3 function blocks (TON, TOFF, TP, CTU, ADD, SUB, MUL, MOV, GEQ) rendering structured block pins (IN, PT/PV, Q, etc.) with zero text/wire overlap.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "Zero overlapping labels/wires/blocks; clean proportions and readable text."
+    }
+  ]
+}

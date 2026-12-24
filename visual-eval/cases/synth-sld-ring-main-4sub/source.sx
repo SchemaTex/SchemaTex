@@ -1,0 +1,45 @@
+sld "11 kV 4-Substation Ring Main Distribution"
+U1 = utility [voltage: "11 kV", label: "Grid Infeed North"]
+U2 = utility [voltage: "11 kV", label: "Grid Infeed South"]
+CB_U1 = breaker_vacuum [rating: "1250A 25kA", label: "Incomer CB1"]
+CB_U2 = breaker_vacuum [rating: "1250A 25kA", label: "Incomer CB2"]
+BUS_A = bus [voltage: "11 kV", label: "Primary Bus A"]
+BUS_B = bus [voltage: "11 kV", label: "Primary Bus B"]
+BT1 = bus_tie [rating: "1250A", label: "Primary Bus Coupler"]
+RMU1 = bus [voltage: "11 kV", label: "Substation 1 RMU"]
+RMU2 = bus [voltage: "11 kV", label: "Substation 2 RMU"]
+RMU3 = bus [voltage: "11 kV", label: "Substation 3 RMU"]
+RMU4 = bus [voltage: "11 kV", label: "Substation 4 RMU"]
+SW12 = switch_load [rating: "630A", label: "Ring Sw 1-2"]
+SW23 = switch_load [rating: "630A", label: "Ring Sw 2-3 (NO)"]
+SW34 = switch_load [rating: "630A", label: "Ring Sw 3-4"]
+T1 = transformer_dy [rating: "1000 kVA", voltage: "11/0.4 kV", label: "TX-1"]
+T2 = transformer_dy [rating: "1000 kVA", voltage: "11/0.4 kV", label: "TX-2"]
+T3 = transformer_dy [rating: "800 kVA", voltage: "11/0.4 kV", label: "TX-3"]
+T4 = transformer_dy [rating: "800 kVA", voltage: "11/0.4 kV", label: "TX-4"]
+L1 = load [rating: "650 kW", label: "Assembly Hall"]
+L2 = load [rating: "720 kW", label: "Paint Shop"]
+L3 = load [rating: "480 kW", label: "Warehouse"]
+L4 = load [rating: "510 kW", label: "Admin & HVAC"]
+U1 -> CB_U1
+CB_U1 -> BUS_A
+U2 -> CB_U2
+CB_U2 -> BUS_B
+BUS_A -> BT1
+BT1 -> BUS_B
+BUS_A -> RMU1 [cable: "3x185 mm² XLPE"]
+RMU1 -> SW12 [cable: "3x185 mm² XLPE"]
+SW12 -> RMU2
+RMU2 -> SW23 [cable: "3x185 mm² XLPE"]
+SW23 -> RMU3
+RMU3 -> SW34 [cable: "3x185 mm² XLPE"]
+SW34 -> RMU4
+RMU4 -> BUS_B [cable: "3x185 mm² XLPE"]
+RMU1 -> T1
+T1 -> L1
+RMU2 -> T2
+T2 -> L2
+RMU3 -> T3
+T3 -> L3
+RMU4 -> T4
+T4 -> L4

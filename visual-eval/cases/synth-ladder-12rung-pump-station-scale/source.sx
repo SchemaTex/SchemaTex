@@ -1,0 +1,95 @@
+ladder "Dual-Pump Booster Station — Lead/Lag Duty Alternation (12 Rungs)"
+
+rung 1 "Master Control Relay — Station Healthy":
+  XIO(EStop, name="E-Stop")
+  XIC(Phase_OK, name="3Ph Monitor")
+  XIO(Low_Suction, name="Low Suction")
+  OTE(Station_OK, name="Station OK")
+
+rung 2 "Low Pressure Lead Pump Demand":
+  XIC(Station_OK, name="Station OK")
+  XIC(PS_Low, name="Low Press SW")
+  TON(T_LeadStart, PT=2s, name="Lead Debounce")
+  OTE(Lead_Demand, name="Lead Demand")
+
+rung 3 "Very Low Pressure Lag Assist Demand":
+  XIC(Lead_Demand, name="Lead Demand")
+  XIC(PS_VeryLow, name="Crit Low Press")
+  TON(T_LagStart, PT=5s, name="Lag Delay")
+  OTE(Lag_Demand, name="Lag Demand")
+
+rung 4 "Pump 1 Fault Latch":
+  parallel:
+    branch:
+      XIC(P1_OL, name="P1 Overload")
+    branch:
+      XIC(P1_SealLeak, name="P1 Seal Leak")
+  OTL(P1_Fault, name="Pump 1 Fault")
+
+rung 5 "Pump 2 Fault Latch":
+  parallel:
+    branch:
+      XIC(P2_OL, name="P2 Overload")
+    branch:
+      XIC(P2_SealLeak, name="P2 Seal Leak")
+  OTL(P2_Fault, name="Pump 2 Fault")
+
+rung 6 "Fault Reset Pushbutton":
+  XIC(Reset_PB, name="Fault Reset")
+  RES(P1_Fault, name="Clear P1 Fault")
+  RES(P2_Fault, name="Clear P2 Fault")
+
+rung 7 "Pump 1 Run Command (Lead=1 or Lag Assist or P2 Fault Failover)":
+  XIC(Station_OK, name="Station OK")
+  XIO(P1_Fault, name="P1 Healthy")
+  parallel:
+    branch:
+      XIC(Lead_Demand, name="Lead Req")
+      XIO(Alt_Toggle, name="P1 is Lead")
+    branch:
+      XIC(Lag_Demand, name="Lag Req")
+    branch:
+      XIC(Lead_Demand, name="Lead Req")
+      XIC(P2_Fault, name="P2 Failed")
+  OTE(Pump1_Contactor, name="Pump 1 Run")
+
+rung 8 "Pump 2 Run Command (Lead=2 or Lag Assist or P1 Fault Failover)":
+  XIC(Station_OK, name="Station OK")
+  XIO(P2_Fault, name="P2 Healthy")
+  parallel:
+    branch:
+      XIC(Lead_Demand, name="Lead Req")
+      XIC(Alt_Toggle, name="P2 is Lead")
+    branch:
+      XIC(Lag_Demand, name="Lag Req")
+    branch:
+      XIC(Lead_Demand, name="Lead Req")
+      XIC(P1_Fault, name="P1 Failed")
+  OTE(Pump2_Contactor, name="Pump 2 Run")
+
+rung 9 "Alternation Edge Trigger on Demand Drop":
+  XIO(Lead_Demand, name="Demand Off")
+  ONS(Alt_Edge, name="Toggle Edge")
+  OTE(Alt_Step, name="Step Alternator")
+
+rung 10 "Pump 1 Start Counter":
+  XIC(Pump1_Contactor, name="P1 Running")
+  ONS(P1_StartEdge, name="P1 Edge")
+  CTU(C_P1Starts, PV=100, name="P1 Maint Count")
+
+rung 11 "High Discharge Pressure Shutdown":
+  XIC(PS_High, name="High Press Trip")
+  TON(T_HighPress, PT=1s, name="Trip Debounce")
+  OTE(HighPress_Alarm, name="Overpress Alarm")
+
+rung 12 "Common Station Alarm Beacon":
+  parallel:
+    branch:
+      XIC(P1_Fault, name="P1 Fault")
+    branch:
+      XIC(P2_Fault, name="P2 Fault")
+    branch:
+      XIC(HighPress_Alarm, name="Overpressure")
+    branch:
+      XIC(Low_Suction, name="Dry Run Trip")
+  OTE(Alarm_Beacon, name="Common Alarm")

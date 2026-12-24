@@ -1,16 +1,19 @@
-import { orthogonalRoute, compactRoute, intersectsBox, type RoutedNet } from "../../core/layout/orthogonal-router";
-import { labelPathPoints, edgeLabelObstacles, labelOverlap } from "../../core/label-placement";
-import type {
-  BlockAST,
-  BlockEdge,
-  BlockNode,
-} from "../../core/types";
-import {
-  estimateMaxLineWidth,
-  wrapTextToWidth,
-} from "../../core/text-metrics";
+import type { LabelBox } from "../../core/label-placement";
+import { estimateMaxLineWidth, estimateTextWidth, wrapTextToWidth } from "../../core/text-metrics";
+import { TITLE } from "../../core/theme";
+import { placeWireLabels } from "./labels";
+import type { BlockDiagramAST } from "./parser";
+import { placeFlow, splitRanks, type Cell, type Placement } from "./place";
+import { routeNets, type LatticePoint, type RoutedWire, type Terminal } from "./router";
+import { analyseFlow, type FlowEdge, type FlowGraph, type FlowNode } from "./structure";
 
-export interface LaidBlock {
+/** Where a branch taps the wire of its own signal. */
+interface Branching {
+  hasBranch?: boolean;
+  branchPoint?: { x: number; y: number };
+}
+
+export interface LaidBlock extends Branching {
   kind: "block";
   id: string;
   label: string;
@@ -20,32 +23,40 @@ export interface LaidBlock {
   y: number;
   width: number;
   height: number;
-  hasBranch?: boolean;
-  branchPoint?: { x: number; y: number };
+  /** Carries a signal back to an earlier stage. */
+  isReturn: boolean;
 }
 
-export interface LaidSum {
+/** A named signal joining several wires, e.g. a supply rail or shared bus. */
+export interface LaidSignal extends Branching {
+  kind: "signal";
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface LaidSum extends Branching {
   kind: "sum";
   id: string;
   cx: number;
   cy: number;
   r: number;
-  hasBranch?: boolean;
-  branchPoint?: { x: number; y: number };
 }
 
-export interface LaidPort {
+export interface LaidPort extends Branching {
   kind: "port";
   id: string;
   label: string;
+  /** The point its wire attaches to; the text runs away from it. */
   x: number;
   y: number;
   isInput: boolean;
-  hasBranch?: boolean;
-  branchPoint?: { x: number; y: number };
 }
 
-export type LaidNode = LaidBlock | LaidSum | LaidPort;
+export type LaidNode = LaidBlock | LaidSignal | LaidSum | LaidPort;
 
 export interface LaidEdgePolarity {
   sign: "+" | "-";
@@ -66,6 +77,8 @@ export interface LaidEdge {
   midX: number;
   midY: number;
   isFeedback: boolean;
+  /** Any leg of a return path, including the tap that feeds it. */
+  isReturn: boolean;
   polarity?: LaidEdgePolarity;
 }
 
@@ -74,6 +87,10 @@ export interface BlockDiagramLayout {
   height: number;
   nodes: LaidNode[];
   edges: LaidEdge[];
+  /** Pickoff dots: every point where one signal splits. */
+  junctions: { x: number; y: number; isReturn: boolean }[];
+  /** Heading over declared elements that nothing connects to. */
+  unconnected?: { x: number; y: number };
   title?: string;
   topOffset: number;
 }
@@ -84,97 +101,34 @@ export interface BlockDiagramCollisions {
   labelNode: string[];
 }
 
-const SUM_R = 12;
-const MIN_BLOCK_W = 126;
-const MAX_BLOCK_W = 230;
-const MIN_BLOCK_H = 54;
+/** Blocks, pins and wires all sit on one lattice, so wires never run closer
+ *  together than this. */
+const PITCH = 16;
 const BLOCK_FONT = 14;
 const BLOCK_LINE_H = 16;
 const BLOCK_TEXT_MAX = 190;
 const EDGE_FONT = 12;
 const EDGE_LINE_H = 14;
-const EDGE_TEXT_MAX = 165;
-const MIN_COL_GAP = 64;
-const ROW_GAP = 42;
-const TOP_PAD = 32;
-const BOTTOM_PAD = 34;
+const EDGE_TEXT_MAX = 145;
+const PORT_FONT = 13;
+const TOP_PAD = 24;
 const SIDE_PAD = 34;
-const FEEDBACK_LANE_GAP = 28;
-
-interface NodeMeasure {
-  width: number;
-  height: number;
-  label: string;
-  lines: string[];
-}
-
-function measureBlock(block: BlockNode): NodeMeasure {
-  const lines = wrapTextToWidth(
-    block.label,
-    BLOCK_FONT,
-    BLOCK_TEXT_MAX,
-    { fontWeight: 600 }
-  );
-  const label = lines.join("\n");
-  const width = Math.max(
-    MIN_BLOCK_W,
-    Math.min(
-      MAX_BLOCK_W,
-      Math.ceil(estimateMaxLineWidth(label, BLOCK_FONT, { fontWeight: 600 })) +
-        28
-    )
-  );
-  const height = Math.max(
-    MIN_BLOCK_H,
-    lines.length * BLOCK_LINE_H + 22
-  );
-  return { width, height, label, lines };
-}
-
-function measureEdgeLabel(label: string | undefined): {
-  label?: string;
-  lines?: string[];
-  width?: number;
-  height?: number;
-} {
-  if (!label) return {};
-  const lines = wrapTextToWidth(label, EDGE_FONT, EDGE_TEXT_MAX);
-  const normalized = lines.join("\n");
-  return {
-    label: normalized,
-    lines,
-    // Signal names use italic text; leave
-    // a conservative optical allowance beyond system-ui measurement.
-    width: Math.ceil(estimateMaxLineWidth(normalized, EDGE_FONT) * 1.16) + 14,
-    height: lines.length * EDGE_LINE_H + 4,
-  };
-}
-
-function centeredRows(
-  ids: string[],
-  heightOf: (id: string) => number,
-  contentHeight: number,
-  top: number = TOP_PAD
-): Map<string, number> {
-  const total =
-    ids.reduce((sum, id) => sum + heightOf(id), 0) +
-    Math.max(0, ids.length - 1) * ROW_GAP;
-  let cursor = top + (contentHeight - total) / 2;
-  const centers = new Map<string, number>();
-  for (const id of ids) {
-    const height = heightOf(id);
-    centers.set(id, cursor + height / 2);
-    cursor += height + ROW_GAP;
-  }
-  return centers;
-}
-
-function portOffset(index: number, count: number, height: number): number {
-  if (count <= 1) return 0;
-  const available = Math.max(0, height - 24);
-  const step = Math.min(18, available / Math.max(1, count - 1));
-  return (index - (count - 1) / 2) * step;
-}
+const BOTTOM_PAD = 30;
+/** A row wider than this no longer reads at page width. */
+const PAGE_WIDTH = 1350;
+/** Below this a single row is always the natural drawing. */
+const COMPACT_WIDTH = 1200;
+const MAX_ASPECT = 2.6;
+const MIN_ASPECT = 1.1;
+const MAX_BANDS = 6;
+/** Tried in turn until no label touches anything: more space between columns
+ *  and rows, then pins far enough apart for a label between their wires. */
+const ROOMIER = [
+  { slack: 0, pinPitch: 1 },
+  { slack: 1, pinPitch: 1 },
+  { slack: 1, pinPitch: 2 },
+  { slack: 2, pinPitch: 2 },
+];
 
 function rectsOverlap(
   a: { x: number; y: number; width: number; height: number },
@@ -192,7 +146,7 @@ export function findBlockDiagramCollisions(
   layout: BlockDiagramLayout
 ): BlockDiagramCollisions {
   const nodeRects = layout.nodes.flatMap((node) => {
-    if (node.kind === "block") {
+    if (node.kind === "block" || node.kind === "signal") {
       return [{ id: node.id, x: node.x, y: node.y, width: node.width, height: node.height }];
     }
     if (node.kind === "sum") {
@@ -243,537 +197,621 @@ export function findBlockDiagramCollisions(
   };
 }
 
-export function layoutBlockDiagram(ast: BlockAST): BlockDiagramLayout {
-  const blockById = new Map(ast.blocks.map((block) => [block.id, block] as const));
-  const sumById = new Map(ast.sums.map((sum) => [sum.id, sum] as const));
-  const explicitIds = new Set([...blockById.keys(), ...sumById.keys()]);
-  const nodeIds = new Set<string>(explicitIds);
-  for (const edge of ast.connections) {
-    nodeIds.add(edge.from);
-    nodeIds.add(edge.to);
-  }
+interface Measure {
+  lines: string[];
+  w: number;
+  h: number;
+}
 
-  const outgoing = new Map<string, BlockEdge[]>();
-  const incoming = new Map<string, BlockEdge[]>();
-  for (const id of nodeIds) {
-    outgoing.set(id, []);
-    incoming.set(id, []);
-  }
-  for (const edge of ast.connections) {
-    outgoing.get(edge.from)?.push(edge);
-    incoming.get(edge.to)?.push(edge);
-  }
+interface Net {
+  source: string;
+  edges: FlowEdge[];
+}
 
-  const entries = [...nodeIds].filter(
-    (id) => (incoming.get(id)?.length ?? 0) === 0
-  );
-  if (entries.length === 0 && nodeIds.size > 0) entries.push([...nodeIds][0]!);
-  entries.sort((a, b) => {
-    if (a === "in") return -1;
-    if (b === "in") return 1;
-    return 0;
-  });
+const even = (px: number): number => Math.ceil(px / (PITCH * 2)) * 2;
 
-  // Separate actual cycle-closing edges, then rank the remaining DAG by
-  // longest path. A shortcut (power/control feeding multiple stages) must not
-  // collapse those successive stages into the same column.
-  const visited = new Set<string>(), active = new Set<string>();
-  const reverseOrder: string[] = [];
-  const feedback = new Set<BlockEdge>();
-  const visit = (id: string): void => {
-    if (visited.has(id)) return;
-    visited.add(id); active.add(id);
-    for (const edge of outgoing.get(id) ?? []) {
-      if (active.has(edge.to)) feedback.add(edge);
-      else visit(edge.to);
+/** Side length that seats `pins` pins, `pitch` apart, around its centre. */
+const sideFor = (pins: number, pitch: number): number =>
+  2 * (Math.ceil((pins - 1) / 2) * pitch + 1);
+
+const isReturnLeg = (graph: FlowGraph, e: FlowEdge): boolean =>
+  e.back || graph.returns.has(e.from) || graph.returns.has(e.to);
+
+/**
+ * Edges that carry the same signal share one wire with pickoff dots. A summing
+ * junction, port or named signal has one output by definition; a block may
+ * have several, told apart by their labels. A return path taps the main output.
+ */
+function groupNets(graph: FlowGraph): Net[] {
+  const nets: Net[] = [];
+  for (const [source, outs] of graph.outs) {
+    const single = graph.nodes.get(source)!.kind !== "block";
+    const main = outs.find((e) => e.spine) ?? outs.find((e) => !isReturnLeg(graph, e)) ?? outs[0];
+    const groups = new Map<string, FlowEdge[]>();
+    for (const e of outs) {
+      const taps = single || graph.returns.has(e.to);
+      const key = (taps ? main! : e).source.label ?? "";
+      groups.set(key, [...(groups.get(key) ?? []), e]);
     }
-    active.delete(id); reverseOrder.push(id);
+    for (const edges of groups.values()) nets.push({ source, edges });
+  }
+  return nets;
+}
+
+function measureNodes(graph: FlowGraph, nets: Net[], pinPitch: number): Map<string, Measure> {
+  const pins = (id: string): number => {
+    const flows = (e: FlowEdge): boolean => !e.back || graph.returns.has(e.from);
+    const outputs = nets.filter((n) => n.source === id && n.edges.some(flows)).length;
+    const inputs = graph.ins.get(id)!.filter((e) => !e.back).length;
+    return Math.max(1, outputs, inputs);
   };
-  for (const id of [...entries, ...nodeIds]) visit(id);
-  const layer = new Map([...nodeIds].map(id => [id, 0]));
-  for (const id of reverseOrder.reverse()) {
-    for (const edge of outgoing.get(id) ?? []) {
-      if (!feedback.has(edge)) layer.set(edge.to, Math.max(layer.get(edge.to)!, layer.get(id)! + 1));
+  const measure = (node: FlowNode, count: number): Measure => {
+    if (node.kind === "sum") {
+      // One input per side up to three; beyond that, three rows of pins.
+      const inputs = graph.ins.get(node.id)?.length ?? 0;
+      let r = 1;
+      while (r === 1 ? inputs > 3 : inputs > 3 * (2 * r - 1)) r++;
+      return { lines: [], w: r * 2, h: r * 2 };
     }
-  }
-
-  const measures = new Map<string, NodeMeasure>();
-  for (const block of ast.blocks) measures.set(block.id, measureBlock(block));
-  for (const sum of ast.sums) {
-    measures.set(sum.id, {
-      width: SUM_R * 2,
-      height: SUM_R * 2,
-      label: "",
-      lines: [],
-    });
-  }
-  for (const id of nodeIds) {
-    if (!measures.has(id)) {
-      measures.set(id, { width: 20, height: 20, label: id, lines: [id] });
-    }
-  }
-
-  const maxLayer = Math.max(0, ...layer.values());
-  const layers: string[][] = Array.from({ length: maxLayer + 1 }, () => []);
-  for (const id of nodeIds) layers[layer.get(id) ?? 0]!.push(id);
-
-  // Barycentric ordering keeps peers near the average row of their parents.
-  for (let rank = 1; rank < layers.length; rank++) {
-    const previousOrder = new Map(
-      layers[rank - 1]!.map((id, index) => [id, index] as const)
-    );
-    layers[rank]!.sort((left, right) => {
-      const score = (id: string): number => {
-        const parents = (incoming.get(id) ?? [])
-          .map((edge) => previousOrder.get(edge.from))
-          .filter((value): value is number => value !== undefined);
-        return parents.length
-          ? parents.reduce((sum, value) => sum + value, 0) / parents.length
-          : Number.MAX_SAFE_INTEGER;
-      };
-      return score(left) - score(right);
-    });
-  }
-
-  // A return-path block (for example a feedback sensor) is not another stage
-  // in the forward pipeline. Detect it from topology and place it in a
-  // dedicated side band. This keeps the main path aligned without relying on
-  // role names or diagram-specific IDs.
-  const feedbackNodeSide = new Map<string, "above" | "below">();
-  for (const id of nodeIds) {
-    const ins = incoming.get(id) ?? [];
-    const outs = outgoing.get(id) ?? [];
-    if (
-      explicitIds.has(id) &&
-      ins.length > 0 &&
-      outs.length > 0 &&
-      outs.every(
-        (edge) => (layer.get(edge.to) ?? 0) < (layer.get(id) ?? 0)
-      )
-    ) {
-      feedbackNodeSide.set(
-        id,
-        blockById.get(id)?.route === "above" ? "above" : "below"
-      );
-    }
-  }
-
-  const normalLayers = layers.map((ids) =>
-    ids.filter((id) => !feedbackNodeSide.has(id))
-  );
-  const stackHeights = normalLayers.map((ids) =>
-    ids.reduce((sum, id) => sum + measures.get(id)!.height, 0) +
-    Math.max(0, ids.length - 1) * ROW_GAP
-  );
-  const contentHeight = Math.max(MIN_BLOCK_H, ...stackHeights);
-  const feedbackEdges = ast.connections.filter(
-    (edge) => (layer.get(edge.to) ?? 0) <= (layer.get(edge.from) ?? 0)
-  );
-  const feedbackEdgeSide = (edge: BlockEdge): "above" | "below" =>
-    feedbackNodeSide.get(edge.from) === "above" ? "above" : "below";
-  const aboveFeedbackCount = feedbackEdges.filter(
-    (edge) => feedbackEdgeSide(edge) === "above"
-  ).length;
-  const belowFeedbackCount = feedbackEdges.length - aboveFeedbackCount;
-  const feedbackNodes = [...feedbackNodeSide].sort(
-    ([left], [right]) =>
-      (layer.get(left) ?? 0) - (layer.get(right) ?? 0) ||
-      layers[layer.get(left) ?? 0]!.indexOf(left) -
-        layers[layer.get(right) ?? 0]!.indexOf(right)
-  );
-  const aboveFeedbackNodes = feedbackNodes
-    .filter(([, side]) => side === "above")
-    .map(([id]) => id);
-  const belowFeedbackNodes = feedbackNodes
-    .filter(([, side]) => side === "below")
-    .map(([id]) => id);
-  const stackHeight = (ids: string[]): number =>
-    ids.reduce((sum, id) => sum + measures.get(id)!.height, 0) +
-    Math.max(0, ids.length - 1) * ROW_GAP;
-  const aboveStackHeight = stackHeight(aboveFeedbackNodes);
-  const belowStackHeight = stackHeight(belowFeedbackNodes);
-  const aboveLaneBand = aboveFeedbackCount * FEEDBACK_LANE_GAP;
-  const normalTop =
-    TOP_PAD +
-    aboveLaneBand +
-    aboveStackHeight +
-    (aboveFeedbackNodes.length > 0 ? ROW_GAP : 0);
-
-  const columnWidths = layers.map((ids) =>
-    Math.max(MIN_BLOCK_W, ...ids.map((id) => measures.get(id)!.width))
-  );
-  // Horizontal whitespace is a measured property of the edges between two
-  // columns. Short labels should not force poster-wide diagrams, while the
-  // last of several fan-out channels still gets enough room for its label.
-  const pairSources = new Map<string, string[]>();
-  for (const edge of ast.connections) {
-    const fromLayer = layer.get(edge.from) ?? 0;
-    const toLayer = layer.get(edge.to) ?? 0;
-    if (toLayer <= fromLayer) continue;
-    const key = `${fromLayer}:${toLayer}`;
-    const ids = pairSources.get(key) ?? [];
-    if (!ids.includes(edge.from)) ids.push(edge.from);
-    pairSources.set(key, ids);
-  }
-  for (const [key, ids] of pairSources) {
-    const fromLayer = Number(key.split(":")[0]);
-    ids.sort(
-      (left, right) =>
-        layers[fromLayer]!.indexOf(left) - layers[fromLayer]!.indexOf(right)
-    );
-  }
-  const columnGaps = Array.from(
-    { length: Math.max(0, layers.length - 1) },
-    () => MIN_COL_GAP
-  );
-  for (const edge of ast.connections) {
-    const fromLayer = layer.get(edge.from) ?? 0;
-    const toLayer = layer.get(edge.to) ?? 0;
-    if (toLayer !== fromLayer + 1) continue;
-    const sources = pairSources.get(`${fromLayer}:${toLayer}`) ?? [edge.from];
-    const sourceRank = Math.max(0, sources.indexOf(edge.from));
-    const remainingFraction = 1 - (sourceRank + 1) / (sources.length + 1);
-    const labelWidth = measureEdgeLabel(edge.label).width ?? 0;
-    const required = labelWidth > 0
-      ? Math.ceil((labelWidth + 12) / Math.max(0.2, remainingFraction))
-      : MIN_COL_GAP;
-    columnGaps[fromLayer] = Math.max(
-      columnGaps[fromLayer] ?? MIN_COL_GAP,
-      required
-    );
-  }
-  const columnCenters: number[] = [];
-  let xCursor = SIDE_PAD;
-  for (let rank = 0; rank < columnWidths.length; rank++) {
-    const width = columnWidths[rank]!;
-    columnCenters.push(xCursor + width / 2);
-    xCursor += width + (columnGaps[rank] ?? 0);
-  }
-  let width = Math.max(360, xCursor + SIDE_PAD);
-
-  const centers = new Map<string, { x: number; y: number }>();
-  normalLayers.forEach((ids, rank) => {
-    const rowCenters = centeredRows(
-      ids,
-      (id) => measures.get(id)!.height,
-      contentHeight,
-      normalTop
-    );
-    for (const id of ids) {
-      centers.set(id, {
-        x: columnCenters[rank]!,
-        y: rowCenters.get(id)!,
-      });
-    }
-  });
-  let aboveCursor = TOP_PAD + aboveLaneBand;
-  for (const id of aboveFeedbackNodes) {
-    const measure = measures.get(id)!;
-    centers.set(id, {
-      x: columnCenters[layer.get(id) ?? 0]!,
-      y: aboveCursor + measure.height / 2,
-    });
-    aboveCursor += measure.height + ROW_GAP;
-  }
-  let belowCursor =
-    normalTop +
-    contentHeight +
-    (belowFeedbackNodes.length > 0 ? ROW_GAP : 0);
-  for (const id of belowFeedbackNodes) {
-    const measure = measures.get(id)!;
-    centers.set(id, {
-      x: columnCenters[layer.get(id) ?? 0]!,
-      y: belowCursor + measure.height / 2,
-    });
-    belowCursor += measure.height + ROW_GAP;
-  }
-
-  // A single return block sits between the pickup and the summing input,
-  // with signal flow right-to-left along the return row.
-  const returnBlocks = new Set<string>();
-  for (const [id] of feedbackNodeSide) {
-    const ins = incoming.get(id) ?? [], outs = outgoing.get(id) ?? [];
-    if (ins.length !== 1 || outs.length !== 1) continue;
-    const source = centers.get(ins[0]!.from)!, target = centers.get(outs[0]!.to)!;
-    if ((outgoing.get(ins[0]!.from)?.length ?? 0) < 2) continue;
-    const pickupX = source.x + measures.get(ins[0]!.from)!.width / 2 + 30;
-    centers.get(id)!.x = (target.x + pickupX) / 2;
-    returnBlocks.add(id);
-  }
-  const takeoffs = new Map<string, { x: number; y: number }>();
-  for (const [id, outs] of outgoing) {
-    if (outs.length > 1 && outs.some(e => returnBlocks.has(e.to) || feedback.has(e))) {
-      const center = centers.get(id)!;
-      takeoffs.set(id, { x: center.x + measures.get(id)!.width / 2 + 30, y: center.y });
-    }
-  }
-
-  const nodes: LaidNode[] = [];
-  const branchCount = new Map<string, number>();
-  for (const edge of ast.connections) {
-    branchCount.set(edge.from, (branchCount.get(edge.from) ?? 0) + 1);
-  }
-  for (const id of nodeIds) {
-    const center = centers.get(id)!;
-    const measure = measures.get(id)!;
-    const block = blockById.get(id);
-    const sum = sumById.get(id);
-    if (block) {
-      nodes.push({
-        kind: "block",
-        id,
-        label: measure.label,
-        labelLines: measure.lines,
-        role: block.role ?? "generic",
-        x: center.x - measure.width / 2,
-        y: center.y - measure.height / 2,
-        width: measure.width,
-        height: measure.height,
-        hasBranch: (branchCount.get(id) ?? 0) > 1,
-        branchPoint: takeoffs.get(id),
-      });
-    } else if (sum) {
-      nodes.push({
-        kind: "sum",
-        id,
-        cx: center.x,
-        cy: center.y,
-        r: SUM_R,
-        hasBranch: (branchCount.get(id) ?? 0) > 1,
-        branchPoint: takeoffs.get(id),
-      });
-    } else {
-      nodes.push({
-        kind: "port",
-        id,
-        label: id === "in" || id === "out" ? id : "",
-        x: center.x,
-        y: center.y,
-        isInput: (incoming.get(id)?.length ?? 0) === 0,
-        hasBranch: (branchCount.get(id) ?? 0) > 1,
-        branchPoint: takeoffs.get(id),
-      });
-    }
-  }
-
-  const nodeHeight = (id: string): number => measures.get(id)?.height ?? 20;
-  const outgoingOrder = new Map<BlockEdge, number>();
-  const incomingOrder = new Map<BlockEdge, number>();
-  for (const edges of outgoing.values()) {
-    [...edges]
-      .sort((a, b) => (centers.get(a.to)?.y ?? 0) - (centers.get(b.to)?.y ?? 0))
-      .forEach((edge, index) => outgoingOrder.set(edge, index));
-  }
-  for (const edges of incoming.values()) {
-    [...edges]
-      .sort((a, b) => (centers.get(a.from)?.y ?? 0) - (centers.get(b.from)?.y ?? 0))
-      .forEach((edge, index) => incomingOrder.set(edge, index));
-  }
-
-  const sourceRanksByPair = new Map<string, Map<string, number>>();
-  const sourceCountsByPair = new Map<string, number>();
-  for (const [key, pairIds] of pairSources) {
-    const ids = [...pairIds].sort(
-      (left, right) =>
-        (centers.get(left)?.y ?? 0) - (centers.get(right)?.y ?? 0)
-    );
-    sourceRanksByPair.set(
-      key,
-      new Map(ids.map((id, index) => [id, index] as const))
-    );
-    sourceCountsByPair.set(key, ids.length);
-  }
-
-  // Terms describe incoming pins in connection declaration order. Signal
-  // names are labels and need not match the upstream block ID.
-  const sumPolarity = new Map<BlockEdge, "+" | "-">();
-  for (const sum of ast.sums) {
-    (incoming.get(sum.id) ?? []).forEach((edge, index) => {
-      sumPolarity.set(edge, sum.inputs[index]?.startsWith("-") ? "-" : "+");
-    });
-  }
-
-  const edges: LaidEdge[] = [];
-  let aboveFeedbackIndex = 0;
-  let belowFeedbackIndex = 0;
-  const belowStackEnd =
-    normalTop +
-    contentHeight +
-    (belowFeedbackNodes.length > 0 ? ROW_GAP + belowStackHeight : 0);
-  const belowLaneStart = belowStackEnd + BOTTOM_PAD;
-  for (const edge of ast.connections) {
-    const source = centers.get(edge.from);
-    const target = centers.get(edge.to);
-    if (!source || !target) continue;
-    const fromLayer = layer.get(edge.from) ?? 0;
-    const toLayer = layer.get(edge.to) ?? 0;
-    const outgoingEdges = outgoing.get(edge.from) ?? [];
-    const incomingEdges = incoming.get(edge.to) ?? [];
-    const sourceY = takeoffs.has(edge.from) ? source.y :
-      source.y +
-      portOffset(
-        outgoingOrder.get(edge) ?? 0,
-        outgoingEdges.length,
-        nodeHeight(edge.from)
-      );
-    const targetY =
-      target.y +
-      portOffset(
-        incomingOrder.get(edge) ?? 0,
-        incomingEdges.length,
-        nodeHeight(edge.to)
-      );
-    const sourceX = source.x + measures.get(edge.from)!.width / 2;
-    const targetX = target.x - measures.get(edge.to)!.width / 2;
-    const measuredLabel = measureEdgeLabel(edge.label);
-
-    let path: string;
-    let midX: number;
-    let midY: number;
-    let isFeedback = false;
-
-    const takeoff = takeoffs.get(edge.from);
-    if (returnBlocks.has(edge.to) && takeoff) {
-      const right = target.x + measures.get(edge.to)!.width / 2;
-      path = `M ${takeoff.x} ${takeoff.y} L ${takeoff.x} ${target.y} L ${right} ${target.y}`;
-      midX = (takeoff.x + right) / 2;
-      midY = target.y - 7;
-    } else if (returnBlocks.has(edge.from)) {
-      isFeedback = true;
-      const left = source.x - measures.get(edge.from)!.width / 2;
-      const side = feedbackEdgeSide(edge);
-      const targetEdgeY = target.y + (side === "above" ? -1 : 1) * nodeHeight(edge.to) / 2;
-      path = `M ${left} ${source.y} L ${target.x} ${source.y} L ${target.x} ${targetEdgeY}`;
-      midX = (left + target.x) / 2;
-      midY = source.y - 7;
-    } else if (toLayer > fromLayer) {
-      const pairKey = `${fromLayer}:${toLayer}`;
-      const sourceRank =
-        sourceRanksByPair.get(pairKey)?.get(edge.from) ?? 0;
-      const sourceCount = sourceCountsByPair.get(pairKey) ?? 1;
-      const fraction = (sourceRank + 1) / (sourceCount + 1);
-      const channelX = sourceX + (targetX - sourceX) * fraction;
-      path = Math.abs(sourceY - targetY) < 0.5
-        ? `M ${sourceX} ${sourceY} L ${targetX} ${targetY}`
-        : `M ${sourceX} ${sourceY} L ${channelX} ${sourceY} L ${channelX} ${targetY} L ${targetX} ${targetY}`;
-      midX = Math.abs(sourceY - targetY) < 0.5
-        ? (sourceX + targetX) / 2
-        : (channelX + targetX) / 2;
-      midY = targetY - 7;
-    } else {
-      isFeedback = true;
-      const side = feedbackEdgeSide(edge);
-      const laneY = side === "above"
-        ? TOP_PAD + aboveFeedbackIndex++ * FEEDBACK_LANE_GAP
-        : belowLaneStart + belowFeedbackIndex++ * FEEDBACK_LANE_GAP;
-      const sourceEdgeY = side === "above"
-        ? source.y - nodeHeight(edge.from) / 2
-        : source.y + nodeHeight(edge.from) / 2;
-      const targetEdgeY = side === "above"
-        ? target.y - nodeHeight(edge.to) / 2
-        : target.y + nodeHeight(edge.to) / 2;
-      path = takeoff
-        ? `M ${takeoff.x} ${takeoff.y} L ${takeoff.x} ${laneY} L ${target.x} ${laneY} L ${target.x} ${targetEdgeY}`
-        : `M ${source.x} ${sourceEdgeY} L ${source.x} ${laneY} L ${target.x} ${laneY} L ${target.x} ${targetEdgeY}`;
-      midX = (source.x + target.x) / 2;
-      midY = laneY + (side === "above" ? 7 : -7);
-    }
-
-    let polarity: LaidEdgePolarity | undefined;
-    if (sumById.has(edge.to)) {
-      const sign = sumPolarity.get(edge) ?? "+";
-      const side = feedbackEdgeSide(edge);
-      const pin = isFeedback ? side === "above" ? "top" : "bottom" : "left";
-      polarity = {
-        sign,
-        pin,
-        x: isFeedback ? target.x - 8 : targetX - 8,
-        y: isFeedback
-          ? target.y + (side === "above" ? -SUM_R - 4 : SUM_R + 10)
-          : targetY - 8,
+    if (node.kind === "block") {
+      const lines = wrapTextToWidth(node.label, BLOCK_FONT, BLOCK_TEXT_MAX, { fontWeight: 600 });
+      const text = estimateMaxLineWidth(lines.join("\n"), BLOCK_FONT, { fontWeight: 600 });
+      return {
+        lines,
+        w: Math.max(8, even(text + 24)),
+        h: Math.max(4, even(lines.length * BLOCK_LINE_H + 20), sideFor(count, pinPitch)),
       };
     }
+    const lines = wrapTextToWidth(node.label, PORT_FONT, EDGE_TEXT_MAX);
+    const text = estimateMaxLineWidth(lines.join("\n"), PORT_FONT, { fontWeight: 600 });
+    return {
+      lines,
+      w: Math.max(node.kind === "signal" ? 6 : 2, even(text + (node.kind === "signal" ? 24 : 6))),
+      h: Math.max(2, even(lines.length * BLOCK_LINE_H), node.kind === "port" ? sideFor(count, pinPitch) : 2),
+    };
+  };
+  return new Map([
+    ...[...graph.nodes.values()].map((n) => [n.id, measure(n, pins(n.id))] as const),
+    ...graph.orphans.map((n) => [n.id, measure(n, 1)] as const),
+  ]);
+}
 
-    edges.push({
-      from: edge.from,
-      to: edge.to,
-      label: measuredLabel.label,
-      labelLines: measuredLabel.lines,
-      labelWidth: measuredLabel.width,
-      labelHeight: measuredLabel.height,
-      discrete: !!edge.discrete,
-      path,
-      midX,
-      midY,
-      isFeedback,
-      polarity,
-    });
-  }
-
-  const routeBoxes = nodes.map(n => n.kind === "block"
-    ? {id:n.id,left:n.x-16,right:n.x+n.width+16,top:n.y-16,bottom:n.y+n.height+16}
-    : n.kind === "sum" ? {id:n.id,left:n.cx-n.r-16,right:n.cx+n.r+16,top:n.cy-n.r-16,bottom:n.cy+n.r+16} : undefined).filter(n => n !== undefined);
-  const routed: RoutedNet[] = [];
-  for (const edge of edges) {
-    let points = labelPathPoints(edge.path);
-    const blocked = points.slice(1).some((p,i) => routeBoxes.some(box => box.id !== edge.from && box.id !== edge.to && intersectsBox(points[i]!,p,box)));
-    if (blocked && !edge.isFeedback) {
-      const start = points[0]!, end = points[points.length-1]!;
-      points = compactRoute([start, ...orthogonalRoute({x:start.x+24,y:start.y},{x:end.x-24,y:end.y},routeBoxes,routed,String(routed.length)),end]);
-      edge.path = points.map((p,i)=>`${i?"L":"M"} ${p.x} ${p.y}`).join(" ");
-    }
-    routed.push({net:String(routed.length),points});
-  }
-
-  // Labels belong to a clear horizontal run, not necessarily its final run.
-  // Keep the nearest collision-free position on their own edge.
-  const occupied = nodes.flatMap(node => node.kind === "block"
-    ? [{ x: node.x - 5, y: node.y - 5, width: node.width + 10, height: node.height + 10 }]
-    : node.kind === "sum" ? [{ x: node.cx - node.r - 5, y: node.cy - node.r - 5, width: node.r * 2 + 10, height: node.r * 2 + 10 }] : []);
-  const wireObstacles = edges.flatMap(edge => edgeLabelObstacles(labelPathPoints(edge.path)));
-  for (const edge of edges) {
-    if (!edge.labelWidth || !edge.labelHeight) continue;
-    const width = edge.labelWidth, height = edge.labelHeight;
-    const points = labelPathPoints(edge.path);
-    const candidates: {x:number;y:number}[] = [];
-    for (let i = points.length-1; i > 0; i--) {
-      const a=points[i-1]!,b=points[i]!;
-      if (a.y===b.y && Math.abs(a.x-b.x)>16) {
-        for (const fraction of [0.5,0.25,0.75]) for (const sign of [-1,1]) candidates.push({x:a.x+(b.x-a.x)*fraction,y:a.y+sign*(height/2+7)});
-      } else if (a.x===b.x && Math.abs(a.y-b.y)>height+8) {
-        for (const fraction of [0.5,0.25,0.75]) for (const sign of [1,-1]) candidates.push({x:a.x+sign*(width/2+7),y:a.y+(b.y-a.y)*fraction});
-      }
-    }
-    let best={x:edge.midX,y:edge.midY},score=Infinity,wireScore=Infinity;
-    for (const p of candidates) {
-      const rect={x:p.x-width/2,y:p.y-height/2,width,height};
-      // Never trade text over a block for fewer wire intersections in a
-      // dense fanout: preserve nodes and other labels before scoring wires.
-      const overlap=occupied.reduce((sum,o)=>sum+labelOverlap(rect,o),0);
-      const wireOverlap=wireObstacles.reduce((sum,o)=>sum+labelOverlap(rect,o),0);
-      if (overlap<score || (overlap===score && wireOverlap<wireScore)) {best=p;score=overlap;wireScore=wireOverlap;}
-      if (!score && !wireScore) break;
-    }
-    edge.midX=best.x;edge.midY=best.y;
-    occupied.push({x:best.x-width/2-3,y:best.y-height/2-3,width:width+6,height:height+6});
-  }
-
-  let height =
-    belowLaneStart +
-    Math.max(BOTTOM_PAD, belowFeedbackCount * FEEDBACK_LANE_GAP);
-
-  for (const edge of edges) {
-    for (const p of labelPathPoints(edge.path)) {width=Math.max(width,p.x+SIDE_PAD);height=Math.max(height,p.y+BOTTOM_PAD);}
-    width=Math.max(width,edge.midX+(edge.labelWidth??0)/2+SIDE_PAD);
-    height=Math.max(height,edge.midY+(edge.labelHeight??0)/2+BOTTOM_PAD);
-  }
-
+function measureEdgeLabel(label: string | undefined): {
+  lines: string[];
+  width: number;
+  height: number;
+} | undefined {
+  if (!label) return undefined;
+  const lines = wrapTextToWidth(label, EDGE_FONT, EDGE_TEXT_MAX);
   return {
-    width,
-    height,
+    lines,
+    // Signal names are italic; allow a little beyond the upright estimate.
+    width: Math.ceil(estimateMaxLineWidth(lines.join("\n"), EDGE_FONT) * 1.06) + 6,
+    height: lines.length * EDGE_LINE_H + 2,
+  };
+}
+
+/** Offsets from the centre pin, in the order the wires fan out. */
+function assignPins<T>(
+  items: { key: T; pull: number; centre: boolean }[],
+  reach: number,
+  pitch: number
+): Map<T, number> {
+  const sorted = [...items].sort((a, b) => a.pull - b.pull);
+  const n = sorted.length;
+  let centre = sorted.findIndex((i) => i.centre);
+  if (centre < 0) centre = sorted.findIndex((i) => i.pull === 0);
+  if (centre < 0 && n % 2) centre = (n - 1) / 2;
+  const pins = new Map<T, number>();
+  sorted.forEach((item, i) => {
+    const offset = pitch * (centre >= 0 ? i - centre : i < n / 2 ? i - n / 2 : i - n / 2 + 1);
+    if (Math.abs(offset) <= reach) pins.set(item.key, offset);
+  });
+  return pins;
+}
+
+type Side = "left" | "right" | "top" | "bottom";
+const OUTWARD: Record<Side, [number, number]> = {
+  left: [-1, 0],
+  right: [1, 0],
+  top: [0, -1],
+  bottom: [0, 1],
+};
+
+function terminal(cell: Cell, side: Side, offset: number, cost: number): Terminal {
+  const [dx, dy] = OUTWARD[side];
+  return {
+    at: {
+      x: cell.x + (dx ? (dx * cell.w) / 2 : offset),
+      y: cell.y + (dy ? (dy * cell.h) / 2 : offset),
+    },
+    dx,
+    dy,
+    cost,
+  };
+}
+
+/** Decide which pins every wire may use, then route all signals. */
+function routeFlow(graph: FlowGraph, nets: Net[], placement: Placement, pinPitch: number): {
+  wires: Map<number, RoutedWire>;
+  shared: number;
+} {
+  const { nodes, edges, returns, ins } = graph;
+  const { cells } = placement;
+  const cell = (id: string): Cell => cells.get(id)!;
+  const outSide = (id: string): Side => (returns.has(id) ? "left" : "right");
+  const inSide = (id: string): Side => (returns.has(id) ? "right" : "left");
+  const flows = (e: FlowEdge): boolean => !e.back || returns.has(e.from);
+  const pull = (from: string, to: string): number => cell(to).y - cell(from).y;
+
+  const outPin = new Map<Net, Terminal>();
+  const inPin = new Map<FlowEdge, Terminal>();
+  const used = new Map<string, Set<string>>([...nodes.keys()].map((id) => [id, new Set()]));
+  const take = (id: string, side: Side, offset: number): Terminal => {
+    used.get(id)!.add(`${side}${offset}`);
+    return terminal(cell(id), side, offset, 0);
+  };
+
+  for (const id of nodes.keys()) {
+    const kind = nodes.get(id)!.kind;
+    const reach = cell(id).h / 2 - 1;
+    const leaving = nets.filter((n) => n.source === id && n.edges.some(flows));
+    const pins = assignPins(
+      leaving.map((net) => ({
+        key: net,
+        pull: Math.min(...net.edges.filter(flows).map((e) => pull(id, e.to))),
+        centre: net.edges.some((e) => e.spine),
+      })),
+      reach,
+      pinPitch
+    );
+    for (const [net, offset] of pins) outPin.set(net, take(id, outSide(id), offset));
+
+    const incoming = ins.get(id)!;
+    if (kind === "sum") {
+      const main =
+        incoming.find((e) => e.spine) ??
+        [...incoming]
+          .filter((e) => !isReturnLeg(graph, e))
+          .sort((a, b) => Math.abs(pull(id, a.from)) - Math.abs(pull(id, b.from)))[0];
+      const rows = Array.from({ length: cell(id).h / 2 }, (_, i) => (i ? [-i, i] : [0])).flat();
+      const free = (sides: Side[]): Terminal => {
+        for (const offset of rows) {
+          for (const side of sides) {
+            if (!used.get(id)!.has(`${side}${offset}`)) return take(id, side, offset);
+          }
+        }
+        return terminal(cell(id), "left", 0, 0);
+      };
+      if (main) inPin.set(main, take(id, "left", 0));
+      const rest = incoming.filter((e) => e !== main);
+      for (const e of [...rest].sort((a, b) => Number(isReturnLeg(graph, b)) - Number(isReturnLeg(graph, a)))) {
+        const over = isReturnLeg(graph, e) ? returns.get(e.from) === "above" : pull(id, e.from) < 0;
+        inPin.set(e, free(over ? ["top", "bottom", "left"] : ["bottom", "top", "left"]));
+      }
+      continue;
+    }
+    const pinned = assignPins(
+      incoming.filter((e) => !e.back).map((e) => ({
+        key: e,
+        pull: pull(id, e.from),
+        centre: e.spine,
+      })),
+      reach,
+      pinPitch
+    );
+    for (const [e, offset] of pinned) inPin.set(e, take(id, inSide(id), offset));
+  }
+
+  const openPins = (id: string, sides: [Side, number][]): Terminal[] =>
+    sides.flatMap(([side, cost]) => {
+      const c = cell(id);
+      const reach = (side === "left" || side === "right" ? c.h : c.w) / 2 - 1;
+      return Array.from({ length: reach * 2 + 1 }, (_, i) => i - reach)
+        .filter((offset) => !used.get(id)!.has(`${side}${offset}`))
+        .map((offset) => {
+          const crowded = pinPitch > 1 && [-1, 1].some((d) => used.get(id)!.has(`${side}${offset + d}`));
+          return terminal(c, side, offset, cost + 0.1 + Math.abs(offset) * 0.3 + (crowded ? 4 : 0));
+        });
+    });
+  const flexible = (id: string): boolean => ["block", "signal"].includes(nodes.get(id)!.kind);
+
+  const startsOf = (net: Net): Terminal[] => {
+    const pin = outPin.get(net);
+    const trunk = net.edges[0]!;
+    if (!flexible(net.source)) return [pin ?? terminal(cell(net.source), "right", 0, 0)];
+    if (trunk.spine || returns.has(net.source)) return pin ? [pin] : openPins(net.source, [["left", 0], ["bottom", 3]]);
+    if (!pin) {
+      return openPins(net.source, trunk.back ? [["right", 1], ["bottom", 0], ["top", 0], ["left", 1]] : [["bottom", 0], ["top", 0]]);
+    }
+    // Return blocks are placed for a pickoff just outside the output pin.
+    if (net.edges.some((e) => returns.has(e.to))) return [pin];
+    if (cell(trunk.to).x === cell(net.source).x) {
+      return [pin, ...openPins(net.source, [["bottom", -1], ["top", -1]])];
+    }
+    const step = cell(trunk.to).band === cell(net.source).band ? 7 : 3;
+    return [pin, ...openPins(net.source, [["bottom", step], ["top", step]])];
+  };
+  const goalsOf = (e: FlowEdge): Terminal[] => {
+    const pin = inPin.get(e);
+    if (!flexible(e.to)) return [pin ?? terminal(cell(e.to), "left", 0, 0)];
+    if (pin && (e.spine || returns.has(e.to))) return [pin];
+    if (e.back) return openPins(e.to, [["bottom", 0], ["top", 0], ["left", 1], ["right", 2]]);
+    const step = cell(e.to).x === cell(e.from).x ? -1 : cell(e.to).band === cell(e.from).band ? 6 : 2;
+    const open = openPins(e.to, [["bottom", pin ? step : 0], ["top", pin ? step : 0]]);
+    return pin ? [pin, ...open] : open;
+  };
+
+  const reachOf = (e: FlowEdge): number =>
+    Math.abs(cell(e.from).x - cell(e.to).x) + Math.abs(cell(e.from).y - cell(e.to).y);
+  for (const net of nets) {
+    net.edges.sort((a, b) =>
+      Number(b.spine) - Number(a.spine) ||
+      Number(isReturnLeg(graph, a)) - Number(isReturnLeg(graph, b)) ||
+      reachOf(a) - reachOf(b) || a.index - b.index);
+  }
+  const ordered = [...nets].sort((a, b) =>
+    Number(b.edges[0]!.spine) - Number(a.edges[0]!.spine) ||
+    reachOf(a.edges[0]!) - reachOf(b.edges[0]!) || a.edges[0]!.index - b.edges[0]!.index);
+
+  const riseNear = (e: FlowEdge): number | undefined => {
+    if (e.back || e.spine) return undefined;
+    const from = cell(e.from);
+    const to = cell(e.to);
+    return graph.outs.get(e.from)!.length > 1 ? from.x + from.w / 2 + 2 : to.x - to.w / 2 - 2;
+  };
+  // A forward wire between rows runs in the channel between them.
+  const rows = new Map<number, { top: number; bottom: number }>();
+  for (const c of cells.values()) {
+    const row = rows.get(c.band) ?? { top: Infinity, bottom: -Infinity };
+    rows.set(c.band, {
+      top: Math.min(row.top, c.y - c.h / 2),
+      bottom: Math.max(row.bottom, c.y + c.h / 2),
+    });
+  }
+  const corridor = (e: FlowEdge): { top: number; bottom: number } | undefined => {
+    const from = cell(e.from).band;
+    const to = cell(e.to).band;
+    if (from === to) return undefined;
+    return { top: rows.get(Math.min(from, to))!.top, bottom: rows.get(Math.max(from, to))!.bottom };
+  };
+  const lanes = 5 + Math.min(12, edges.filter((e) => e.back || cell(e.from).band !== cell(e.to).band).length);
+  const boxes = [...cells.values()].map((c) => ({
+    left: c.x - c.w / 2,
+    right: c.x + c.w / 2,
+    top: c.y - c.h / 2,
+    bottom: c.y + c.h / 2,
+  }));
+  const bounds = {
+    left: Math.min(...boxes.map((b) => b.left)) - lanes,
+    right: Math.max(...boxes.map((b) => b.right)) + lanes,
+    top: Math.min(...boxes.map((b) => b.top)) - lanes,
+    bottom: Math.max(...boxes.map((b) => b.bottom)) + lanes,
+  };
+  return routeNets(
+    boxes,
+    bounds,
+    ordered.map((net) => ({
+      wires: net.edges.map((e) => ({
+        id: e.index,
+        starts: startsOf(net),
+        goals: goalsOf(e),
+        riseNear: riseNear(e),
+        corridor: corridor(e),
+      })),
+    }))
+  );
+}
+
+const px = (p: LatticePoint): { x: number; y: number } => ({ x: p.x * PITCH, y: p.y * PITCH });
+
+/** Sign beside the arrowhead, in the quadrant its wire arrives from. */
+function polarityAt(
+  sign: "+" | "-",
+  goal: Terminal,
+  end: { x: number; y: number },
+  stacked: boolean
+): LaidEdgePolarity {
+  if (goal.dx) {
+    // Stacked pins leave only the space between two wires.
+    const lift = stacked ? 4 : 8;
+    return { sign, pin: goal.dx < 0 ? "left" : "right", x: end.x + goal.dx * 9, y: end.y - lift };
+  }
+  return goal.dy < 0
+    ? { sign, pin: "top", x: end.x - 10, y: end.y - 6 }
+    : { sign, pin: "bottom", x: end.x - 10, y: end.y + 15 };
+}
+
+const signBox = (p: LaidEdgePolarity): LabelBox => ({ x: p.x - 5, y: p.y - 10, width: 10, height: 11 });
+
+function draw(
+  graph: FlowGraph,
+  nets: Net[],
+  placement: Placement,
+  measures: Map<string, Measure>,
+  pinPitch: number
+): { layout: BlockDiagramLayout; clashes: number } {
+  const { cells } = placement;
+  const routing = routeFlow(graph, nets, placement, pinPitch);
+
+  const taps = new Map<string, { x: number; y: number }>();
+  const junctions = new Map<string, BlockDiagramLayout["junctions"][number]>();
+  const edges = new Map<number, LaidEdge & { points: { x: number; y: number }[] }>();
+  for (const net of nets) {
+    const named = new Set<string>();
+    for (const e of net.edges) {
+      const wire = routing.wires.get(e.index);
+      if (!wire) continue;
+      const points = wire.points.map(px);
+      const isReturn = isReturnLeg(graph, e);
+      const end = points[points.length - 1]!;
+      const target = cells.get(e.to)!;
+      if (graph.nodes.get(e.to)!.kind === "sum") {
+        // Off-centre pins stop at the box; carry the wire on to the circle.
+        const r = (target.w / 2) * PITCH;
+        const off = wire.goal.dx ? end.y - target.y * PITCH : end.x - target.x * PITCH;
+        const inset = r - Math.sqrt(r * r - off * off);
+        end.x -= wire.goal.dx * inset;
+        end.y -= wire.goal.dy * inset;
+      }
+      if (wire.tap) {
+        const at = px(wire.tap);
+        if (!taps.has(e.from)) taps.set(e.from, at);
+        const key = `${at.x},${at.y}`;
+        const known = junctions.get(key);
+        junctions.set(key, { ...at, isReturn: isReturn && (known?.isReturn ?? true) });
+      }
+      // One signal is named once, however many loads it feeds.
+      const text = e.source.label && !named.has(e.source.label) ? e.source.label : undefined;
+      if (text) named.add(text);
+      const label = measureEdgeLabel(text);
+      edges.set(e.index, {
+        from: e.from,
+        to: e.to,
+        label: label?.lines.join("\n"),
+        labelLines: label?.lines,
+        labelWidth: label?.width,
+        labelHeight: label?.height,
+        discrete: !!e.source.discrete,
+        path: "",
+        points,
+        midX: 0,
+        midY: 0,
+        isFeedback: e.back,
+        isReturn,
+        polarity: e.sign ? polarityAt(e.sign, wire.goal, end, target.h > 2) : undefined,
+      });
+    }
+  }
+
+  const nodes = [...graph.nodes.values()].map((node) =>
+    layNode(node, cells.get(node.id)!, measures.get(node.id)!, graph, taps.get(node.id)));
+  const solids = [
+    ...[...cells.values()].map((c): LabelBox => ({
+      x: (c.x - c.w / 2) * PITCH,
+      y: (c.y - c.h / 2) * PITCH,
+      width: c.w * PITCH,
+      height: c.h * PITCH,
+    })),
+    ...[...edges.values()].flatMap((e) => (e.polarity ? [signBox(e.polarity)] : [])),
+  ];
+  const laid = [...edges.entries()].sort(([a], [b]) => a - b).map(([, e]) => e);
+  const labelled = laid.filter((e) => e.label);
+  const spots = placeWireLabels(
+    labelled.map((e) => ({ points: e.points, width: e.labelWidth!, height: e.labelHeight! })),
+    laid.map((e) => e.points),
+    solids
+  );
+  labelled.forEach((e, i) => {
+    e.midX = spots[i]!.x;
+    e.midY = spots[i]!.y;
+  });
+
+  const layout: BlockDiagramLayout = {
+    width: 0,
+    height: 0,
     nodes,
-    edges,
-    title: ast.title,
+    edges: laid,
+    junctions: [...junctions.values()],
     topOffset: TOP_PAD,
   };
+  const ink: LabelBox[] = [
+    ...solids,
+    ...laid.flatMap((e) => e.points.map((p) => ({ ...p, width: 0, height: 0 }))),
+    ...labelled.map((e) => ({
+      x: e.midX - e.labelWidth! / 2,
+      y: e.midY - e.labelHeight! / 2,
+      width: e.labelWidth!,
+      height: e.labelHeight!,
+    })),
+  ];
+  fitCanvas(layout, ink);
+  for (const e of laid) {
+    e.path = e.points.map((p, i) => `${i ? "L" : "M"} ${round(p.x)} ${round(p.y)}`).join(" ");
+  }
+  return {
+    layout: { ...layout, edges: laid.map(({ points: _, ...edge }) => edge) },
+    clashes: spots.filter((s) => s.overlap > 0).length + routing.shared,
+  };
+}
+
+const round = (v: number): number => Math.round(v * 100) / 100;
+
+function layNode(
+  node: FlowNode,
+  c: Cell,
+  measure: Measure,
+  graph: FlowGraph,
+  tap: { x: number; y: number } | undefined
+): LaidNode {
+  const branch = tap ? { hasBranch: true, branchPoint: { ...tap } } : { hasBranch: false };
+  const x = (c.x - c.w / 2) * PITCH;
+  const y = (c.y - c.h / 2) * PITCH;
+  const width = c.w * PITCH;
+  const height = c.h * PITCH;
+  const label = measure.lines.join("\n");
+  switch (node.kind) {
+    case "block":
+      return {
+        kind: "block", id: node.id, label, labelLines: measure.lines, role: node.role,
+        x, y, width, height, isReturn: graph.returns.has(node.id), ...branch,
+      };
+    case "signal":
+      return { kind: "signal", id: node.id, label, x, y, width, height, ...branch };
+    case "sum":
+      return { kind: "sum", id: node.id, cx: c.x * PITCH, cy: c.y * PITCH, r: width / 2, ...branch };
+    case "port": {
+      const isInput = graph.outs.get(node.id)!.length > 0;
+      return { kind: "port", id: node.id, label, x: isInput ? x + width : x, y: c.y * PITCH, isInput, ...branch };
+    }
+  }
+}
+
+/** Shift the drawing to the page margins and size the page around it. */
+function fitCanvas(
+  layout: BlockDiagramLayout & { edges: (LaidEdge & { points?: { x: number; y: number }[] })[] },
+  ink: LabelBox[]
+): void {
+  const dx = SIDE_PAD - Math.min(...ink.map((b) => b.x));
+  const dy = TOP_PAD - Math.min(...ink.map((b) => b.y));
+  const move = (p: { x: number; y: number }): void => {
+    p.x += dx;
+    p.y += dy;
+  };
+  for (const node of layout.nodes) {
+    if (node.kind === "sum") {
+      node.cx += dx;
+      node.cy += dy;
+    } else {
+      move(node);
+    }
+    if (node.branchPoint) move(node.branchPoint);
+  }
+  for (const e of layout.edges) {
+    e.points?.forEach(move);
+    if (e.label) {
+      e.midX += dx;
+      e.midY += dy;
+    }
+    if (e.polarity) move(e.polarity);
+  }
+  layout.junctions.forEach(move);
+  layout.width = Math.max(...ink.map((b) => b.x + b.width)) + dx + SIDE_PAD;
+  layout.height = Math.max(...ink.map((b) => b.y + b.height)) + dy + BOTTOM_PAD;
+}
+
+/** Declared elements that nothing connects to, in rows under the diagram. */
+function addShelf(layout: BlockDiagramLayout, orphans: FlowNode[], measures: Map<string, Measure>): void {
+  if (!orphans.length) return;
+  const wired = layout.nodes.length > 0;
+  const right = Math.max(layout.width - SIDE_PAD, wired ? 480 : 900);
+  let x = SIDE_PAD;
+  let y = wired ? layout.height + 14 : TOP_PAD;
+  if (wired) layout.unconnected = { x: SIDE_PAD, y: layout.height };
+  let rowHeight = 0;
+  let edge = 0;
+  for (const node of orphans) {
+    const measure = measures.get(node.id)!;
+    const width = measure.w * PITCH;
+    const height = measure.h * PITCH;
+    if (x > SIDE_PAD && x + width > right) {
+      x = SIDE_PAD;
+      y += rowHeight + 24;
+      rowHeight = 0;
+    }
+    const label = measure.lines.join("\n");
+    if (node.kind === "block") {
+      layout.nodes.push({
+        kind: "block", id: node.id, label, labelLines: measure.lines, role: node.role,
+        x, y, width, height, isReturn: false,
+      });
+    } else if (node.kind === "sum") {
+      layout.nodes.push({ kind: "sum", id: node.id, cx: x + width / 2, cy: y + height / 2, r: width / 2 });
+    } else {
+      layout.nodes.push({ kind: "signal", id: node.id, label, x, y, width, height });
+    }
+    x += width + 24;
+    edge = Math.max(edge, x - 24);
+    rowHeight = Math.max(rowHeight, height);
+  }
+  layout.width = Math.max(layout.width, edge + SIDE_PAD);
+  layout.height = y + rowHeight + BOTTOM_PAD;
+}
+
+/** Lower is better: page width, proportions, and how often the eye must return. */
+function foldScore(width: number, height: number, bands: number): number {
+  const aspect = width / height;
+  return (
+    Math.max(0, width - PAGE_WIDTH) / 200 +
+    Math.max(0, aspect - MAX_ASPECT) * 2 +
+    Math.max(0, MIN_ASPECT - aspect) * 3 +
+    (bands - 1) * 0.35
+  );
+}
+
+/** Row starts for every sensible fold, best proportions first. */
+function foldOptions(
+  graph: FlowGraph,
+  place: (starts: number[], slack: number) => Placement,
+  titleHeight: number
+): number[][] {
+  const pageWidth = (p: Placement): number => p.width * PITCH + SIDE_PAD * 2;
+  const flat = place([0], 0);
+  if (pageWidth(flat) <= COMPACT_WIDTH) return [[0]];
+  const count = Math.max(0, ...graph.rank.values()) + 1;
+  // A column's share of the row: its own width plus the gutter after it.
+  const centres = Array.from({ length: count }, (_, c) => {
+    const id = [...graph.rank].find(([, r]) => r === c)?.[0];
+    return id ? flat.cells.get(id)!.x : 0;
+  });
+  const span = centres.map((x, c) => (centres[c + 1] ?? flat.width + 4) - x);
+  return Array.from({ length: Math.min(MAX_BANDS, count) }, (_, i) => splitRanks(graph, span, i + 1))
+    .map((starts) => {
+      const p = place(starts, 0);
+      const height = p.height * PITCH + TOP_PAD + BOTTOM_PAD + titleHeight;
+      return { starts, score: foldScore(pageWidth(p), height, starts.length) };
+    })
+    .sort((a, b) => a.score - b.score)
+    .map((o) => o.starts);
+}
+
+export function layoutBlockDiagram(ast: BlockDiagramAST): BlockDiagramLayout {
+  const graph = analyseFlow(ast);
+  const nets = groupNets(graph);
+  const measures = measureNodes(graph, nets, 1);
+  const titleHeight = ast.title ? TITLE.bandH : 0;
+  let layout: BlockDiagramLayout = {
+    width: 0, height: 0, nodes: [], edges: [], junctions: [], topOffset: TOP_PAD,
+  };
+
+  if (graph.nodes.size) {
+    const netIndex = new Map(nets.flatMap((net, i) => net.edges.map((e) => [e, i] as const)));
+    const labelWidth = new Map(
+      graph.edges.map((e) => [e, Math.ceil((measureEdgeLabel(e.source.label)?.width ?? 0) / PITCH)]));
+    const place = (starts: number[], slack: number, sizes = measures): Placement =>
+      placeFlow(graph, starts, {
+        sizes,
+        labelWidth: (e) => labelWidth.get(e)!,
+        netOf: (e) => netIndex.get(e)!,
+        slack,
+      });
+    const [starts] = foldOptions(graph, place, titleHeight);
+    let best: ReturnType<typeof draw> | undefined;
+    for (const { slack, pinPitch } of ROOMIER) {
+      const sizes = pinPitch === 1 ? measures : measureNodes(graph, nets, pinPitch);
+      const attempt = draw(graph, nets, place(starts!, slack, sizes), sizes, pinPitch);
+      if (!best || attempt.clashes < best.clashes) best = attempt;
+      if (!best.clashes) break;
+    }
+    layout = best!.layout;
+  }
+
+  addShelf(layout, graph.orphans, measures);
+  const titleWidth = ast.title
+    ? estimateTextWidth(ast.title, TITLE.size, { fontWeight: TITLE.weight }) + SIDE_PAD * 2
+    : 0;
+  layout.width = Math.ceil(Math.max(360, titleWidth, layout.width));
+  layout.height = Math.ceil(Math.max(TOP_PAD + BOTTOM_PAD, layout.height));
+  layout.title = ast.title;
+  return layout;
 }

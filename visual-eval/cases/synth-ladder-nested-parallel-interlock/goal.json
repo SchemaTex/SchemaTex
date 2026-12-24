@@ -1,0 +1,19 @@
+{
+  "id": "synth-ladder-nested-parallel-interlock",
+  "type": "ladder",
+  "title": "Hydraulic Press Interlock with Nested Parallel Seal-In & Long Comments",
+  "goal": "Tests multi-branch parallel contacts, long wrapping rung comments (staying inside viewBox), and zero text-wire collisions.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "Zero overlapping labels/wires/blocks; clean proportions and readable text."
+    }
+  ]
+}
