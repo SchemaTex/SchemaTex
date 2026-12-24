@@ -1,0 +1,54 @@
+genogram "Marcus Morgan — Three-Generation Family Genogram"
+  parker_gf [male, deceased, label: "Parker grandfather — name unknown"]
+  parker_gm [female, deceased, label: "Parker grandmother — name unknown"]
+  morgan_gf [male, deceased, label: "Morgan grandfather — name unknown"]
+  morgan_gm [female, deceased, label: "Morgan grandmother — name unknown"]
+  thomas [male, 1930, 1959, deceased, label: "Thomas Parker — birth father"]
+  anna_mae [female, 1935, label: "Anna Mae Morgan — birth mother (imprisoned at his birth)"]
+  marcus [male, 1959, index, birth:out-of-wedlock, conditions: childhood-trauma(quad-tl, #9c27b0) + anger-dysregulation(quad-tr, #e74c3c), note: "Marcus Quentin Morgan — 25-year-old US Coast Guard Seaman in Portland"]
+  alice [female, label: "Aunt Alice Parker"]
+  uncle_parker [male, label: "Uncle Parker"]
+  susan [female, label: "Aunt Susan Taylor"]
+  derek [male, label: "Derek Evans — paternal relative"]
+  mrs_hayes [female, label: "Mrs. Anna Hayes — foster mother"]
+  rev_hayes [male, label: "Reverend Hayes — foster father"]
+  nora [female, label: "Nora Hayes — babysitter and family friend"]
+  kevin [male, label: "Kevin — foster brother"]
+  darren [male, label: "Darren — foster brother"]
+  dan [male, external: true, label: "LCDR Dr. Michael Harrison — Coast Guard psychiatrist"]
+  carol [female, external: true, label: "PO2 Carol Simmons — fellow sailor"]
+  beth [female, external: true, label: "Beth Harrison"]
+  jason [male, 1959, 1974, deceased, external: true, label: "Jason — childhood best friend"]
+  bradley [male, external: true, label: "Bradley — Coast Guard crewmate"]
+
+  morgan_gf -- morgan_gm
+    anna_mae
+  parker_gf -- parker_gm
+    thomas
+    alice
+    uncle_parker
+    susan
+  anna_mae -- thomas "never married — Marcus born out-of-wedlock"
+    marcus
+  mrs_hayes -- rev_hayes "foster household"
+    marcus [foster]
+    kevin [foster]
+    darren [foster]
+  dan -- beth "strained marriage"
+
+  marcus -close-> dan "therapy — the father figure he never had"
+  marcus -love- carol "unconditional affection — accompanies him to Dayton"
+  dan -conflict- beth "emotional distance at home"
+  marcus -close-> jason "childhood survival on the streets; his death breaks the cycle"
+  marcus -conflict- bradley "racial slur triggers the fight that sends him to therapy"
+  nora -abuse-> marcus "sexual abuse — destroyed his trust and intimacy"
+  mrs_hayes -abuse-> marcus "years of physical and emotional abuse"
+  rev_hayes -neglect-> marcus "passive complicity — adults could not be relied on"
+  marcus -conflict- mrs_hayes "adult confrontation — reclaiming his power"
+  marcus -nevermet- thomas "shot and killed before Marcus was born"
+  anna_mae -neglect-> marcus "abandoned him as an infant"
+  marcus -close-> anna_mae "adult reunion — voices forgiveness"
+  marcus -close-> alice "welcomed into the Parker family in Dayton"
+  marcus -close-> susan "the family feast of his recurring dream"
+  marcus -close-> uncle_parker
+  marcus -close-> derek

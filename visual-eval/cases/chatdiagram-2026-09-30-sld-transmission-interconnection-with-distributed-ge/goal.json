@@ -1,0 +1,36 @@
+{
+  "id": "chatdiagram-2026-09-30-sld-transmission-interconnection-with-distributed-ge",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "ChatDiagram 2026-09-30 — Transmission interconnection with distributed generation",
+  "goal": "Evaluate the rendered SLD for the transmission interconnection between Subsystem A, Substation A, the transmission line, Substation B and Subsystem B, including adjacent distribution networks and distributed solar PV/wind generation. This case guards the Schematex 1.1.x regression that fails with \"No obstacle-free orthogonal route\" even though Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly present: the Subsystem A–CB_A_SYS–BUS_A–CB_A_LN–SW_A_LN–SW_B_LN–CB_B_LN–BUS_B–CB_B_SYS–Subsystem B transmission path; both transformer bays and transformer connections; distribution busbars BUS_D_A and BUS_D_B; TIE_D; all A-side and B-side solar plants, wind farms, breakers, loads and load breakers."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The SLD clearly distinguishes the transmission path, transformer branches, distributed-generation and load feeders, and the BUS_D_A–TIE_D–BUS_D_B adjacent distribution connection without false junctions or ambiguous crossings."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Breaker, switch, busbar and transformer symbols are placed in a professionally coherent single-line arrangement, with the stated active-power-flow annotations and the HV transmission-line annotation attached to the correct paths."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Labels for Subsystem A, Substation A/B equipment, the transmission line, distribution busbars, TIE_D, all PV and wind plants, and all loads and breakers remain readable without excessive overlap or clipping."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: sld-route. In the replay 1.0.14 rendered this source in 13 ms; 1.1.1 failed after 37 ms with: No obstacle-free orthogonal route from (652.268, 240) to (765.9656000000001, 314); blocked ports: [{\"left\":602.5412,\"right\":749.994799999999. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

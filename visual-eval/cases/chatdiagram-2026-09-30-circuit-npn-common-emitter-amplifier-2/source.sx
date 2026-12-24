@@ -1,0 +1,17 @@
+circuit "NPN Common-Emitter Amplifier" netlist
+VCC vcc 0 12V type=dc_supply label="Vcc"
+V2 in 0 10mV type=ac_source label="Vin"
+C1 in base 10u
+R1 vcc base 47k
+R2 base 0 10k
+Q1 collector base emitter type=npn
+R3 vcc collector 4.7k
+R4 emitter 0 1k
+C3 emitter 0 100u
+C2 collector out 10u
+R5 out 0 10k
+group "Input coupling": C1 V2
+group "DC bias divider": R1 R2
+group "Gain stage": Q1 R3 R4 C3
+group "Output coupling": C2 R5
+flow "Input coupling" -> "DC bias divider" -> "Gain stage" -> "Output coupling"

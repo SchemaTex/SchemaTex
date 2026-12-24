@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "description": "Git-tracked visual & structural findings from the AI-native eval flywheel (replaces browser-only localStorage review notes).",
+  "findings": [
+    {
+      "id": "finding-circuit-ground-vcc-orientation",
+      "type": "circuit",
+      "severity": "blocker",
+      "category": "symbol-geometry",
+      "status": "in-progress",
+      "summary": "Default ground and vcc symbols had swapped X/Y coordinates since initial commit, rendering sideways instead of vertical.",
+      "cases": [
+        "chatdiagram-2026-09-30-circuit-npn-common-emitter-amplifier",
+        "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring"
+      ]
+    },
+    {
+      "id": "finding-circuit-group-terminal-block-nan",
+      "type": "circuit",
+      "severity": "blocker",
+      "category": "geometry-nan",
+      "status": "in-progress",
+      "summary": "A group containing only a terminal_block produced -Infinity/NaN bounding box coordinates while reporting status=valid.",
+      "cases": [
+        "chatdiagram-2026-09-30-circuit-24v-safecontrol-dual-motor-harness"
+      ]
+    },
+    {
+      "id": "finding-logic-dff-reset-crash-and-drop",
+      "type": "logic",
+      "severity": "blocker",
+      "category": "routing-and-pins",
+      "status": "in-progress",
+      "summary": "3-argument DFF(D, CLK, RST) either throws ENGINE_BUG TypeError or silently drops the RST wire when RST fans out.",
+      "cases": [
+        "chatdiagram-2026-09-30-logic-four-way-traffic-light-controller-logic"
+      ]
+    },
+    {
+      "id": "finding-core-render-budget-and-xss",
+      "type": "core",
+      "severity": "blocker",
+      "category": "security-and-budget",
+      "status": "in-progress",
+      "summary": "No global render budget (real cases hang 10-125s) and 4 XSS injection surfaces across mindmap/flowchart/phylo/circuit.",
+      "cases": [
+        "chatdiagram-2026-09-30-genogram-three-generation-family-genogram-1",
+        "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring"
+      ]
+    }
+  ]
+}

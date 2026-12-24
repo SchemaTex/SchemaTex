@@ -1,0 +1,103 @@
+breadboard
+board: full
+title: "Prototype Lab — Dual Full-Size Breadboard Logic Trainer (+5V rails linked)"
+
+parts
+  u1:   dip 14 @5e..11e
+  u2:   dip 14 @14e..20e
+  u3:   dip 14 @23e..29e
+  u4:   dip 14 @34e..40e
+  u5:   dip 14 @43e..49e
+  u6:   dip 14 @52e..58e
+  sw_a: dip 8  @2a..5a
+  sw_b: dip 8  @7a..10a
+  sw_c: dip 8  @12a..15a
+  sw_d: dip 8  @17a..20a
+  rp1:  resistor 10k @2c..5c
+  rp2:  resistor 10k @7c..10c
+  rp3:  resistor 10k @12c..15c
+  rp4:  resistor 10k @17c..20c
+  rp5:  resistor 10k @23c..26c
+  rp6:  resistor 10k @28c..31c
+  rl1:  resistor 330 @32i..33i
+  rl2:  resistor 330 @36i..37i
+  rl3:  resistor 330 @40i..41i
+  rl4:  resistor 330 @44i..45i
+  rl5:  resistor 330 @48i..49i
+  rl6:  resistor 330 @52i..53i
+  rl7:  resistor 330 @56i..57i
+  rl8:  resistor 330 @60i..61i
+  d1:   led red @35i..35j
+  d2:   led red @39i..39j
+  d3:   led red @43i..43j
+  d4:   led red @47i..47j
+  d5:   led red @51i..51j
+  d6:   led red @55i..55j
+  d7:   led red @59i..59j
+  d8:   led red @63i..63j
+
+wires
+  @+t2   --red--    @+t31
+  @+t31  --red--    @+t62
+  @-t2   --black--  @-t31
+  @-t31  --black--  @-t62
+  @5a    --red--    @+t5
+  @10a   --red--    @+t10
+  @15a   --red--    @+t15
+  @20a   --red--    @+t20
+  @2a    --yellow-- @2c
+  @7a    --green--  @7c
+  @12a   --blue--   @12c
+  @17a   --orange-- @17c
+  @5c    --black--  @-t5
+  @10c   --black--  @-t10
+  @15c   --black--  @-t15
+  @20c   --black--  @-t20
+  @26c   --black--  @-t26
+  @31c   --black--  @-t31
+  @2c    --yellow-- @6e
+  @7c    --green--  @7e
+  @12c   --blue--   @15e
+  @17c   --orange-- @16e
+  @11e   --red--    @+t11
+  @5e    --black--  @-t5
+  @20e   --red--    @+t20
+  @14e   --black--  @-t14
+  @29e   --red--    @+t29
+  @23e   --black--  @-t23
+  @40e   --red--    @+t40
+  @34e   --black--  @-t34
+  @49e   --red--    @+t49
+  @43e   --black--  @-t43
+  @58e   --red--    @+t58
+  @52e   --black--  @-t52
+  @10e   --white--  @24e via @12d
+  @19e   --purple-- @25e via @21d
+  @28e   --brown--  @35e via @31d
+  @39e   --grey--   @44e via @41d
+  @48e   --white--  @53e via @50d
+  @57e   --orange-- @36e via @55d
+  @10e   --yellow-- @32i via @30g
+  @19e   --green--  @36i via @34g
+  @28e   --blue--   @40i via @38g
+  @39e   --orange-- @44i via @42g
+  @48e   --white--  @48i via @46g
+  @57e   --purple-- @52i via @50g
+  @25e   --brown--  @56i via @54g
+  @36e   --grey--   @60i via @58g
+  @33i   --yellow-- @35i
+  @37i   --green--  @39i
+  @41i   --blue--   @43i
+  @45i   --orange-- @47i
+  @49i   --white--  @51i
+  @53i   --purple-- @55i
+  @57i   --brown--  @59i
+  @61i   --grey--   @63i
+  @35j   --black--  @-t35
+  @39j   --black--  @-t39
+  @43j   --black--  @-t43
+  @47j   --black--  @-t47
+  @51j   --black--  @-t51
+  @55j   --black--  @-t55
+  @59j   --black--  @-t59
+  @63j   --black--  @-t63

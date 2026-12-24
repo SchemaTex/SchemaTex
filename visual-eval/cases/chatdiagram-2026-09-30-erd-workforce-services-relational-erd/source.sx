@@ -1,0 +1,297 @@
+erDiagram
+  profiles ||--o| companies : owns
+  profiles ||--o| identities : verifies
+  profiles ||--o{ coordinators : assigned_as
+  profiles ||--o| guards : profile_of
+  profiles ||--o{ bookings : creates
+  profiles ||--o{ contracts : signs_as_customer
+  profiles ||--o{ reviews : writes
+  profiles ||--o{ shift_assignments : assigns
+  profiles ||--o{ conversations : initiates
+  profiles ||--o{ messages : sends
+  profiles ||--o{ report : reports
+  profiles ||--o{ reason_ban : banned_or_bans
+  profiles ||--o{ company_publish_requests : requests_or_approves
+
+  companies ||--o{ subscriptions : subscribes
+  companies ||--o{ payments : pays
+  companies ||--o{ coordinators : employs
+  companies ||--o{ guards : hires
+  companies ||--o{ company_services : offers
+  companies ||--o{ company_imgs : displays
+  companies ||--o{ registrations : registers
+  companies ||--o{ bookings : receives
+  companies ||--o{ contracts : fulfills
+  companies ||--o{ reviews : rated_by
+  companies ||--o{ conversations : conducts
+  companies ||--o{ company_publish_requests : submits
+  companies ||--o{ shift_swap_requests : manages
+
+  plans ||--o{ subscriptions : defines
+  plans ||--o{ payments : charged_for
+  subscriptions ||--o{ payments : settles
+
+  services ||--o{ company_services : listed_in
+  services ||--o{ bookings : requested_for
+
+  bookings ||--o{ contracts : formalizes
+  bookings ||--o{ request_verifications : requires
+
+  contracts ||--o| contract_parties : details
+  contracts ||--o{ shifts : scheduled_into
+  contracts ||--o{ reviews : receives
+  contracts ||--o{ report : subject_of
+
+  shifts ||--o{ shift_assignments : staffed_by
+  shifts ||--o{ report : occurs_on
+
+  guards ||--o{ shift_assignments : executes
+  guards ||--o{ shift_swap_requests : requests
+
+  shift_assignments ||--o{ shift_img : uploads
+
+  conversations ||--o{ messages : contains
+  cities ||--o{ wards : contains
+
+  profiles {
+    uuid user_id PK
+    varchar email UK
+    varchar full_name
+    varchar phone_number UK
+    varchar role
+    varchar status
+    date date_of_birth
+  }
+
+  companies {
+    uuid company_id PK
+    uuid owner_id FK
+    varchar company_name
+    varchar business_license_no UK
+    numeric rating_average
+    varchar status
+  }
+
+  plans {
+    int plan_id PK
+    varchar plan_name UK
+    numeric price
+    int duration_days
+    int max_coordinators
+    int max_guards
+    boolean is_active
+  }
+
+  subscriptions {
+    uuid subscription_id PK
+    uuid company_id FK
+    int plan_id FK
+    date start_date
+    date end_date
+    varchar status
+    boolean auto_renew
+  }
+
+  payments {
+    uuid payment_id PK
+    uuid subscription_id FK
+    uuid company_id FK
+    int plan_id FK
+    numeric amount
+    varchar payment_method
+    varchar payment_status
+    varchar transaction_code UK
+  }
+
+  coordinators {
+    uuid coordinator_id PK
+    uuid user_id FK
+    uuid company_id FK
+  }
+
+  guards {
+    uuid guard_id PK
+    uuid user_id FK
+    uuid company_id FK
+    varchar approval_status
+    uuid verified_by FK
+    numeric height_cm
+    numeric weight_kg
+  }
+
+  services {
+    uuid service_id PK
+    varchar name
+    text description
+    boolean is_active
+  }
+
+  company_services {
+    uuid company_service_id PK
+    uuid company_id FK
+    uuid service_id FK
+    numeric price
+  }
+
+  bookings {
+    uuid booking_id PK
+    uuid customer_id FK
+    uuid company_id FK
+    uuid service_id FK
+    varchar status
+    date start_date
+    date end_date
+    numeric quoted_price
+    int guards_per_slot
+  }
+
+  contracts {
+    uuid contract_id PK
+    uuid booking_id FK
+    uuid customer_id FK
+    uuid company_id FK
+    date start_date
+    date end_date
+    varchar status
+    boolean customer_agreed
+    boolean company_agreed
+  }
+
+  contract_parties {
+    uuid contract_id PK
+    varchar customer_name
+    varchar company_name
+    varchar business_license_no
+  }
+
+  shifts {
+    uuid shift_id PK
+    uuid contract_id FK
+    varchar shift_name
+    timestamptz start_time
+    timestamptz end_time
+    int required_guards
+    text location
+  }
+
+  shift_assignments {
+    uuid assignment_id PK
+    uuid shift_id FK
+    uuid guard_id FK
+    uuid assigned_by FK
+    varchar status
+    timestamptz check_in_time
+    boolean is_overtime
+  }
+
+  shift_img {
+    uuid shift_img_id PK
+    uuid assignment_id FK
+    text image_url
+    varchar image_type
+  }
+
+  shift_swap_requests {
+    uuid request_id PK
+    uuid company_id FK
+    uuid requester_guard_id FK
+    varchar status
+    text reason
+  }
+
+  reviews {
+    uuid review_id PK
+    uuid contract_id FK
+    uuid customer_id FK
+    uuid company_id FK
+    int rating
+    text comment
+  }
+
+  report {
+    uuid id PK
+    uuid contract_id FK
+    uuid customer_id FK
+    uuid shift_id FK
+    varchar type
+    varchar status
+  }
+
+  conversations {
+    uuid conversation_id PK
+    uuid company_id FK
+    uuid customer_id FK
+  }
+
+  messages {
+    uuid message_id PK
+    uuid conversation_id FK
+    uuid sender_id FK
+    text content
+  }
+
+  request_verifications {
+    uuid verification_id PK
+    uuid booking_id FK
+    varchar status
+    text description
+  }
+
+  identities {
+    varchar identity_id PK
+    uuid user_id FK
+    date issue_date
+    varchar issue_place
+  }
+
+  company_publish_requests {
+    uuid request_id PK
+    uuid company_id FK
+    uuid requested_by FK
+    uuid approved_by FK
+    varchar status
+  }
+
+  registrations {
+    uuid registration_id PK
+    varchar registration_code UK
+    uuid company_id FK
+    varchar status
+  }
+
+  company_imgs {
+    uuid image_id PK
+    uuid company_id FK
+    text image_url
+    varchar image_type
+  }
+
+  bank_accounts {
+    uuid id PK
+    varchar bank_code
+    varchar bank_name
+    varchar account_number
+    boolean is_active
+  }
+
+  cities {
+    int city_id PK
+    varchar city_name
+  }
+
+  wards {
+    int ward_id PK
+    varchar ward_name
+    int city_id FK
+  }
+
+  reason_ban {
+    uuid reason_ban_id PK
+    uuid user_id FK
+    uuid banned_by FK
+    text reason
+  }
+
+@overrides
+pin cities 36.85,1148.88
+pin wards 340,1141.83

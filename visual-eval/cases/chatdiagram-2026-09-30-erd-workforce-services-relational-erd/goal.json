@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-erd-workforce-services-relational-erd",
+  "type": "erd",
+  "title": "ChatDiagram 2026-09-30 — Workforce services relational ERD",
+  "goal": "Evaluate the rendered workforce-services ERD covering profiles, companies, subscriptions, bookings, contracts, shifts, messaging, verification, and related entities. This case guards the Schematex 1.1.x rendering regression, which takes several seconds for this ERD compared with approximately 10 ms in version 1.0.14.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared entity is visibly present, including profiles, companies, plans, subscriptions, payments, services, bookings, contracts, shifts, guards, coordinators, conversations, messages, identities, cities, wards, bank_accounts, reason_ban, and all other listed tables; every declared relationship connector is visibly drawn."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "Relationship notation is visually correct and traceable: profiles connects to companies, identities, coordinators, guards, bookings, contracts, reviews, shift_assignments, conversations, messages, report, reason_ban, and company_publish_requests; companies connects to its subscription, payment, staffing, service, booking, contract, review, conversation, registration, image, publishing, and shift-swap tables; and the booking-to-contract-to-shifts-to-shift_assignments flow is unambiguous."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Entity names, relationship labels, and cardinality markers remain attached to the intended connectors without crossings or overlaps that create false associations, including the pinned cities-to-wards relationship."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "All table names, column names, PK/FK/UK markers, relationship labels, and cardinality symbols are legible at a useful viewing scale, with the pinned cities and wards entities remaining inside the visible diagram area."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: erd-slow. In the replay 1.0.14 rendered this source in 10 ms; 1.1.1 rendered after 1997 ms. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

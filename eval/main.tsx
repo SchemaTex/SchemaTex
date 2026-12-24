@@ -1404,7 +1404,8 @@ function App() {
     if (query && !(`${c.title} ${c.id} ${c.type}`.toLowerCase().includes(query.toLowerCase()))) return false;
     if (filter === "no-target") return !c.hasIdeal || !c.ideal?.reviewed;
     if (filter === "failing") {
-      const s = scoreOf(c.rubric, c.versions.find((v) => v.key === right));
+      const activeKey = right !== NONE ? right : left;
+      const s = scoreOf(c.rubric, c.versions.find((v) => v.key === activeKey));
       return s !== null && (s.blockers > 0 || s.pct < 100);
     }
     return true;

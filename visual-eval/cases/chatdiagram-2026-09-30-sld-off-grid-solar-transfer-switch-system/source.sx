@@ -1,0 +1,68 @@
+sld "Off-Grid Solar with Acme 510C Transfer Switch"
+PV = solar [voltage: "~330V DC", rating: "4.32 kW STC", label: "8 x 540W Ground-Mount Panels (series string)"]
+PVBOX = breaker [rating: "30A DC / 600V", label: "Outdoor Solar Breaker Disconnect Box"]
+PV_DISC = breaker [rating: "25A DC 600V", label: "PV Disconnect (built into inverter)"]
+INV = load [voltage: "48V DC in / 120-240V AC out", rating: "12 kW", label: "Acme 12000XP V2 Off-Grid Inverter"]
+BAT_BRK = breaker [rating: "250A DC", label: "Battery Breaker (built into inverter)"]
+RACK = bus [voltage: "51.2V DC", label: "EverBright V3 Server Rack - 300Ah / 15.4 kWh"]
+BAT1 = bus [label: "NovaCell 100 - 100Ah Battery 1"]
+BAT2 = bus [label: "NovaCell 100 - 100Ah Battery 2"]
+BAT3 = bus [label: "NovaCell 100 - 100Ah Battery 3"]
+LOAD_BRK = breaker [rating: "50A AC 2-pole", label: "Load Breaker (built into inverter)"]
+UTIL = utility [voltage: "120/240V", label: "Utility Service"]
+MAIN = consumer_unit [label: "Existing Main Distribution Panel"]
+FEED_CB = breaker [rating: "30A 2-pole", label: "510C Utility Input Breaker in Main Panel"]
+TS = ats [rating: "30A / 120-240V", label: "Acme 510C - 10 Circuit Transfer Switch"]
+CB1 = breaker [rating: "15A", label: "Ckt 1 - Refrigerator"]
+CB2 = breaker [rating: "15A", label: "Ckt 2 - Freezer"]
+CB3 = breaker [rating: "20A", label: "Ckt 3 - Kitchen Receptacles"]
+CB4 = breaker [rating: "15A", label: "Ckt 4 - Microwave"]
+CB5 = breaker [rating: "20A", label: "Ckt 5 - Well Pump"]
+CB6 = breaker [rating: "15A", label: "Ckt 6 - Furnace Blower"]
+CB7 = breaker [rating: "15A", label: "Ckt 7 - Living Room Receptacles"]
+CB8 = breaker [rating: "15A", label: "Ckt 8 - Office / Network"]
+CB9 = breaker [rating: "15A", label: "Ckt 9 - Bedroom Receptacles"]
+CB10 = breaker [rating: "15A", label: "Ckt 10 - Critical Lighting"]
+L1 = load [label: "Refrigerator"]
+L2 = load [label: "Freezer"]
+L3 = load [label: "Kitchen Receptacles"]
+L4 = load [label: "Microwave"]
+L5 = load [label: "Well Pump"]
+L6 = load [label: "Furnace Blower"]
+L7 = load [label: "Living Room Receptacles"]
+L8 = load [label: "Office / Network"]
+L9 = load [label: "Bedroom Receptacles"]
+L10 = load [label: "Critical Lighting"]
+PV -> PVBOX [cable: "10 AWG PV wire, single pair DC"]
+PVBOX -> PV_DISC [cable: "10 AWG PV wire"]
+PV_DISC -> INV
+BAT1 -> RACK
+BAT2 -> RACK
+BAT3 -> RACK
+RACK -> BAT_BRK [cable: "4/0 Cu, rack-to-inverter DC run"]
+BAT_BRK -> INV
+INV -> LOAD_BRK
+LOAD_BRK -> TS [cable: "6 AWG Cu, hard-wired AC load output", label: "inverter alternate source"]
+UTIL -> MAIN
+MAIN -> FEED_CB
+FEED_CB -> TS [cable: "10 AWG Cu", label: "utility source"]
+TS -> CB1
+CB1 -> L1
+TS -> CB2
+CB2 -> L2
+TS -> CB3
+CB3 -> L3
+TS -> CB4
+CB4 -> L4
+TS -> CB5
+CB5 -> L5
+TS -> CB6
+CB6 -> L6
+TS -> CB7
+CB7 -> L7
+TS -> CB8
+CB8 -> L8
+TS -> CB9
+CB9 -> L9
+TS -> CB10
+CB10 -> L10

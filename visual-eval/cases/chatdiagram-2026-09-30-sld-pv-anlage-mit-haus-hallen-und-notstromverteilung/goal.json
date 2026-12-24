@@ -1,0 +1,36 @@
+{
+  "id": "chatdiagram-2026-09-30-sld-pv-anlage-mit-haus-hallen-und-notstromverteilung",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "ChatDiagram 2026-09-30 — PV-Anlage mit Haus-, Hallen- und Notstromverteilung",
+  "goal": "Evaluate the rendered single-line diagram for the PV Anlage Haus und Halle with two AC-coupled PV inverters, three Energius MP2 units, and a 45 kWh battery. This case guards the regression where the Schematex 1.1.x SLD layout solver fails on bus-tie feeder constraints; Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly present, including UTIL, KWHM, ISO, MAIN, PV1/INV1/MCB1, PV2/INV2/MCB2, MCB3/VIC, MCB6/MAINH, BAT/SHUNT/BFUSE/DCSW/DCBUS, ESS, MCB4/E1 and MCB5/E2."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "blocker",
+      "must": "The MAIN, ESS and DCBUS buses are visibly distinct, with each declared feeder connected to the correct bus and no false junction between unrelated power paths."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The utility path, both AC-coupled PV branches, the MAIN feeders to the Energius MP2 and non-backup house loads, and the battery DC path remain independently traceable through their breakers, switches, fuses and buses."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Component labels, ratings, cable annotations and bus labels—including the 230/400V MAIN and ESS sections and the 48V DC DCBUS—remain readable without overlapping symbols or crossing connection lines."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: sld-bustie. In the replay 1.0.14 rendered this source in 6 ms; 1.1.1 failed after 22 ms with: SLD layout failed: could not separate bus and feeder columns. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

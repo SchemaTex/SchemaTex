@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-erd-clinica-dental-modelo-fisico-de-datos",
+  "type": "erd",
+  "title": "ChatDiagram 2026-09-30 — Clínica dental: modelo físico de datos",
+  "goal": "Evaluar el diagrama ERD físico de la base de datos de una clínica dental, con sus 12 tablas y relaciones declaradas. Este caso protege contra la regresión en Schematex 1.1.x (incluido el arreglo ERD 1.1.1 aún no publicado), que no logra enrutar una relación ERD que Schematex 1.0.14 sí dibujaba.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Las 12 tablas declaradas —fichas, odontologos, usuarios, consultorios, especialidades, odontologo_especialidad, tratamientos, horarios_atencion, bloqueos, consentimientos, feriados y recomendaciones— aparecen visibles, y las 9 relaciones declaradas conectan visualmente sus tablas de origen y destino."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "Las relaciones muestran correctamente sus cardinalidades y opcionalidades declaradas, incluyendo fichas–odontologos, fichas–usuarios, usuarios–consentimientos, odontologos–horarios_atencion, odontologos–odontologo_especialidad, especialidades–odontologo_especialidad, especialidades–tratamientos, odontologos–bloqueos y consultorios–bloqueos, sin uniones ambiguas o falsas."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Cada relación mantiene su etiqueta visible y asociada al vínculo correcto: “identifica con”, “vincula a”, “otorga”, “define horario”, “posee”, “se ejerce en”, “pertenece a” y las dos relaciones “afecta a”."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Los nombres de tablas, columnas, tipos, claves PK/UK/FK/NN y etiquetas de relaciones permanecen legibles a una escala de visualización útil, sin solapamientos que impidan identificar los extremos de cada conexión."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: erd-route. In the replay 1.0.14 rendered this source in 9 ms; 1.1.1 failed after 8 ms with: ERD routing failed: odontologos.ficha_id -> fichas.id; no clear terminal route. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

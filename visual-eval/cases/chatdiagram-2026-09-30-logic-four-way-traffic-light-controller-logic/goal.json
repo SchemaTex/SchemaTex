@@ -1,0 +1,36 @@
+{
+  "id": "chatdiagram-2026-09-30-logic-four-way-traffic-light-controller-logic",
+  "type": "logic",
+  "variant": "ansi",
+  "title": "ChatDiagram 2026-09-30 — Four-way traffic-light controller logic",
+  "goal": "Evaluate the rendered digital-logic diagram for the four-way traffic-light controller “Bộ điều khiển đèn giao thông ngã tư – logic số, liên động hai hướng,” including its counter, state decoder, interlock latch, and light outputs. This case guards the regression where Schematex 1.1.x fails with a router or engine TypeError while Schematex 1.0.14 drew the diagram.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "All declared inputs CLK and RST, outputs Q0, Q1, NS_R, NS_Y, NS_G, EW_R, EW_Y and EW_G, named modules, gates, flip-flops, and visible signal connections are present in the rendered diagram."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "blocker",
+      "must": "The signal flow is visually traceable from the “Bộ đếm nhị phân 2 bit” module through “Giải mã trạng thái” and “Chốt liên động hai hướng” or “Đèn vàng và đỏ” to every declared traffic-light output, without disconnected or falsely joined wires."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The diagram uses recognizable and professionally consistent logic notation for NOT, AND, XOR, BUF and DFF elements, with CLK and RST visibly connected to both DFFs and the named module boundaries clearly distinguished."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Vietnamese module labels, intermediate signals nQ0, nQ1, d0, d1, p0–p3, eNS and eEW, and all traffic-light output labels remain readable at a useful viewing scale without substantial overlap or wire clutter."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: logic. In the replay 1.0.14 rendered this source in 11 ms; 1.1.1 failed after 13 ms with: [engine bug: TypeError] Cannot read properties of undefined (reading 'y'). Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-blockdiagram-subterranean-sensor-daq-node-power-and-interface",
+  "type": "blockdiagram",
+  "title": "ChatDiagram 2026-09-30 — Subterranean sensor DAQ node power and interfaces",
+  "goal": "Evaluate the rendered block diagram of the Subterranean Sensor DAQ Node, including its Atlas A7-35T/KIRANA controller, power rails, sensor interfaces, grounding, and telemetry path. This case guards the Schematex 1.1.x regression that fails with \"No obstacle-free orthogonal route\" even though Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared block and connection is visibly present, including the 12 V supply path through the Buck Regulator and 5 V → 3.3 V Regulator/LDO, the 5 V RAIL and 3.3 V RAIL feeds, the COMMON GND returns, all Atlas A7-35T sensor/interface connections, and the Telemetry UART to the Atlas A7-100T Main Controller."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "Power, ground, digital-interface, and sensor-signal paths are visually traceable without false junctions: the 5 V RAIL feeds the MH-Z19B and HC-SR04, the 3.3 V RAIL feeds the FPGA, ModIO JA/JB, VL53L0X, SHT31/DHT22, ICM-20948/MPU6050, and level shifter, and the FPGA signal paths preserve the labeled I2C, SPI, UART, trigger/echo, pulse/ADC, and probe directions."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The declared interface semantics remain visually correct and distinguishable, including JA1 SCL/JA2 SDA, JB1 SCK/JB2 MISO/JB3 MOSI/JB4 CS, the MH-Z19B TX level-shifter path, JD1 TRIG/JD2 ECHO, JD3 pulse/ADC, JD4 probe, and IO0 TX/IO1 RX telemetry directions."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Multiline labels, rail names, component identities, voltage annotations, connector pin names, and return-path labels remain legible at a useful viewing scale without excessive overlap or crossings."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: block-route. In the replay 1.0.14 rendered this source in 13 ms; 1.1.1 failed after 23 ms with: No obstacle-free orthogonal route from (1326, 273) to (2856, 188); blocked ports: []. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

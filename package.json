@@ -148,6 +148,8 @@
     "gallery": "node scripts/generate-gallery-svgs.mjs",
     "gallery:check": "node scripts/generate-gallery-svgs.mjs && git diff --exit-code -- examples/",
     "eval": "vite-node scripts/visual-eval/run.mts",
+    "eval:gate": "vite-node scripts/visual-eval/hard-gate.mts",
+    "eval:vision-diff": "vite-node scripts/visual-eval/vision-diff.mts",
     "eval:snapshot": "vite-node scripts/visual-eval/record-snapshot.mts",
     "eval:target": "node scripts/visual-eval/propose-target.mjs",
     "eval:audit": "node scripts/visual-eval/audit-case.mjs",

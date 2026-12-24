@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-blockdiagram-lora-gps-telemetry-system",
+  "type": "blockdiagram",
+  "title": "ChatDiagram 2026-09-30 — LoRa GPS telemetry system",
+  "goal": "Evaluate the rendered LoRa GPS Telemetry System block diagram, including its power, UART/SPI, RF, and I2C paths. This case guards the regression where Schematex 1.1.x fails with \"No obstacle-free orthogonal route\" while Schematex 1.0.14 drew it.",
+  "split": "holdout",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared block—7.4V LiPo Battery, both DC-DC Buck Converter 3.3V blocks, GPS NEO-6M UART, ESP32 Transmitter, SX1278 LoRa Transmitter, 5V USB Power Bank, SX1278 LoRa Receiver, ESP32 DevKit V1 Ground Station, and 0.96\" OLED—is visible and every declared connection is visibly drawn."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "Power paths, device-data paths, and the labeled SX1278 LoRa Transmitter-to-Receiver RF link are visually distinguishable and do not imply false junctions, especially around the transmitter and receiver branches."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The GPS UART path, ESP32 Transmitter UART + SPI path, LoRa SPI pin annotations, receiver identical-pinout annotation, and ESP32 Ground Station-to-OLED I2C path use clear professional block-diagram notation with traceable arrow direction."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Multiline labels, pin numbers, the RF link label \"433 / 868 MHz,\" and OLED telemetry labels remain legible at a useful viewing scale without excessive overlap or clipping."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: block-route. In the replay 1.0.14 rendered this source in 9 ms; 1.1.1 failed after 17 ms with: No obstacle-free orthogonal route from (386, 170) to (1615, 116); blocked ports: []. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-blockdiagram-arduino-uno-smart-gas-leakage-detection-system",
+  "type": "blockdiagram",
+  "title": "ChatDiagram 2026-09-30 — Arduino UNO smart gas leakage detection system",
+  "goal": "Evaluate the rendered block diagram of an Arduino UNO-based IoT smart gas leakage detection system, including sensing, control, display, alarms, notification, valve shut-off and power distribution. This case guards the Schematex 1.1.x regression that fails with \"No obstacle-free orthogonal route\"; Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared block—MQ-2 Gas Sensor Module, Arduino UNO R3, 16x2 LCD with I2C, Green LED, Red LED, 5V Active Buzzer, ESP8266 Wi-Fi Module, Servo Motor and Power Supply—is visibly present, with every declared signal and power connection drawn to its intended endpoint."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The diagram visibly distinguishes sensor/control paths from power paths: MQ-2 AO/DO feeds UNO A0/D2; UNO drives the LCD, LEDs, buzzer, ESP8266 and servo; and the Power Supply connections show 5V/common GND, the ESP8266 3.3V AMS1117 regulation, and the servo external 5V/common-GND arrangement without false junctions."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Connection labels and component annotations preserve the declared professional notation, including SDA/SCL A4/A5, D8/D9/D10 outputs, TX/RX software serial, D6 PWM, gas-status/alarm functions, and the explicit ESP8266 warning that it must never receive 5V."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Multiline block labels, signal labels, power labels and branch routes remain legible at a useful viewing scale, with no material overlaps, clipped text or ambiguous crossings."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: block-route. In the replay 1.0.14 rendered this source in 8 ms; 1.1.1 failed after 19 ms with: No obstacle-free orthogonal route from (266, 293.57142857142856) to (1961.5, 266); blocked ports: []. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

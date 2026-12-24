@@ -1,0 +1,36 @@
+{
+  "id": "chatdiagram-2026-09-30-sld-off-grid-solar-transfer-switch-system",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "ChatDiagram 2026-09-30 — Off-grid solar transfer-switch system",
+  "goal": "Evaluate the rendered single-line diagram for an off-grid solar power system using the Acme 510C transfer switch, including PV, battery, inverter, utility, panel, and ten critical-load circuits. This case guards the regression where Schematex 1.1.x fails with \"No obstacle-free orthogonal route\" while Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly present: the PV → PVBOX → PV_DISC → INV path, BAT1/BAT2/BAT3 → RACK → BAT_BRK → INV path, INV → LOAD_BRK → TS path, UTIL → MAIN → FEED_CB → TS path, and all ten TS → circuit-breaker → load paths."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The Acme 510C transfer switch visibly receives two distinct sources— the inverter alternate source through LOAD_BRK and the utility source through FEED_CB—without a false junction, ambiguous crossing, or reversed connection."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The single-line electrical notation clearly distinguishes solar equipment, breakers, buses, inverter, utility service, main distribution panel, transfer switch, circuit breakers, and loads, with component labels and cable annotations attached to the correct paths."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Long labels such as \"8 x 540W Ground-Mount Panels (series string)\", \"Acme 12000XP V2 Off-Grid Inverter\", \"Acme 510C - 10 Circuit Transfer Switch\", and the ten circuit/load names remain readable without excessive overlap or clipped text."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: sld-route. In the replay 1.0.14 rendered this source in 7 ms; 1.1.1 failed after 118 ms with: No obstacle-free orthogonal route from (1259.5467000000003, 382) to (1133.8515000000002, 612); blocked ports: [{\"left\":1114.8515000000002,\"r. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}
