@@ -141,7 +141,7 @@
     "test:interactive:e2e": "node tests/e2e/interactive-editing.mjs",
     "check:website-theme": "node scripts/check-website-theme.mjs",
     "test:watch": "vitest",
-    "lint": "eslint src/",
+    "lint": "eslint src/ tests/",
     "typecheck": "npm run build:ai && tsc --noEmit",
     "validate:examples": "npm run build && node scripts/validate-examples.mjs",
     "preview:quality": "node scripts/generate-quality-hardening-preview.mjs",

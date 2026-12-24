@@ -135,7 +135,7 @@ npm run build
 
 ### 단계 8 — 웹사이트에 연결
 
-1. **갤러리 타일** — [`website/lib/gallery-data.ts`](https://github.com/SchemaTex/SchemaTex/blob/main/website/lib/gallery-data.ts)에 항목을 추가합니다. `dsl` 필드는 파싱 가능해야 합니다 — `node scripts/validate-gallery.mjs`로 검증하세요.
+1. **갤러리 타일** — [`website/content/examples/`](https://github.com/SchemaTex/SchemaTex/tree/main/website/content/examples)에 항목을 추가합니다. `dsl` 필드는 파싱 가능해야 합니다 — `node scripts/validate-gallery.mjs`로 검증하세요.
 2. **정적 SVG** — [`scripts/generate-gallery-svgs.mjs`](https://github.com/SchemaTex/SchemaTex/blob/main/scripts/generate-gallery-svgs.mjs)에 항목을 추가하고 실행합니다. 생성된 SVG는 레포와 함께 제공되며 README에서 참조됩니다.
 3. **문서 페이지** — `<Playground initial={…}>`와 표준 문서 본문이 인라인된 `website/content/docs/{type}.mdx`를 만듭니다.
 4. **예제 페이지 (선택 사항)** — 실제 사용 사례 연구를 위해 `website/content/examples/{slug}.mdx`를 추가합니다.

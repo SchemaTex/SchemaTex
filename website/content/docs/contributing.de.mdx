@@ -135,7 +135,7 @@ Alle vier müssen bestehen. Wenn `dts` an ungenutzten lokalen Variablen scheiter
 
 ### Schritt 8 — In die Website einbinden
 
-1. **Galerie-Kachel** — fügen Sie einen Eintrag zu [`website/lib/gallery-data.ts`](https://github.com/SchemaTex/SchemaTex/blob/main/website/lib/gallery-data.ts) hinzu. Das `dsl`-Feld muss parsen — validieren Sie mit `node scripts/validate-gallery.mjs`.
+1. **Galerie-Kachel** — fügen Sie einen Eintrag zu [`website/content/examples/`](https://github.com/SchemaTex/SchemaTex/tree/main/website/content/examples) hinzu. Das `dsl`-Feld muss parsen — validieren Sie mit `node scripts/validate-gallery.mjs`.
 2. **Statisches SVG** — fügen Sie einen Eintrag zu [`scripts/generate-gallery-svgs.mjs`](https://github.com/SchemaTex/SchemaTex/blob/main/scripts/generate-gallery-svgs.mjs) hinzu und führen Sie es aus. Das generierte SVG wird mit dem Repo ausgeliefert und aus der README referenziert.
 3. **Docs-Seite** — erstellen Sie `website/content/docs/{type}.mdx` mit einem `<Playground initial={…}>` und dem eingebetteten Hauptteil des Standarddokuments.
 4. **Beispielseite (optional)** — fügen Sie für eine reale Fallstudie `website/content/examples/{slug}.mdx` hinzu.

@@ -135,7 +135,7 @@ npm run build
 
 ### ステップ 8 — ウェブサイトに組み込む
 
-1. **ギャラリータイル** — [`website/lib/gallery-data.ts`](https://github.com/SchemaTex/SchemaTex/blob/main/website/lib/gallery-data.ts) にエントリを追加します。`dsl` フィールドは解析できる必要があります — `node scripts/validate-gallery.mjs` で検証してください。
+1. **ギャラリータイル** — [`website/content/examples/`](https://github.com/SchemaTex/SchemaTex/tree/main/website/content/examples) にエントリを追加します。`dsl` フィールドは解析できる必要があります — `node scripts/validate-gallery.mjs` で検証してください。
 2. **静的 SVG** — [`scripts/generate-gallery-svgs.mjs`](https://github.com/SchemaTex/SchemaTex/blob/main/scripts/generate-gallery-svgs.mjs) にエントリを追加して実行します。生成された SVG はリポジトリに同梱され、README から参照されます。
 3. **ドキュメントページ** — `website/content/docs/{type}.mdx` を作成し、`<Playground initial={…}>` と標準ドキュメントの本文をインライン化します。
 4. **サンプルページ（任意）** — 実世界のケーススタディには、`website/content/examples/{slug}.mdx` を追加します。

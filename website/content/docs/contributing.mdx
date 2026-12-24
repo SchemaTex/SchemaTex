@@ -135,7 +135,7 @@ All four must pass. If `dts` fails on unused locals, fix them — don't suppress
 
 ### Step 8 — Wire into the website
 
-1. **Gallery tile** — add an entry to [`website/lib/gallery-data.ts`](https://github.com/SchemaTex/SchemaTex/blob/main/website/lib/gallery-data.ts). The `dsl` field must parse — validate with `node scripts/validate-gallery.mjs`.
+1. **Gallery tile** — add an entry to [`website/content/examples/`](https://github.com/SchemaTex/SchemaTex/tree/main/website/content/examples). The `dsl` field must parse — validate with `node scripts/validate-gallery.mjs`.
 2. **Static SVG** — add an entry to [`scripts/generate-gallery-svgs.mjs`](https://github.com/SchemaTex/SchemaTex/blob/main/scripts/generate-gallery-svgs.mjs) and run it. The generated SVG ships with the repo and is referenced from the README.
 3. **Docs page** — create `website/content/docs/{type}.mdx` with a `<Playground initial={…}>` and the body of the standard doc inlined.
 4. **Example page (optional)** — for a real-world case study, add `website/content/examples/{slug}.mdx`.

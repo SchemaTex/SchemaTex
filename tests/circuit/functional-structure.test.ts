@@ -76,7 +76,7 @@ describe("circuit functional structure", () => {
     ['group a: U1\nflow a -> missing', /unknown group/i],
     ['group a: U1\ngroup b: U2\nflow a -> b -> a', /cycle/i],
     ['bus MID: U1 -> R1', /not connected/i],
-    ['U3 VP GND type=ic pins=\"VCC:power,GND:return\" pins_top=GND', /engine chooses pin sides/i],
+    ['U3 VP GND type=ic pins="VCC:power,GND:return" pins_top=GND', /engine chooses pin sides/i],
   ])("rejects contradictory structure: %s", (structure, error) => {
     expect(() => parseCircuit([header, ...parts, structure].join("\n"))).toThrow(error);
   });

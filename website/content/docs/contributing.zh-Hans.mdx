@@ -135,7 +135,7 @@ npm run build
 
 ### 第 8 步 — 接入官网
 
-1. **画廊磁贴** — 在 [`website/lib/gallery-data.ts`](https://github.com/SchemaTex/SchemaTex/blob/main/website/lib/gallery-data.ts) 中添加一条记录。`dsl` 字段必须能解析——用 `node scripts/validate-gallery.mjs` 校验。
+1. **画廊磁贴** — 在 [`website/content/examples/`](https://github.com/SchemaTex/SchemaTex/tree/main/website/content/examples) 中添加一条记录。`dsl` 字段必须能解析——用 `node scripts/validate-gallery.mjs` 校验。
 2. **静态 SVG** — 在 [`scripts/generate-gallery-svgs.mjs`](https://github.com/SchemaTex/SchemaTex/blob/main/scripts/generate-gallery-svgs.mjs) 中添加一条记录并运行它。生成的 SVG 会随 repo 一起发布，并被 README 引用。
 3. **文档页** — 创建 `website/content/docs/{type}.mdx`，包含一个 `<Playground initial={…}>` 以及内联进来的标准文档正文。
 4. **示例页（可选）** — 对于真实世界的案例研究，添加 `website/content/examples/{slug}.mdx`。

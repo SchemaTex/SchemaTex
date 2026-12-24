@@ -133,11 +133,10 @@ All four must pass. If `dts` fails on unused locals, fix them — don't suppress
 
 ### Step 8 — Wire into the website
 
-1. **Gallery tile** — add an entry to [`website/lib/gallery-data.ts`](../../website/lib/gallery-data.ts). The `dsl` field must parse — validate with `node scripts/validate-gallery.mjs`.
+1. **Gallery example** — add an entry under [`website/content/examples/`](../../website/content/examples/) (`.mdx` with a `dsl: |` frontmatter block). The `dsl` field must parse cleanly — validate with `node scripts/validate-gallery.mjs` (after `npm run build`).
 2. **Static SVG** — add an entry to [`scripts/generate-gallery-svgs.mjs`](../../scripts/generate-gallery-svgs.mjs) and run it. The generated SVG ships with the repo and is referenced from the README.
 3. **Docs page** — create `website/content/docs/{type}.mdx` with a `<Playground initial={…}>` and the body of the standard doc inlined.
-4. **Example page (optional)** — for a real-world case study, add `website/content/examples/{slug}.mdx`.
-5. **README** — add a row to the gallery table with the generated SVG.
+4. **README** — add a row to the gallery table with the generated SVG.
 
 ### Step 9 — Update the top-level docs
 

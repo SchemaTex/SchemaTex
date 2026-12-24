@@ -108,10 +108,13 @@ function fixture(
   host.svg = svg;
   let resizeObserver: FakeResizeObserver | null = null;
   if (observeResize) {
+    const capture = (observer: FakeResizeObserver) => {
+      resizeObserver = observer;
+    };
     class FixtureResizeObserver extends FakeResizeObserver {
       constructor(callback: ResizeObserverCallback) {
         super(callback);
-        resizeObserver = this;
+        capture(this);
       }
     }
     frame.ownerDocument.defaultView = {
