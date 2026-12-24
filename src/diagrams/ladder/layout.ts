@@ -1,63 +1,94 @@
-import type {
-  LadderAST,
-  LadderRung,
-  LadderElement,
-  LadderBranch,
-} from "../../core/types";
+import type { LadderCoil, LadderContact, LadderElement, LadderFunctionBlock } from "../../core/types";
+import {
+  isCompare,
+  isMath,
+  outputStart,
+  powerPins,
+  type LadderItem,
+  type LadderParallel,
+  type LadderTree,
+  type LadderTreeRung,
+} from "./model";
+import { textWidth, wrapBalanced, wrapCaption, wrapText, type TextRole } from "./typography";
 
-export const LEFT_RAIL_X = 60;
-export const RIGHT_RAIL_MARGIN = 30;
-export const BASE_RUNG_HEIGHT = 100;
-export const ELEMENT_WIDTH = 32;
-export const ELEMENT_HEIGHT = 24;
-export const FB_WIDTH = 80;
-export const FB_HEIGHT = 56;
-export const CMP_WIDTH = 56;
-export const CMP_HEIGHT = 34;
-export const RUNG_Y_OFFSET = 70;
-export const H_SPACING = 16;
-export const PARALLEL_GAP = 14;
-export const CANVAS_PADDING = 30;
+const SYMBOL_WIDTH = 32;
+const SYMBOL_HEIGHT = 24;
+const COMPARE_WIDTH = 44;
+/** Clearance between an element's widest text and the edge of its slot. */
+const SLOT_PAD = 6;
+/** Bare wire between neighbouring slots. */
+const SLOT_GAP = 14;
+/** Bare wire between a rail (or branch bus) and the nearest slot. */
+const EDGE_GAP = 14;
+const BRANCH_GAP = 16;
+const LABEL_LINE = 13;
 
-/** Rough chars → pixels for 9px font */
-const CHAR_W = 6.1;
-const LINE_H = 11;
+/** Height of the opcode band at the top of a function block. */
+export const BLOCK_HEADER = 20;
+const BLOCK_ROW = 15;
+const BLOCK_PAD_X = 8;
+const BLOCK_PAD_BOTTOM = 7;
+const BLOCK_COLUMN_GAP = 16;
+const BLOCK_MIN_WIDTH = 84;
+/** Formulas and operand values stay on one line up to this width. */
+const FORMULA_MEASURE = 210;
 
-export type LadderElementKind =
-  | "contact"
-  | "coil"
-  | "function_block"
-  | "compare";
+const MIN_LEFT_RAIL_X = 62;
+const RIGHT_MARGIN = 28;
+const TOP_MARGIN = 14;
+const TITLE_LINE = 22;
+const MIN_RAIL_SPAN = 360;
+/** Rails widen up to this span to keep long comments and titles compact. */
+const READING_SPAN = 640;
+
+const COMMENT_INSET = 12;
+const COMMENT_LINE = 16;
+const COMMENT_PAD_Y = 5;
+const RUNG_PAD_TOP = 14;
+const RUNG_PAD_BOTTOM = 20;
+
+export type LadderElementKind = "contact" | "coil" | "function_block" | "compare";
+
+/** A single painted line of text. `x` is the anchor point, `y` the baseline. */
+export interface LadderText {
+  role: TextRole;
+  text: string;
+  x: number;
+  y: number;
+}
 
 export interface LadderLayoutNode {
   id: string;
   rungIndex: number;
   element: LadderElement;
   kind: LadderElementKind;
-  /** x of the element body (left edge) */
+  /** Element body, excluding its labels. */
   x: number;
-  /** y of the element body (top edge) */
   y: number;
   width: number;
   height: number;
-  /** rung centerline Y (where wires attach) */
+  /** Y of the wire the element sits on. */
   rungY: number;
+  texts: LadderText[];
 }
 
 export interface LadderLayoutWire {
-  path: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
 }
 
 export interface LadderLayoutRung {
-  rung: LadderRung;
+  rung: LadderTreeRung;
   index: number;
+  /** Y of the rung's main wire. */
   y: number;
-  /** Rightmost x reached by elements on this rung. */
-  endX: number;
-  /** Rung slot total height (used for spacing). */
+  top: number;
   height: number;
-  /** Total pixel height reserved above rungY for name/tag labels. */
-  headerHeight: number;
+  number: LadderText;
+  /** Comment band spanning rail to rail; absent when the rung has no comment. */
+  comment?: { y: number; height: number; lines: LadderText[] };
 }
 
 export interface LadderLayoutResult {
@@ -65,315 +96,482 @@ export interface LadderLayoutResult {
   height: number;
   leftRailX: number;
   rightRailX: number;
+  railTop: number;
+  railBottom: number;
+  title: LadderText[];
   rungs: LadderLayoutRung[];
   nodes: LadderLayoutNode[];
   wires: LadderLayoutWire[];
 }
 
-const COMPARE_TYPES = new Set(["EQU", "NEQ", "GRT", "LES", "GEQ", "LEQ"]);
+// ─── Measurement ─────────────────────────────────────────────
 
-function bodyWidth(el: LadderElement): number {
-  if (el.elementType === "function_block") {
-    if (COMPARE_TYPES.has(el.fbType)) return CMP_WIDTH;
-    return FB_WIDTH;
+interface Extent {
+  /** Horizontal slot, text included. */
+  width: number;
+  /** Space needed over / under the wire. */
+  above: number;
+  below: number;
+}
+
+/** An element measured around the point where its centre meets the wire. */
+interface MeasuredElement extends Extent {
+  kind: "element";
+  element: LadderElement;
+  body: { width: number; height: number; top: number };
+  texts: LadderText[];
+}
+
+interface MeasuredSeries extends Extent {
+  items: Measured[];
+  /** Items from here on are packed against the output column. */
+  outputFrom: number;
+}
+
+interface MeasuredGroup extends Extent {
+  kind: "group";
+  branches: MeasuredSeries[];
+  /** Wire Y of each branch relative to the first, which stays on the rung. */
+  offsets: number[];
+}
+
+type Measured = MeasuredElement | MeasuredGroup;
+
+function evenCeil(value: number): number {
+  return Math.ceil(value / 2) * 2;
+}
+
+/** Stack caption lines upward from a body top, nearest line last. */
+function stackAbove(bodyTop: number, lines: Array<[TextRole, string]>): LadderText[] {
+  return lines.map(([role, text], i) => ({
+    role,
+    text,
+    x: 0,
+    y: bodyTop - 5 - (lines.length - 1 - i) * LABEL_LINE,
+  }));
+}
+
+function stackBelow(bodyBottom: number, lines: Array<[TextRole, string]>): LadderText[] {
+  return lines.map(([role, text], i) => ({ role, text, x: 0, y: bodyBottom + 11 + i * LABEL_LINE }));
+}
+
+function caption(name: string | undefined, tag: string, measure = 0): Array<[TextRole, string]> {
+  const lines = name ? wrapCaption(name, Math.max(measure, textWidth("tag", tag))) : [];
+  return [...lines.map((line): [TextRole, string] => ["name", line]), ["tag", tag]];
+}
+
+function finishElement(
+  element: LadderElement,
+  body: MeasuredElement["body"],
+  outside: LadderText[],
+  inside: LadderText[] = [],
+): MeasuredElement {
+  const widest = Math.max(body.width, ...outside.map((t) => textWidth(t.role, t.text)));
+  return {
+    kind: "element",
+    element,
+    body,
+    texts: [...outside, ...inside],
+    width: evenCeil(widest) + 2 * SLOT_PAD,
+    above: Math.max(-body.top, ...outside.map((t) => 10 - t.y)),
+    below: Math.max(body.top + body.height, ...outside.map((t) => t.y + 3)),
+  };
+}
+
+function measureSymbol(element: LadderContact | LadderCoil): MeasuredElement {
+  const body = { width: SYMBOL_WIDTH, height: SYMBOL_HEIGHT, top: -SYMBOL_HEIGHT / 2 };
+  const address = element.address && element.address !== element.tag ? element.address : undefined;
+  return finishElement(element, body, [
+    ...stackAbove(body.top, caption(element.name, element.tag)),
+    ...stackBelow(SYMBOL_HEIGHT / 2, address ? [["address", address]] : []),
+  ]);
+}
+
+/** `name` and `address` are labels; everything else in `params` is an operand. */
+function splitParams(block: LadderFunctionBlock): {
+  name?: string;
+  address?: string;
+  operands: Array<[string, string]>;
+} {
+  const operands: Array<[string, string]> = [];
+  let name: string | undefined;
+  let address: string | undefined;
+  for (const [key, raw] of Object.entries(block.params)) {
+    const value = String(raw);
+    if (key.toLowerCase() === "name") name = value || undefined;
+    else if (key.toLowerCase() === "address") address = value !== block.tag ? value : undefined;
+    else operands.push([key, value]);
   }
-  return ELEMENT_WIDTH;
+  return { name, address, operands };
 }
 
-function bodyHeight(el: LadderElement): number {
-  if (el.elementType === "function_block") {
-    if (COMPARE_TYPES.has(el.fbType)) return CMP_HEIGHT;
-    return FB_HEIGHT;
-  }
-  return ELEMENT_HEIGHT;
+function measureCompare(block: LadderFunctionBlock): MeasuredElement {
+  const { name, address, operands } = splitParams(block);
+  const body = { width: COMPARE_WIDTH, height: SYMBOL_HEIGHT, top: -SYMBOL_HEIGHT / 2 };
+  // IN1 reads above the symbol and IN2 below it, whatever order the DSL used.
+  const above = operands.filter(([key, value]) => key.toUpperCase() === "IN1" && value !== block.tag);
+  const below = operands.filter(([key]) => key.toUpperCase() === "IN2");
+  const rest = operands.filter(([key]) => !/^IN[12]$/i.test(key));
+  return finishElement(block, body, [
+    ...stackAbove(body.top, [
+      ...caption(name, block.tag, name && /[<>=≤≥≠]/.test(name) ? FORMULA_MEASURE : 0),
+      ...above.map(([, value]): [TextRole, string] => ["operand", value]),
+    ]),
+    ...stackBelow(SYMBOL_HEIGHT / 2, [
+      ...below.map(([, value]): [TextRole, string] => ["operand", value]),
+      ...rest.map(([key, value]): [TextRole, string] => ["operand", `${key} = ${value}`]),
+      ...(address ? [["address", address] as [TextRole, string]] : []),
+    ]),
+  ]);
 }
 
-function elementKind(el: LadderElement): LadderElementKind {
-  if (el.elementType === "contact") return "contact";
-  if (el.elementType === "coil") return "coil";
-  if (COMPARE_TYPES.has(el.fbType)) return "compare";
-  return "function_block";
-}
+const EXPRESSION = /=|[+*×÷]|\s[-/]\s/;
 
-/** Wrap a long description into lines of ~13 chars without splitting words. */
-export function wrapName(name: string, maxChars = 14): string[] {
-  const words = name.split(/\s+/);
-  const lines: string[] = [];
-  let cur = "";
-  for (const w of words) {
-    const trial = cur ? `${cur} ${w}` : w;
-    if (trial.length > maxChars && cur) {
-      lines.push(cur);
-      cur = w;
-    } else {
-      cur = trial;
-    }
-  }
-  if (cur) lines.push(cur);
-  return lines.slice(0, 3);
-}
+function measureBlock(block: LadderFunctionBlock): MeasuredElement {
+  const { name, address, operands } = splitParams(block);
+  const pins = powerPins(block.fbType);
+  // A formula such as `Total := Total + 1` is what the block does, so it goes
+  // inside the box; any other name is a caption over the tag.
+  const formula = name && isMath(block.fbType) && EXPRESSION.test(name) ? name : undefined;
+  const formulaLines = formula ? wrapText("expression", formula, FORMULA_MEASURE) : [];
 
-function labelLinesForContactOrCoil(el: LadderElement): string[] {
-  if (el.elementType === "function_block") return [el.tag];
-  const lines: string[] = [];
-  if (el.name) lines.push(...wrapName(el.name));
-  lines.push(el.tag);
-  if (el.address) lines.push(el.address);
-  return lines;
-}
+  // An operand on the power pin (`IN=Enable`) shares the pin row.
+  const enable = operands.find(([key]) => key.toUpperCase() === pins.in);
+  const rows = operands
+    .filter((operand) => operand !== enable)
+    .map(([key, value]) => ({ key, lines: wrapText("paramValue", value, FORMULA_MEASURE) }));
 
-/** Max label width in px across all label lines of the element. */
-function labelWidth(el: LadderElement): number {
-  const lines = labelLinesForContactOrCoil(el);
-  let maxChars = 0;
-  for (const l of lines) if (l.length > maxChars) maxChars = l.length;
-  return maxChars * CHAR_W;
-}
-
-/** Slot width = max(bodyWidth, labelWidth) + padding on both sides. */
-function slotWidth(el: LadderElement): number {
-  return Math.max(bodyWidth(el), labelWidth(el)) + 6;
-}
-
-/** Total label rows above the element body (name lines + tag). */
-function labelRowsAbove(el: LadderElement): number {
-  if (el.elementType === "function_block") return 1;
-  const name = el.name ? wrapName(el.name).length : 0;
-  return name + 1; // + tag line
-}
-
-function labelRowsBelow(el: LadderElement): number {
-  if (el.elementType === "function_block") return 0;
-  if ((el as { address?: string }).address) return 1;
-  return 0;
-}
-
-/** Required vertical pixels above rung centerline for tallest element label stack. */
-function rungLabelHeaderHeight(rung: LadderRung): number {
-  let maxAbovePx = 0;
-  for (const item of rung.elements) {
-    if ("parallel" in item) {
-      const ph = parallelHeight(item.parallel);
-      // Only the top-branch elements extend above the centerline.
-      const topBranch = item.parallel[0];
-      if (!topBranch) continue;
-      const aboveRows = Math.max(
-        1,
-        ...topBranch.elements.map((e) => labelRowsAbove(e))
-      );
-      const px = ph / 2 + aboveRows * LINE_H + 4;
-      if (px > maxAbovePx) maxAbovePx = px;
-    } else {
-      const rows = labelRowsAbove(item);
-      const px = bodyHeight(item) / 2 + rows * LINE_H + 4;
-      if (px > maxAbovePx) maxAbovePx = px;
-    }
-  }
-  return maxAbovePx;
-}
-
-function rungLabelFooterHeight(rung: LadderRung): number {
-  let maxBelowPx = 0;
-  for (const item of rung.elements) {
-    if ("parallel" in item) {
-      const ph = parallelHeight(item.parallel);
-      const bottomBranch = item.parallel[item.parallel.length - 1];
-      if (!bottomBranch) continue;
-      const belowRows = Math.max(
-        0,
-        ...bottomBranch.elements.map((e) => labelRowsBelow(e))
-      );
-      const px = ph / 2 + belowRows * LINE_H + 4;
-      if (px > maxBelowPx) maxBelowPx = px;
-    } else {
-      const rows = labelRowsBelow(item);
-      const px = bodyHeight(item) / 2 + rows * LINE_H + 4;
-      if (px > maxBelowPx) maxBelowPx = px;
-    }
-  }
-  return maxBelowPx;
-}
-
-function branchInlineWidth(branch: LadderBranch): number {
-  if (branch.elements.length === 0) return ELEMENT_WIDTH;
-  let w = 0;
-  branch.elements.forEach((el, i) => {
-    w += slotWidth(el);
-    if (i < branch.elements.length - 1) w += H_SPACING;
-  });
-  return w;
-}
-
-function parallelWidth(branches: LadderBranch[]): number {
-  const maxBranch = Math.max(
-    ELEMENT_WIDTH,
-    ...branches.map(branchInlineWidth)
+  const pinOutWidth = textWidth("pinOut", pins.out);
+  const enableWidth = enable ? textWidth("paramValue", enable[1]) + BLOCK_COLUMN_GAP : 0;
+  const inner = Math.max(
+    textWidth("blockType", block.fbType),
+    textWidth("pinIn", pins.in) + BLOCK_COLUMN_GAP + enableWidth + pinOutWidth,
+    ...formulaLines.map((line) => textWidth("expression", line)),
+    ...rows.map(
+      (row) =>
+        textWidth("paramName", row.key) +
+        BLOCK_COLUMN_GAP +
+        Math.max(...row.lines.map((line) => textWidth("paramValue", line))),
+    ),
   );
-  return maxBranch + 2 * H_SPACING;
-}
+  const width = Math.max(BLOCK_MIN_WIDTH, evenCeil(inner) + 2 * BLOCK_PAD_X);
+  const rowCount = 1 + formulaLines.length + rows.reduce((sum, row) => sum + Math.max(1, row.lines.length), 0);
+  // The wire enters at the power pin row, directly under the header.
+  const top = -(BLOCK_HEADER + BLOCK_ROW / 2 + 2);
+  const height = BLOCK_HEADER + 4 + rowCount * BLOCK_ROW + BLOCK_PAD_BOTTOM - 2;
 
-/** Per-branch row height including label stack above + below. */
-function branchRowHeight(branch: LadderBranch): number {
-  const bodyH = Math.max(
-    ELEMENT_HEIGHT,
-    ...branch.elements.map((e) => bodyHeight(e))
+  const left = -width / 2 + BLOCK_PAD_X;
+  const right = width / 2 - BLOCK_PAD_X;
+  const inside: LadderText[] = [
+    { role: "blockType", text: block.fbType, x: left, y: top + 14.5 },
+    { role: enable ? "paramName" : "pinIn", text: enable?.[0] ?? pins.in, x: left, y: 3.5 },
+    { role: "pinOut", text: pins.out, x: right, y: 3.5 },
+  ];
+  if (enable) {
+    inside.push({ role: "paramValue", text: enable[1], x: right - pinOutWidth - BLOCK_COLUMN_GAP, y: 3.5 });
+  }
+  let baseline = 3.5 + BLOCK_ROW;
+  for (const line of formulaLines) {
+    inside.push({ role: "expression", text: line, x: left, y: baseline });
+    baseline += BLOCK_ROW;
+  }
+  for (const row of rows) {
+    inside.push({ role: "paramName", text: row.key, x: left, y: baseline });
+    for (const line of row.lines) {
+      inside.push({ role: "paramValue", text: line, x: right, y: baseline });
+      baseline += BLOCK_ROW;
+    }
+    if (row.lines.length === 0) baseline += BLOCK_ROW;
+  }
+
+  return finishElement(
+    block,
+    { width, height, top },
+    [
+      ...stackAbove(top, caption(formula ? undefined : name, block.tag)),
+      ...stackBelow(top + height, address ? [["address", address]] : []),
+    ],
+    inside,
   );
-  const above = Math.max(1, ...branch.elements.map((e) => labelRowsAbove(e)));
-  const below = Math.max(0, ...branch.elements.map((e) => labelRowsBelow(e)));
-  return bodyH + above * LINE_H + below * LINE_H + 6;
 }
 
-function parallelHeight(branches: LadderBranch[]): number {
-  // Account for label space between branches so name/address rows don't collide.
-  let total = 0;
-  branches.forEach((br, i) => {
-    total += branchRowHeight(br);
-    if (i < branches.length - 1) total += PARALLEL_GAP;
+function measureElement(element: LadderElement): MeasuredElement {
+  if (element.elementType !== "function_block") return measureSymbol(element);
+  return isCompare(element.fbType) ? measureCompare(element) : measureBlock(element);
+}
+
+/** The run ending at the right rail: its last item sits in the output column. */
+interface OutputColumn {
+  coilWidth: number;
+}
+
+function lastCoil(items: LadderItem[]): LadderCoil[] {
+  const last = items.at(-1);
+  if (!last || outputStart(items) === items.length) return [];
+  if ("parallel" in last) return last.parallel.flatMap((branch) => lastCoil(branch.elements));
+  return last.elementType === "coil" ? [last] : [];
+}
+
+function terminalDepth(items: LadderItem[]): number {
+  const last = items.at(-1);
+  if (!last || !("parallel" in last) || outputStart(items) === items.length) return 0;
+  return 1 + Math.max(...last.parallel.map((branch) => terminalDepth(branch.elements)));
+}
+
+function measureItem(item: LadderItem, column?: OutputColumn): Measured {
+  if ("parallel" in item) return measureGroup(item, column);
+  const measured = measureElement(item);
+  return column && item.elementType === "coil" ? { ...measured, width: column.coilWidth } : measured;
+}
+
+function seriesWidth(widths: number[]): number {
+  return widths.reduce((sum, w) => sum + w, 0) + SLOT_GAP * Math.max(0, widths.length - 1);
+}
+
+function measureSeries(items: LadderItem[], column?: OutputColumn): MeasuredSeries {
+  const outputFrom = column ? outputStart(items) : items.length;
+  const measured = items.map((item, i) =>
+    measureItem(item, i === items.length - 1 && outputFrom < items.length ? column : undefined),
+  );
+  return {
+    items: measured,
+    outputFrom,
+    width: items.length > 0 ? seriesWidth(measured.map((m) => m.width)) : SYMBOL_WIDTH,
+    above: Math.max(4, ...measured.map((m) => m.above)),
+    below: Math.max(4, ...measured.map((m) => m.below)),
+  };
+}
+
+function measureGroup(group: LadderParallel, column?: OutputColumn): MeasuredGroup {
+  const branches = group.parallel.map((branch) => measureSeries(branch.elements, column));
+  if (!column) {
+    // Line up the n-th element of every branch so OR alternatives read as a grid.
+    const columns: number[] = [];
+    for (const branch of branches) {
+      branch.items.forEach((item, i) => {
+        columns[i] = Math.max(columns[i] ?? 0, item.width);
+      });
+    }
+    for (const branch of branches) {
+      branch.items.forEach((item, i) => {
+        if (item.kind === "element") item.width = columns[i]!;
+      });
+      branch.width = Math.max(branch.width, seriesWidth(columns.slice(0, branch.items.length)));
+    }
+  }
+  const offsets: number[] = [];
+  branches.forEach((branch, i) => {
+    const previous = branches[i - 1];
+    offsets.push(previous ? offsets[i - 1]! + Math.ceil(previous.below + BRANCH_GAP + branch.above) : 0);
   });
-  return Math.max(total, ELEMENT_HEIGHT);
+  return {
+    kind: "group",
+    branches,
+    offsets,
+    width: Math.max(SYMBOL_WIDTH, ...branches.map((b) => b.width)) + (column ? EDGE_GAP : 2 * EDGE_GAP),
+    above: branches[0]?.above ?? 4,
+    below: (offsets.at(-1) ?? 0) + (branches.at(-1)?.below ?? 4),
+  };
 }
 
-export function layoutLadder(ast: LadderAST): LadderLayoutResult {
+// ─── Placement ───────────────────────────────────────────────
+
+interface Canvas {
+  rungIndex: number;
+  nodes: LadderLayoutNode[];
+  wires: LadderLayoutWire[];
+}
+
+function wire(canvas: Canvas, x1: number, y1: number, x2: number, y2: number): void {
+  if (x1 !== x2 || y1 !== y2) canvas.wires.push({ x1, y1, x2, y2 });
+}
+
+function elementKind(element: LadderElement): LadderElementKind {
+  if (element.elementType !== "function_block") return element.elementType;
+  return isCompare(element.fbType) ? "compare" : "function_block";
+}
+
+function placeElement(canvas: Canvas, m: MeasuredElement, id: string, slotX: number, y: number): [number, number] {
+  const cx = slotX + m.width / 2;
+  const x = cx - m.body.width / 2;
+  canvas.nodes.push({
+    id,
+    rungIndex: canvas.rungIndex,
+    element: m.element,
+    kind: elementKind(m.element),
+    x,
+    y: y + m.body.top,
+    width: m.body.width,
+    height: m.body.height,
+    rungY: y,
+    texts: m.texts.map((t) => ({ ...t, x: t.x + cx, y: t.y + y })),
+  });
+  return [x, x + m.body.width];
+}
+
+/** Where a terminal series ends: slots stop at `outputX`, its wire at `endX`. */
+interface Terminal {
+  outputX: number;
+  endX: number;
+}
+
+function placeGroup(
+  canvas: Canvas,
+  group: MeasuredGroup,
+  id: string,
+  x: number,
+  y: number,
+  terminal?: Terminal,
+): [number, number] {
+  const endX = terminal ? terminal.endX - EDGE_GAP : x + group.width;
+  group.branches.forEach((branch, i) => {
+    placeSeries(canvas, branch, `${id}_B${i}`, x, y + group.offsets[i]!, terminal ? { ...terminal, endX } : { outputX: endX, endX });
+  });
+  const bottom = y + (group.offsets.at(-1) ?? 0);
+  wire(canvas, x, y, x, bottom);
+  wire(canvas, endX, y, endX, bottom);
+  return [x, endX];
+}
+
+/** Lay a series between two bus/rail positions and wire it end to end. */
+function placeSeries(
+  canvas: Canvas,
+  series: MeasuredSeries,
+  id: string,
+  startX: number,
+  y: number,
+  terminal: Terminal,
+): void {
+  const { items, outputFrom } = series;
+  const slots: number[] = [];
+  let x = startX + EDGE_GAP;
+  for (let i = 0; i < outputFrom; i++) {
+    slots[i] = x;
+    x += items[i]!.width + SLOT_GAP;
+  }
+  const inputsEnd = x;
+  x = terminal.outputX;
+  for (let i = items.length - 1; i >= outputFrom; i--) {
+    slots[i] = x - items[i]!.width;
+    x = slots[i]! - SLOT_GAP;
+  }
+
+  let from = startX;
+  items.forEach((item, i) => {
+    const isLastOutput = i === items.length - 1 && i >= outputFrom;
+    let ports: [number, number];
+    if (item.kind === "element") {
+      ports = placeElement(canvas, item, `${id}_E${i}`, slots[i]!, y);
+    } else if (isLastOutput) {
+      // Branches with their own conditions open right after the shared logic;
+      // branches of bare outputs stay next to the output column.
+      const hasInputs = item.branches.some((branch) => branch.outputFrom > 0);
+      const openAt = hasInputs && i === outputFrom ? inputsEnd : slots[i]!;
+      ports = placeGroup(canvas, item, `${id}_P${i}`, openAt, y, terminal);
+    } else {
+      ports = placeGroup(canvas, item, `${id}_P${i}`, slots[i]!, y);
+    }
+    wire(canvas, from, y, ports[0], y);
+    from = ports[1];
+  });
+  wire(canvas, from, y, terminal.endX, y);
+}
+
+function centredTitle(title: string | undefined, centreX: number, maxWidth: number): LadderText[] {
+  if (!title) return [];
+  return wrapBalanced("title", title, maxWidth).map((text, i) => ({
+    role: "title",
+    text,
+    x: centreX,
+    y: TOP_MARGIN + 14 + i * TITLE_LINE,
+  }));
+}
+
+function rungLabel(rung: LadderTreeRung): string {
+  return `Rung ${String(rung.number).padStart(3, "0")}`;
+}
+
+export function layoutLadder(ast: LadderTree): LadderLayoutResult {
+  const coilWidth = Math.max(
+    SYMBOL_WIDTH,
+    ...ast.rungs.flatMap((rung) => lastCoil(rung.elements).map((coil) => measureElement(coil).width)),
+  );
+  // Output groups close on their own bus inside the rail; every rung reserves
+  // that room so all outputs share one column.
+  const outputInset =
+    EDGE_GAP * (1 + Math.max(0, ...ast.rungs.map((rung) => terminalDepth(rung.elements))));
+
+  const measured = ast.rungs.map((rung) => measureSeries(rung.elements, { coilWidth }));
+
+  const leftRailX = Math.max(
+    MIN_LEFT_RAIL_X,
+    ...ast.rungs.map((rung) => Math.ceil(textWidth("rungNumber", rungLabel(rung))) + 16),
+  );
+  const span = Math.max(
+    MIN_RAIL_SPAN,
+    ...measured.map((series) => EDGE_GAP + series.width + SLOT_GAP + outputInset),
+    ...ast.rungs.map((rung) =>
+      Math.min(READING_SPAN, evenCeil(textWidth("comment", rung.comment ?? "")) + 2 * COMMENT_INSET + 16),
+    ),
+    Math.min(READING_SPAN, evenCeil(textWidth("title", ast.title ?? ""))),
+  );
+  const rightRailX = leftRailX + span;
+  const width = rightRailX + RIGHT_MARGIN;
+
+  const title = centredTitle(ast.title, (leftRailX + rightRailX) / 2, span);
+  const railTop = TOP_MARGIN + (title.length > 0 ? title.length * TITLE_LINE + 8 : 0);
+
   const nodes: LadderLayoutNode[] = [];
   const wires: LadderLayoutWire[] = [];
   const rungs: LadderLayoutRung[] = [];
+  let top = railTop;
 
-  let maxEndX = LEFT_RAIL_X + 200;
-  let cursorY = RUNG_Y_OFFSET;
+  ast.rungs.forEach((rung, index) => {
+    const series = measured[index]!;
+    const lines = rung.comment ? wrapText("comment", rung.comment, span - 2 * COMMENT_INSET) : [];
+    const bandHeight = lines.length > 0 ? lines.length * COMMENT_LINE + 2 * COMMENT_PAD_Y : 0;
+    const y = Math.round(top + bandHeight + RUNG_PAD_TOP + series.above);
+    const height = y + Math.ceil(series.below) + RUNG_PAD_BOTTOM - top;
 
-  ast.rungs.forEach((rung, rungIndex) => {
-    const headerH = rungLabelHeaderHeight(rung);
-    const footerH = rungLabelFooterHeight(rung);
-    // Per-rung height is comment (16) + header + footer + a little breathing room.
-    const rungHeight = Math.max(BASE_RUNG_HEIGHT, 16 + headerH + footerH + 16);
-    const rungY = cursorY + 16 + headerH;
-
-    let x = LEFT_RAIL_X + H_SPACING;
-    let prevRightX = LEFT_RAIL_X;
-    let prevRightY = rungY;
-
-    const addWire = (x1: number, y1: number, x2: number, y2: number) => {
-      wires.push({ path: `M ${x1} ${y1} L ${x2} ${y2}` });
-    };
-
-    rung.elements.forEach((item, elIdx) => {
-      if ("parallel" in item) {
-        const branches = item.parallel;
-        const pw = parallelWidth(branches);
-        const ph = parallelHeight(branches);
-        const bx = x;
-        const ex = x + pw;
-
-        addWire(prevRightX, prevRightY, bx, rungY);
-
-        const busTop = rungY - ph / 2;
-        const busBot = rungY + ph / 2;
-        wires.push({ path: `M ${bx} ${busTop} L ${bx} ${busBot}` });
-        wires.push({ path: `M ${ex} ${busTop} L ${ex} ${busBot}` });
-
-        // Pre-compute row Y for each branch using actual row heights.
-        let rowY = busTop;
-        branches.forEach((branch, bIdx) => {
-          const rowH = branchRowHeight(branch);
-          const bodyMax = Math.max(
-            ELEMENT_HEIGHT,
-            ...branch.elements.map((e) => bodyHeight(e))
-          );
-          const above = Math.max(
-            1,
-            ...branch.elements.map((e) => labelRowsAbove(e))
-          );
-          // Position centerline so labels above fit within rowH.
-          const branchY = rowY + above * LINE_H + bodyMax / 2;
-          const bInline = branchInlineWidth(branch);
-          const startX = bx + H_SPACING + ((ex - bx - 2 * H_SPACING) - bInline) / 2;
-          let bx0 = startX;
-          let prevBX = bx;
-          branch.elements.forEach((bel, beIdx) => {
-            const w = bodyWidth(bel);
-            const h = bodyHeight(bel);
-            const slot = slotWidth(bel);
-            const nx = bx0 + (slot - w) / 2;
-            const ny = branchY - h / 2;
-            const id = `R${rung.number}_P${elIdx}_B${bIdx}_E${beIdx}`;
-            nodes.push({
-              id,
-              rungIndex,
-              element: bel,
-              kind: elementKind(bel),
-              x: nx,
-              y: ny,
-              width: w,
-              height: h,
-              rungY: branchY,
-            });
-            addWire(prevBX, branchY, nx, branchY);
-            prevBX = nx + w;
-            bx0 += slot + H_SPACING;
-          });
-          addWire(prevBX, branchY, ex, branchY);
-          rowY += rowH + PARALLEL_GAP;
-        });
-
-        prevRightX = ex;
-        prevRightY = rungY;
-        x = ex + H_SPACING;
-        return;
-      }
-
-      const el = item;
-      const w = bodyWidth(el);
-      const h = bodyHeight(el);
-      const slot = slotWidth(el);
-      const nx = x + (slot - w) / 2;
-      const ny = rungY - h / 2;
-      const id = `R${rung.number}_E${elIdx}`;
-      nodes.push({
-        id,
-        rungIndex,
-        element: el,
-        kind: elementKind(el),
-        x: nx,
-        y: ny,
-        width: w,
-        height: h,
-        rungY,
-      });
-      addWire(prevRightX, prevRightY, nx, rungY);
-      prevRightX = nx + w;
-      prevRightY = rungY;
-      x += slot + H_SPACING;
+    placeSeries({ rungIndex: index, nodes, wires }, series, `R${rung.number}`, leftRailX, y, {
+      outputX: rightRailX - outputInset,
+      endX: rightRailX,
     });
 
     rungs.push({
       rung,
-      index: rungIndex,
-      y: rungY,
-      endX: prevRightX,
-      height: rungHeight,
-      headerHeight: headerH,
+      index,
+      y,
+      top,
+      height,
+      number: { role: "rungNumber", text: rungLabel(rung), x: leftRailX - 8, y: y + 3.5 },
+      comment:
+        lines.length > 0
+          ? {
+              y: top,
+              height: bandHeight,
+              lines: lines.map((text, i) => ({
+                role: "comment",
+                text,
+                x: leftRailX + COMMENT_INSET,
+                y: top + COMMENT_PAD_Y + 12 + i * COMMENT_LINE,
+              })),
+            }
+          : undefined,
     });
-    if (prevRightX > maxEndX) maxEndX = prevRightX;
-    cursorY += rungHeight;
+    top += height;
   });
-
-  const rightRailX = maxEndX + H_SPACING * 2;
-  const width = rightRailX + RIGHT_RAIL_MARGIN;
-  const height = cursorY + CANVAS_PADDING;
-
-  for (const r of rungs) {
-    wires.push({ path: `M ${r.endX} ${r.y} L ${rightRailX} ${r.y}` });
-  }
 
   return {
     width,
-    height,
-    leftRailX: LEFT_RAIL_X,
+    height: top + TOP_MARGIN,
+    leftRailX,
     rightRailX,
+    railTop,
+    railBottom: top,
+    title,
     rungs,
     nodes,
     wires,
   };
 }
-
-export { labelRowsAbove, labelRowsBelow };

@@ -1,0 +1,19 @@
+{
+  "id": "synth-ladder-multilingual-long-tags",
+  "type": "ladder",
+  "title": "Bilingual CJK/English PLC Packaging Line with Long Tag Names",
+  "goal": "Tests CJK + long ASCII tag strings and verbose comments so nothing clips outside the viewBox or collides with contacts/coils/blocks.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "Zero overlapping labels/wires/blocks; clean proportions and readable text."
+    }
+  ]
+}

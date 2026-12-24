@@ -1,0 +1,45 @@
+ladder "Hydraulic Press Safety Interlock & Dual-Mode Cycle Control"
+
+rung 1 "System Ready Interlock: E-Stop healthy, light curtain clear, hydraulic pressure within 180-220 bar nominal band, and no active thermal overload fault":
+  XIO(EStop_NC, name="E-Stop NC")
+  XIC(LightCurtain_OK, name="Light Curtain OK")
+  XIC(HydPress_OK, name="Hyd Press OK")
+  XIO(Motor_OL, name="Pump OL")
+  OTE(Sys_Ready, name="System Ready")
+
+rung 2 "Hydraulic Pump Seal-In: Start from HMI or local pushbutton, sealed by running auxiliary contact, or overridden during authorized maintenance jog":
+  XIC(Sys_Ready, name="Sys Ready")
+  parallel:
+    branch:
+      XIC(Local_Start_PB, name="Local Start")
+    branch:
+      XIC(HMI_Start_Cmd, name="HMI Start")
+    branch:
+      XIC(Hyd_Pump_Run, name="Pump Seal-In")
+  XIO(Stop_PB, name="Stop PB")
+  OTE(Hyd_Pump_Run, name="Hydraulic Pump")
+
+rung 3 "Press Down Stroke Command: requires two-hand anti-tie-down OK or auto cycle active, upper limit cleared, and ram dwell timer not yet expired":
+  XIC(Hyd_Pump_Run, name="Pump Run")
+  parallel:
+    branch:
+      XIC(TwoHand_OK, name="Two-Hand OK")
+      XIC(Mode_Manual, name="Manual Mode")
+    branch:
+      XIC(Auto_Cycle_Active, name="Auto Active")
+      XIC(Part_Present, name="Part Sensor")
+  XIO(Lower_Limit_SW, name="Lower Limit")
+  OTE(Sol_Press_Down, name="Press Down Valve")
+
+rung 4 "Dwell Timer at Bottom Dead Center: hold full clamping force for 2.5 seconds before automatic return stroke":
+  XIC(Lower_Limit_SW, name="At Bottom")
+  TON(T_Dwell, PT=2500ms, name="Clamping Dwell Timer")
+
+rung 5 "Automatic Return Stroke & Fault Reset Latch":
+  parallel:
+    branch:
+      XIC(T_Dwell.Q, name="Dwell Done")
+    branch:
+      XIO(LightCurtain_OK, name="Curtain Trip")
+  XIO(Upper_Limit_SW, name="Upper Limit")
+  OTE(Sol_Press_Up, name="Press Return Valve")
