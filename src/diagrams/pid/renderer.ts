@@ -1,51 +1,58 @@
 import { defs, el, escapeXml, group, line as lineEl, path as pathEl, polygon, rect, svgRoot, text as textEl } from "../../core/svg";
 import type { RenderConfig, SceneItem } from "../../core/types";
+import { TITLE } from "../../core/theme";
+import { resolveSceneTitle } from "../../core/title-scene";
+import { segmentsOf } from "./geometry";
+import { TAG_LINE } from "./labels";
 import { layoutPid } from "./layout";
 import { parsePid } from "./parser";
 import { renderEquip, renderInstrument } from "./symbols";
-import type { PidAST, PidLayoutLine, PidLayoutResult } from "./types";
-import { resolveSceneTitle } from "../../core/title-scene";
+import { PID_LIGHT_TOKENS, resolvePidTokens, type PidTokens } from "./tokens";
+import type { PidAST, PidLayoutLine, PidLayoutLink, PidLayoutOffPage, PidLayoutResult, PidPoint } from "./types";
 
-export function pidStylesheet(): string {
+export function pidStylesheet(t: PidTokens = PID_LIGHT_TOKENS): string {
   return `
-.lt-pid-equip { fill: #ffffff; stroke: #1d1d1d; stroke-width: 1.6; }
-.lt-pid-equip-tag { font: 600 11px system-ui, sans-serif; fill: #1d1d1d; }
-.lt-pid-equip-tag-bg { fill: #ffffff; stroke: none; }
-.lt-pid-tray-line { stroke: #555; stroke-width: 1; fill: none; }
-.lt-pid-actuator-letter { font: 700 11px ui-monospace, monospace; fill: #1d1d1d; }
-.lt-pid-fail-position { font: 700 8px ui-monospace, monospace; fill: #1d1d1d; }
+.lt-pid-bg { fill: ${t.bg}; }
+.lt-pid-equip { fill: ${t.paper}; stroke: ${t.ink}; stroke-width: 1.6; }
+.lt-pid-equip-tag { font: 600 11px system-ui, sans-serif; fill: ${t.ink}; }
+.lt-pid-tray-line { stroke: ${t.detail}; stroke-width: 1; fill: none; }
+.lt-pid-actuator-letter { font: 700 11px ui-monospace, monospace; fill: ${t.ink}; }
+.lt-pid-fail-position { font: 700 8px ui-monospace, monospace; fill: ${t.ink}; }
 
-.lt-pid-process { stroke: #1d1d1d; stroke-width: 2.6; fill: none; }
-.lt-pid-process-min { stroke: #1d1d1d; stroke-width: 1.5; fill: none; }
-.lt-pid-pneumatic { stroke: #1d1d1d; stroke-width: 1.4; fill: none; }
-.lt-pid-electric { stroke: #1d1d1d; stroke-width: 1.4; fill: none; stroke-dasharray: 6 4; }
-.lt-pid-hydraulic { stroke: #1d1d1d; stroke-width: 1.4; fill: none; stroke-dasharray: 10 4; }
-.lt-pid-capillary { stroke: #1d1d1d; stroke-width: 1.4; fill: none; stroke-dasharray: 1 5; stroke-linecap: round; }
-.lt-pid-software { stroke: #6a6a6a; stroke-width: 1.3; fill: none; stroke-dasharray: 2 4; }
-.lt-pid-mechanical { stroke: #1d1d1d; stroke-width: 1.4; fill: none; stroke-dasharray: 3 2 1 2; }
+.lt-pid-process { stroke: ${t.ink}; stroke-width: 2.6; fill: none; }
+.lt-pid-process-min { stroke: ${t.ink}; stroke-width: 1.5; fill: none; }
+.lt-pid-pneumatic { stroke: ${t.ink}; stroke-width: 1.4; fill: none; }
+.lt-pid-electric { stroke: ${t.ink}; stroke-width: 1.4; fill: none; stroke-dasharray: 6 4; }
+.lt-pid-hydraulic { stroke: ${t.ink}; stroke-width: 1.4; fill: none; stroke-dasharray: 10 4; }
+.lt-pid-capillary { stroke: ${t.ink}; stroke-width: 1.4; fill: none; stroke-dasharray: 1 5; stroke-linecap: round; }
+.lt-pid-software { stroke: ${t.muted}; stroke-width: 1.3; fill: none; stroke-dasharray: 2 4; }
+.lt-pid-mechanical { stroke: ${t.ink}; stroke-width: 1.4; fill: none; stroke-dasharray: 3 2 1 2; }
+.lt-pid-tap { stroke: ${t.ink}; stroke-width: 1; fill: none; }
 
-.lt-pid-pneumatic-tick { stroke: #1d1d1d; stroke-width: 1.2; }
+.lt-pid-pneumatic-tick { stroke: ${t.ink}; stroke-width: 1.2; }
+.lt-pid-arrow { fill: ${t.ink}; stroke: none; }
 
-.lt-inst-body { fill: #ffffff; stroke: #1d1d1d; stroke-width: 1.4; }
-.lt-inst-tag { font: 600 9.5px system-ui, sans-serif; fill: #1d1d1d; }
-.lt-inst-cr-line { stroke: #1d1d1d; stroke-width: 1; }
-.lt-inst-local-line { stroke: #1d1d1d; stroke-width: 1; stroke-dasharray: 2 2; }
-.lt-pid-valve-body { fill: #ffffff; stroke: #1d1d1d; stroke-width: 1.4; }
+.lt-inst-body { fill: ${t.paper}; stroke: ${t.ink}; stroke-width: 1.4; }
+.lt-inst-tag { font: 600 9.5px system-ui, sans-serif; fill: ${t.ink}; }
+.lt-inst-cr-line { stroke: ${t.ink}; stroke-width: 1; }
+.lt-inst-local-line { stroke: ${t.ink}; stroke-width: 1; stroke-dasharray: 2 2; }
+.lt-pid-valve-body { fill: ${t.paper}; stroke: ${t.ink}; stroke-width: 1.4; }
 
-.lt-pid-line-path { fill: none; }
-.lt-pid-junction { fill: #1d1d1d; stroke: #ffffff; stroke-width: 0.8; }
-.lt-pid-line-tag-bg { fill: #ffffff; stroke: #1d1d1d; stroke-width: 0.6; }
-.lt-pid-line-tag-text { font: 9px ui-monospace, monospace; fill: #1d1d1d; }
+.lt-pid-line-path { fill: none; stroke-linejoin: round; }
+.lt-pid-junction { fill: ${t.ink}; stroke: ${t.bg}; stroke-width: 0.8; }
+.lt-pid-line-tag-bg { fill: ${t.bg}; stroke: ${t.ink}; stroke-width: 0.6; }
+.lt-pid-line-tag-text { font: 9px ui-monospace, monospace; fill: ${t.ink}; }
+.lt-pid-line-note { font: 9.5px system-ui, sans-serif; fill: ${t.muted}; }
+.lt-pid-offpage { fill: ${t.paper}; stroke: ${t.ink}; stroke-width: 1.2; }
+.lt-pid-offpage-label { font: 600 10px system-ui, sans-serif; fill: ${t.ink}; }
 
-.lt-pid-title { font: 700 16px system-ui, sans-serif; fill: #1d1d1d; }
+.lt-pid-title { font: 700 16px system-ui, sans-serif; fill: ${t.ink}; }
 
-.lt-pid-unknown-box { fill: none; stroke: #c0392b; stroke-width: 1.6; stroke-dasharray: 5 3; }
-.lt-pid-unknown-mark { font: 700 18px system-ui, sans-serif; fill: #c0392b; }
-.lt-pid-unknown-type { font: 9px ui-monospace, monospace; fill: #6a6a6a; }
+.lt-pid-unknown-box { fill: none; stroke: ${t.error}; stroke-width: 1.6; stroke-dasharray: 5 3; }
+.lt-pid-unknown-mark { font: 700 18px system-ui, sans-serif; fill: ${t.error}; }
+.lt-pid-unknown-type { font: 9px ui-monospace, monospace; fill: ${t.muted}; }
 `;
 }
-
-const ARROW_ID = "lt-pid-arrow";
 
 /** Line-type → CSS class. `process_minor` → `lt-pid-process-min` (matches pidStylesheet). */
 const LINE_CLASS: Record<string, string> = {
@@ -72,76 +79,36 @@ function isSignalLine(l: PidLayoutLine): boolean {
   return SIGNAL_LINE_TYPES.has(l.line.lineType);
 }
 
-function processJunctions(lines: PidLayoutLine[]): string[] {
-  const endpoints = new Map<string, { x: number; y: number; count: number }>();
-  for (const line of lines) {
-    if (isSignalLine(line)) continue;
-    const points = [...line.path.matchAll(/[ML]\s+(-?[\d.]+)\s+(-?[\d.]+)/g)].map(
-      (match) => ({ x: Number(match[1]), y: Number(match[2]) })
-    );
-    for (const point of [points[0], points[points.length - 1]]) {
-      if (!point) continue;
-      const key = `${point.x.toFixed(2)},${point.y.toFixed(2)}`;
-      const existing = endpoints.get(key);
-      if (existing) existing.count++;
-      else endpoints.set(key, { ...point, count: 1 });
-    }
-  }
-  return [...endpoints.values()]
-    .filter((point) => point.count > 1)
-    .map((point) =>
-      el("circle", {
-        cx: point.x,
-        cy: point.y,
-        r: 3.6,
-        class: "lt-pid-junction",
-      })
-    );
-}
-
 function renderLine(l: PidLayoutLine, scene?: SceneItem[], index = 0): string {
-  const cls = lineClass(l.line.lineType);
+  const { line, callout, points } = l;
+  const summary = [line.id, line.tag, line.size, line.service].filter(Boolean).join(" · ");
   const parts: string[] = [
+    el("title", {}, escapeXml(summary)),
     pathEl({
       d: l.path,
       // Type class + a shared no-fill guard class on every line path.
-      class: `${cls} lt-pid-line-path`,
-      "data-line-id": l.line.id,
-      "data-service": l.line.service ?? "",
+      class: `${lineClass(line.lineType)} lt-pid-line-path`,
+      "data-line-id": line.id,
+      "data-service": line.service ?? "",
       "data-sx-live-edge": scene ? "true" : undefined,
     }),
   ];
 
-  // Pneumatic: overlay tick marks every ~30 px along the path.
-  if (l.line.lineType === "pneumatic") {
-    parts.push(...pneumaticTicks(l.path));
-  }
+  if (line.lineType === "pneumatic") parts.push(...pneumaticTicks(points));
+  if (!isSignalLine(l)) parts.push(flowArrow(points, line.lineType === "process" ? 4.6 : 3.4));
 
-  // Render the line tag in the middle of the segment, if provided.
-  if (l.line.tag) {
-    const w = Math.max(28, l.line.tag.length * 6);
-    parts.push(
-      rect({
-        x: l.midX - w / 2,
-        y: l.midY - 8,
-        width: w,
-        height: 14,
-        rx: 2,
-        ry: 2,
-        class: "lt-pid-line-tag-bg",
-      })
-    );
-    parts.push(
-      textEl(
-        {
-          x: l.midX,
-          y: l.midY + 3,
-          "text-anchor": "middle",
-          class: "lt-pid-line-tag-text",
-        },
-        l.line.tag
-      )
-    );
+  if (callout) {
+    const { box } = callout;
+    if (callout.boxed) {
+      parts.push(rect({
+        x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top,
+        rx: 2, ry: 2, class: "lt-pid-line-tag-bg",
+      }));
+    }
+    parts.push(...callout.lines.map((value, i) => textEl({
+      x: callout.x, y: callout.y + i * 11, "text-anchor": callout.anchor,
+      class: callout.boxed ? "lt-pid-line-tag-text" : "lt-pid-line-note",
+    }, value)));
   }
 
   scene?.push({
@@ -149,50 +116,84 @@ function renderLine(l: PidLayoutLine, scene?: SceneItem[], index = 0): string {
     editable: { label: false, position: "none" },
   });
   return group({
-    class: "lt-pid-line", "data-id": l.line.id,
-    ...(scene ? {
-      "data-sx-live-explicit": "true",
-      "data-sx-live-start": l.line.from.id,
-      "data-sx-live-end": l.line.to.id,
-      "data-sx-live-mode": "orthogonal",
-    } : {}),
+    class: "lt-pid-line", "data-id": line.id,
+    ...(scene ? (l.pathStart === "from" ? liveEdge(line.from.id, line.to.id) : liveEdge(line.to.id, line.from.id)) : {}),
   }, parts);
 }
 
-function pneumaticTicks(d: string): string[] {
-  // Simple approach: parse "M x y L x y L ..." and emit ticks along straight segments.
-  const tokens = d.match(/([MLC])\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g) ?? [];
-  const points: Array<{ x: number; y: number }> = [];
-  for (const t of tokens) {
-    const m = t.match(/[MLC]\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/);
-    if (!m) continue;
-    points.push({ x: parseFloat(m[1]), y: parseFloat(m[2]) });
-  }
+function renderLink(l: PidLayoutLink, scene?: SceneItem[]): string {
+  return group({
+    class: "lt-pid-link", "data-tag": l.tag, "data-target": l.target,
+    ...(scene ? liveEdge(l.tag, l.target) : {}),
+  }, [
+    pathEl({
+      d: l.path,
+      class: `lt-pid-${l.kind} lt-pid-line-path`,
+      "data-sx-live-edge": scene ? "true" : undefined,
+    }),
+    ...(l.kind === "pneumatic" ? pneumaticTicks(l.points) : []),
+  ]);
+}
+
+function liveEdge(start: string, end: string): Record<string, string> {
+  return {
+    "data-sx-live-explicit": "true",
+    "data-sx-live-start": start,
+    "data-sx-live-end": end,
+    "data-sx-live-mode": "orthogonal",
+  };
+}
+
+/** Solid head at the downstream end, tip on the nozzle. */
+function flowArrow(points: PidPoint[], half: number): string {
+  const [from, tip] = segmentsOf(points).pop()!;
+  const length = Math.hypot(tip.x - from.x, tip.y - from.y) || 1;
+  const ux = (tip.x - from.x) / length;
+  const uy = (tip.y - from.y) / length;
+  const back = half * 2;
+  const corner = (side: number) =>
+    `${round(tip.x - ux * back - uy * half * side)},${round(tip.y - uy * back + ux * half * side)}`;
+  return polygon({ points: `${tip.x},${tip.y} ${corner(1)} ${corner(-1)}`, class: "lt-pid-arrow" });
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function renderOffPage(f: PidLayoutOffPage): string {
+  const [w, h] = [f.width / 2, f.height / 2];
+  return group({
+    class: "lt-pid-offpage-wrap",
+    "data-line": f.lineId,
+    "data-role": f.role,
+    "data-ref": f.ref,
+    transform: `translate(${f.cx} ${f.cy})`,
+  }, [
+    polygon({ points: `${-w},${-h} ${w - 10},${-h} ${w},0 ${w - 10},${h} ${-w},${h}`, class: "lt-pid-offpage" }),
+    ...f.label.map((value, i) => textEl({
+      x: -4, y: (i - (f.label.length - 1) / 2) * 12 + 3.5, "text-anchor": "middle", class: "lt-pid-offpage-label",
+    }, value)),
+  ]);
+}
+
+function pneumaticTicks(points: PidPoint[]): string[] {
   const ticks: string[] = [];
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const len = Math.hypot(dx, dy);
+  for (const [a, b] of segmentsOf(points)) {
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
     if (len < 12) continue;
-    const ux = dx / len;
-    const uy = dy / len;
-    // perpendicular unit
-    const px = -uy;
-    const py = ux;
-    for (let s = 18; s < len; s += 26) {
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    // Centre the marks so even a short command line carries one.
+    const count = Math.max(1, Math.floor(len / 26));
+    for (let i = 0; i < count; i++) {
+      const s = len / 2 + (i - (count - 1) / 2) * 26;
       const cx = a.x + ux * s;
       const cy = a.y + uy * s;
-      ticks.push(
-        lineEl({
-          x1: cx + px * 4 - ux * 4,
-          y1: cy + py * 4 - uy * 4,
-          x2: cx - px * 4 + ux * 4,
-          y2: cy - py * 4 + uy * 4,
-          class: "lt-pid-pneumatic-tick",
-        })
-      );
+      ticks.push(lineEl({
+        x1: round(cx - uy * 4 - ux * 4), y1: round(cy + ux * 4 - uy * 4),
+        x2: round(cx + uy * 4 + ux * 4), y2: round(cy - ux * 4 + uy * 4),
+        class: "lt-pid-pneumatic-tick",
+      }));
     }
   }
   return ticks;
@@ -209,13 +210,16 @@ export function renderPid(text: string, config?: RenderConfig): string {
 }
 
 function renderLayout(layout: PidLayoutResult, config?: RenderConfig): string {
+  const tokens = resolvePidTokens(config?.theme);
   const equipNodes = layout.equipment.map((eq) => {
-    const symbol = renderEquip(
-      eq.equip.equipType,
-      eq.equip.tag ?? eq.equip.id,
-      eq.equip.rawType,
-      eq.equip.attrs
-    );
+    const { tag } = eq;
+    const symbol = [
+      renderEquip(eq.equip.equipType, "", eq.equip.rawType, eq.equip.attrs, tokens, eq.splitCrown),
+      ...tag.lines.map((value, i) => textEl({
+        x: round(tag.x - eq.cx), y: round(tag.y - eq.cy + i * TAG_LINE),
+        "text-anchor": tag.anchor, class: "lt-pid-equip-tag",
+      }, value)),
+    ];
     const wrapAttrs: Record<string, string> = {
       class: "lt-pid-equip-wrap",
       "data-id": eq.equip.id,
@@ -237,7 +241,7 @@ function renderLayout(layout: PidLayoutResult, config?: RenderConfig): string {
       bbox: { x: eq.x, y: eq.y, width: eq.width, height: eq.height },
       editable: { label: false, position: "free" },
     });
-    return group(wrapAttrs, [symbol]);
+    return group(wrapAttrs, symbol);
   });
 
   const instNodes = layout.instruments.map((i) => {
@@ -267,63 +271,8 @@ function renderLayout(layout: PidLayoutResult, config?: RenderConfig): string {
     });
   }
 
-  // Auto-generate signal connections from instrument relations:
-  //  - measures: dashed signal line from instrument to the measured equipment center
-  //  - controls: pneumatic signal line from instrument to the controlled valve actuator (or center)
-  const autoSignals: string[] = [];
-  for (const i of layout.instruments) {
-    if (i.inst.measures) {
-      const eq = layout.equipment.find((e) => e.equip.id === i.inst.measures);
-      if (eq) {
-        const ax = i.cx;
-        const ay = i.cy;
-        const bx = eq.cx;
-        const by = eq.cy + eq.height / 2;
-        const path = `M ${ax} ${ay} L ${ax} ${by + 8} L ${bx} ${by + 8} L ${bx} ${by}`;
-        autoSignals.push(
-          group({
-            ...(config?.__scene ? {
-              "data-sx-live-explicit": "true",
-              "data-sx-live-start": i.inst.tag,
-              "data-sx-live-end": i.inst.measures,
-              "data-sx-live-mode": "orthogonal",
-            } : {}),
-          }, [pathEl({
-            d: path,
-            class: "lt-pid-electric",
-            "data-sx-live-edge": config?.__scene ? "true" : undefined,
-          })])
-        );
-      }
-    }
-    if (i.inst.controls) {
-      const eq = layout.equipment.find((e) => e.equip.id === i.inst.controls);
-      if (eq) {
-        const ax = i.cx;
-        const ay = i.cy + i.r;
-        const bx = eq.cx;
-        const by = eq.y;
-        const path = `M ${ax} ${ay} L ${bx} ${ay} L ${bx} ${by}`;
-        autoSignals.push(
-          group({
-            ...(config?.__scene ? {
-              "data-sx-live-explicit": "true",
-              "data-sx-live-start": i.inst.tag,
-              "data-sx-live-end": i.inst.controls,
-              "data-sx-live-mode": "orthogonal",
-            } : {}),
-          }, [pathEl({
-            d: path,
-            class: "lt-pid-pneumatic",
-            "data-sx-live-edge": config?.__scene ? "true" : undefined,
-          })])
-        );
-      }
-    }
-  }
-
   const title = layout.title
-    ? resolveSceneTitle(layout.title, layout.titleSourceRange, layout.width / 2, 22, config)
+    ? resolveSceneTitle(layout.title, layout.titleSourceRange, layout.x + layout.width / 2, layout.y + TITLE.y, config)
     : undefined;
   const titleNode = title
     ? textEl({ x: title.x, y: title.y, class: "lt-pid-title", "text-anchor": "middle", ...title.attrs }, layout.title!)
@@ -333,7 +282,7 @@ function renderLayout(layout: PidLayoutResult, config?: RenderConfig): string {
     {
       width: layout.width,
       height: layout.height,
-      viewBox: `0 0 ${layout.width} ${layout.height}`,
+      viewBox: `${layout.x} ${layout.y} ${layout.width} ${layout.height}`,
       class: "lt-pid",
       "data-diagram-type": "pid",
     },
@@ -341,32 +290,24 @@ function renderLayout(layout: PidLayoutResult, config?: RenderConfig): string {
       el("title", {}, escapeXml(`P&ID${layout.title ? " — " + layout.title : ""}`)),
       el("desc", {}, escapeXml("ISA-5.1 / ISO 10628 P&ID rendered by Schematex")),
       defs([
-        el(
-          "marker",
-          {
-            id: ARROW_ID,
-            markerWidth: 10,
-            markerHeight: 10,
-            refX: 9,
-            refY: 3,
-            orient: "auto",
-            markerUnits: "strokeWidth",
-          },
-          [polygon({ points: "0,0 10,3 0,6", fill: "#1d1d1d" })]
-        ),
-        el("style", {}, pidStylesheet()),
+        el("style", {}, pidStylesheet(tokens)),
       ]),
+      // Light sheets stay transparent; any other theme must bring its own canvas.
+      tokens.bg === PID_LIGHT_TOKENS.bg
+        ? ""
+        : rect({ x: layout.x, y: layout.y, width: layout.width, height: layout.height, class: "lt-pid-bg" }),
       titleNode,
       // Z-order: process pipes behind equipment; signal lines + instruments above.
       group(
         { class: "lt-pid-lines lt-pid-process-lines" },
         layout.lines.filter((l) => !isSignalLine(l)).map((line) => renderLine(line, config?.__scene, layout.lines.indexOf(line)))
       ),
-      group({ class: "lt-pid-junctions" }, processJunctions(layout.lines)),
-      group({ class: "lt-pid-equipment" }, equipNodes),
+      group({ class: "lt-pid-junctions" }, layout.junctions.map((p) =>
+        el("circle", { cx: p.x, cy: p.y, r: 3.6, class: "lt-pid-junction" }))),
+      group({ class: "lt-pid-equipment" }, [...equipNodes, ...layout.offPage.map(renderOffPage)]),
       group(
         { class: "lt-pid-lines lt-pid-signal-lines" },
-        [...layout.lines.filter(isSignalLine).map((line) => renderLine(line, config?.__scene, layout.lines.indexOf(line))), ...autoSignals]
+        [...layout.lines.filter(isSignalLine).map((line) => renderLine(line, config?.__scene, layout.lines.indexOf(line))), ...layout.links.map((l) => renderLink(l, config?.__scene))]
       ),
       group({ class: "lt-pid-instruments" }, instNodes),
     ]

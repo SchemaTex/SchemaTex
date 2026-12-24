@@ -1,0 +1,19 @@
+{
+  "id": "synth-pid-reversed-decl-filtration",
+  "type": "pid",
+  "title": "Dual-Train Membrane Filtration Skid (Reversed Order)",
+  "goal": "Tests declaration-order invariance and off-page connectors: instruments and downstream vessels are declared before upstream feed pumps and valves.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

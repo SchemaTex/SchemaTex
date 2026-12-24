@@ -1,0 +1,19 @@
+{
+  "id": "synth-pid-scale-ro-water-plant",
+  "type": "pid",
+  "title": "RO Desalination Plant (16-Equipment Scale-Up)",
+  "goal": "Tests 2x scale-up with 16 equipment items, parallel RO skids, chemical dosing branch, CIP recycle, and 5 instrumentation loops with clean obstacle-free routing and readable aspect ratio.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

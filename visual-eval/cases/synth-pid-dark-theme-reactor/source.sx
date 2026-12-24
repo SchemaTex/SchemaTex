@@ -1,0 +1,38 @@
+pid "Jacketed CSTR Reactor — Cascade Temperature Control"
+
+equip TK-101 : tank_atm [tag: "Monomer Feed Tank"]
+equip P-101 : pump_centrifugal [tag: "Feed Pump"]
+equip FV-101 : valve_control [tag: "Feed Flow Valve", actuator: "diaphragm", fail: "FC"]
+equip R-101 : reactor_cstr [tag: "Jacketed CSTR"]
+equip E-101 : condenser [tag: "Overhead Condenser"]
+equip V-101 : vessel_h [tag: "Reflux Drum"]
+equip P-102 : pump_centrifugal [tag: "Reflux Pump"]
+equip TV-102 : valve_control [tag: "Cooling Water Valve", actuator: "diaphragm", fail: "FO"]
+equip PSV-101 : valve_psv [tag: "Reactor Relief"]
+
+line L1 from TK-101.bottom to P-101.in [size: "3\"", service: "Monomer Feed", type: process]
+line L2 from P-101.out to FV-101.in [size: "3\"", service: "Pressurized Feed", type: process]
+line L3 from FV-101.out to R-101.in [size: "3\"", service: "Reactor Inlet", type: process]
+line L4 from R-101.top to E-101.in [size: "4\"", service: "Overhead Vapor", type: process]
+line L5 from E-101.out to V-101.in [size: "3\"", service: "Condensate", type: process]
+line L6 from V-101.bottom to P-102.in [size: "2\"", service: "Reflux Suction", type: process]
+line L7 from P-102.out to R-101.top [size: "2\"", service: "Reflux Return", type: process]
+line L8 from R-101.top to PSV-101.in [size: "2\"", service: "Relief Vent", type: process_minor]
+line L9 from R-101.bottom to dest [size: "3\"", service: "Polymer Product", type: process]
+line CW1 from source to TV-102.in [size: "2\"", service: "Chilled Water Supply", type: process_minor]
+line CW2 from TV-102.out to R-101.in [size: "2\"", service: "Jacket Cooling In", type: process_minor]
+
+inst FT-101 : field_discrete
+  measures L2
+inst FC-101 : cr_shared
+  controls FV-101
+inst TT-102 : field_discrete
+  measures R-101
+inst TC-102 : cr_shared
+  controls TV-102
+
+line S1 from FT-101 to FC-101 [type: electric]
+line S2 from FC-101 to FV-101.signal [type: pneumatic]
+line S3 from TT-102 to TC-102 [type: electric]
+line S4 from TC-102 to TV-102.signal [type: pneumatic]
+line S5 from TC-102 to FC-101 [type: software]

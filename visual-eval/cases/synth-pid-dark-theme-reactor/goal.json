@@ -1,0 +1,19 @@
+{
+  "id": "synth-pid-dark-theme-reactor",
+  "type": "pid",
+  "title": "Dark-Theme Jacketed CSTR Reactor with Cascade Control",
+  "goal": "Tests dark theme CSS token rendering (zero hardcoded light backgrounds/black strokes), cascade temperature-to-flow control, and overhead condenser recycle routing without crossing equipment.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

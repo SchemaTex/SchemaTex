@@ -1,0 +1,40 @@
+pid "Synthesis Loop — Cross-Exchange & Recycle Compressor"
+
+equip K-201 : compressor [tag: "Makeup Gas Compressor"]
+equip E-201 : hx_shell_tube [tag: "Feed/Effluent Exchanger A"]
+equip E-202 : hx_shell_tube [tag: "Feed/Effluent Exchanger B"]
+equip R-201 : reactor_pfr [tag: "Catalytic Converter"]
+equip E-203 : hx_shell_tube [tag: "Product Cooler"]
+equip V-201 : vessel_v [tag: "HP Separator"]
+equip K-202 : compressor [tag: "Recycle Compressor"]
+equip LV-201 : valve_control [tag: "Liquid Letdown", actuator: "diaphragm", fail: "FC"]
+equip PV-201 : valve_control [tag: "Purge Valve", actuator: "diaphragm", fail: "FO"]
+
+line P1 from source to K-201.in [size: "6\"", service: "Syngas Feed", type: process]
+line P2 from K-201.out to E-201.in [size: "6\"", service: "Compressed Syngas", type: process]
+line P3 from E-201.out to E-202.in [size: "6\"", service: "Preheated Gas", type: process]
+line P4 from E-202.out to R-201.in [size: "6\"", service: "Converter Feed", type: process]
+line P5 from R-201.out to E-202.in [size: "6\"", service: "Hot Effluent", type: process]
+line P6 from E-202.out to E-201.in [size: "6\"", service: "Warm Effluent", type: process]
+line P7 from E-201.out to E-203.in [size: "6\"", service: "Cooled Effluent", type: process]
+line P8 from E-203.out to V-201.left [size: "6\"", service: "Two-Phase Mix", type: process]
+line P9 from V-201.top to K-202.in [size: "4\"", service: "Unreacted Gas", type: process]
+line P10 from K-202.out to E-201.in [size: "4\"", service: "Recycle Gas Return", type: process]
+line P11 from V-201.top to PV-201.in [size: "2\"", service: "Inert Purge", type: process_minor]
+line P12 from PV-201.out to dest [size: "2\"", service: "To Flare", type: process_minor]
+line P13 from V-201.bottom to LV-201.in [size: "3\"", service: "Liquid Product", type: process]
+line P14 from LV-201.out to dest [size: "3\"", service: "To Storage", type: process]
+
+inst LT-201 : field_discrete
+  measures V-201
+inst LIC-201 : cr_shared
+  controls LV-201
+inst PT-201 : field_discrete
+  measures V-201
+inst PIC-201 : cr_shared
+  controls PV-201
+
+line S1 from LT-201 to LIC-201 [type: electric]
+line S2 from LIC-201 to LV-201.signal [type: pneumatic]
+line S3 from PT-201 to PIC-201 [type: electric]
+line S4 from PIC-201 to PV-201.signal [type: pneumatic]

@@ -64,6 +64,21 @@ interface RawLine {
   start: number;
 }
 
+/**
+ * Index of every character that sits outside a double-quoted string. `\"`
+ * inside a string is a literal inch mark (`"3\""`), not a closing quote.
+ */
+function unquotedIndices(text: string): number[] {
+  const out: number[] = [];
+  let inQuote = false;
+  for (let i = 0; i < text.length; i++) {
+    if (inQuote && text[i] === "\\") i++;
+    else if (text[i] === '"') inQuote = !inQuote;
+    else if (!inQuote) out.push(i);
+  }
+  return out;
+}
+
 function preprocess(src: string): RawLine[] {
   const out: RawLine[] = [];
   const lines = src.split(/\r?\n/);
@@ -73,13 +88,8 @@ function preprocess(src: string): RawLine[] {
     if (raw === undefined) continue;
     const lineStart = absoluteStart;
     absoluteStart += raw.length + (i < lines.length - 1 ? (src[lineStart + raw.length] === "\r" ? 2 : 1) : 0);
-    let stripped = "";
-    let inQuote = false;
-    for (const ch of raw) {
-      if (ch === '"') inQuote = !inQuote;
-      if (ch === "#" && !inQuote) break;
-      stripped += ch;
-    }
+    const comment = unquotedIndices(raw).find((index) => raw[index] === "#");
+    const stripped = comment === undefined ? raw : raw.slice(0, comment);
     const trimmed = stripped.trim();
     if (!trimmed) continue;
     const indent = stripped.length - stripped.replace(/^\s+/, "").length;
@@ -101,20 +111,16 @@ function parseAttrList(inside: string): Record<string, string> {
   const out: Record<string, string> = {};
   const parts: string[] = [];
   let depth = 0;
-  let inQuote = false;
-  let cur = "";
-  for (const ch of inside) {
-    if (ch === '"') inQuote = !inQuote;
-    if (!inQuote && ch === "[") depth++;
-    if (!inQuote && ch === "]") depth--;
-    if (!inQuote && depth === 0 && ch === ",") {
-      parts.push(cur);
-      cur = "";
-    } else {
-      cur += ch;
+  let start = 0;
+  for (const i of unquotedIndices(inside)) {
+    if (inside[i] === "[") depth++;
+    if (inside[i] === "]") depth--;
+    if (depth === 0 && inside[i] === ",") {
+      parts.push(inside.slice(start, i));
+      start = i + 1;
     }
   }
-  if (cur.trim()) parts.push(cur);
+  if (inside.slice(start).trim()) parts.push(inside.slice(start));
   for (const p of parts) {
     const idx = p.indexOf(":");
     if (idx < 0) continue;
@@ -128,12 +134,9 @@ function parseAttrList(inside: string): Record<string, string> {
 function extractAttrs(text: string): { rest: string; attrs: Record<string, string> } {
   // Find a trailing [...] (respecting quotes & brackets).
   let depth = 0;
-  let inQuote = false;
   let openIdx = -1;
-  for (let i = 0; i < text.length; i++) {
+  for (const i of unquotedIndices(text)) {
     const ch = text[i];
-    if (ch === '"') inQuote = !inQuote;
-    if (inQuote) continue;
     if (ch === "[") {
       if (depth === 0) openIdx = i;
       depth++;
@@ -157,32 +160,9 @@ function parseAnchor(tok: string): PidAnchor {
   return { id: tok.slice(0, dot), port: tok.slice(dot + 1) };
 }
 
-function tokenize(s: string): string[] {
-  const out: string[] = [];
-  let i = 0;
-  while (i < s.length) {
-    const ch = s[i]!;
-    if (/\s/.test(ch)) { i++; continue; }
-    if (ch === '"') {
-      const end = s.indexOf('"', i + 1);
-      if (end < 0) throw new PidParseError(`Unterminated string: ${s}`);
-      out.push(s.slice(i, end + 1));
-      i = end + 1;
-      continue;
-    }
-    let j = i;
-    let bracket = 0;
-    while (j < s.length) {
-      const c = s[j]!;
-      if (c === "[") bracket++;
-      else if (c === "]") bracket--;
-      else if (bracket === 0 && /\s/.test(c)) break;
-      j++;
-    }
-    out.push(s.slice(i, j));
-    i = j;
-  }
-  return out;
+/** `controls V-1, V-2` names several targets; so do repeated clauses. */
+function clauseTargets(value: string): string[] {
+  return value.split(",").map((target) => target.trim()).filter(Boolean);
 }
 
 export function parsePid(src: string): PidAST {
@@ -219,8 +199,6 @@ export function parsePid(src: string): PidAST {
   const linesAst: PidLine[] = [];
   const instruments: PidInstrument[] = [];
 
-  let lineIdCounter = 0;
-
   // Track current statement context (e.g. instrument followed by indented `measures`/`controls`).
   let currentInst: PidInstrument | undefined;
 
@@ -231,12 +209,12 @@ export function parsePid(src: string): PidAST {
     // ── Indented continuation for an instrument ───────────
     const measuresMatch = text.match(/^measures\s+(.+)$/);
     if (measuresMatch && currentInst) {
-      currentInst.measures = measuresMatch[1].trim();
+      currentInst.measures.push(...clauseTargets(measuresMatch[1]));
       continue;
     }
     const controlsMatch = text.match(/^controls\s+(.+)$/);
     if (controlsMatch && currentInst) {
-      currentInst.controls = controlsMatch[1].trim();
+      currentInst.controls.push(...clauseTargets(controlsMatch[1]));
       continue;
     }
     // Reset the contextual instrument on any non-continuation line.
@@ -287,7 +265,6 @@ export function parsePid(src: string): PidAST {
         service: attrs.service,
         attrs,
       });
-      lineIdCounter += 1;
       continue;
     }
 
@@ -306,6 +283,8 @@ export function parsePid(src: string): PidAST {
       const inst: PidInstrument = {
         tag,
         category,
+        measures: [],
+        controls: [],
         attrs,
       };
       instruments.push(inst);
@@ -315,10 +294,6 @@ export function parsePid(src: string): PidAST {
 
     throw new PidParseError(`Unparseable line: ${text}`, ln.line);
   }
-
-  // Strip unused id counter — it's just there to silence linter's unused-var.
-  void lineIdCounter;
-  void tokenize;
 
   return {
     type: "pid",

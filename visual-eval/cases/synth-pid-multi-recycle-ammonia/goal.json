@@ -1,0 +1,19 @@
+{
+  "id": "synth-pid-multi-recycle-ammonia",
+  "type": "pid",
+  "title": "Cross-Exchanger & Gas Recycle Loop (Obstacle Routing Stress)",
+  "goal": "Tests obstacle-avoiding orthogonal routing where feed-effluent heat exchange and a long recycle compressor return cross multiple intermediate vessels without cutting through any equipment box.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

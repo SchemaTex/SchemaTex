@@ -91,6 +91,57 @@ describe("signal-type vs device-type consistency", () => {
   });
 });
 
+describe("receivers and self-actuated loops", () => {
+  const loop = (receiver: string, tail = "") =>
+    `pid "Test"\nequip V-1 : vessel_v\nequip P-1 : pump_centrifugal\ninst TT-1 : field_discrete\n  measures V-1\ninst ${receiver}\nline s1 from TT-1 to ${receiver.split(" ")[0]} [type: electric]${tail}`;
+
+  test.each([
+    "R-101 : cr_shared",
+    "PLC-1 : cr_plc",
+    "DCS-1 : cr_computer",
+    "X-1 : cr_discrete",
+    "H-1 : local_shared",
+    "AI-1 : field_discrete",
+    "R-7 : field_discrete\n  controls P-1",
+  ])("%s completes the measurement leg", (receiver) => {
+    expect(lintPid(loop(receiver))).toEqual([]);
+  });
+
+  test("a transmitter wired only to another transmitter is still incomplete", () => {
+    const diags = lintPid(loop("PT-9 : field_discrete"));
+    expect(diags.map((d) => d.code)).toEqual(["PID_LOOP_INCOMPLETE"]);
+    expect(diags[0]!.message).toContain("TT-1");
+  });
+
+  test("only a self-actuated controller may drive a pneumatic operator by capillary", () => {
+    const valve = (category: string) => lintPid(
+      `pid "Test"\nequip TV-1 : valve_control [actuator: piston]\ninst TC-1 : ${category}\n  controls TV-1\nline c from TC-1 to TV-1.signal [type: capillary]`
+    ).map((d) => d.code);
+    expect(valve("local_discrete")).toEqual([]);
+    expect(valve("cr_shared")).toEqual(["PID_SIGNAL_TYPE_MISMATCH"]);
+  });
+});
+
+describe("references", () => {
+  const codes = (line: string) =>
+    lintPid(`pid "Test"\nequip TK-1 : tank_atm\n${line}`).map((d) => [d.code, d.message] as const);
+
+  test("plain names are off-page connections, not mistakes", () => {
+    expect(codes("line a from SteamHeader to TK-1.top [type: process]")).toEqual([]);
+    expect(codes("line a from source to TK-1.top [type: process]")).toEqual([]);
+  });
+
+  test.each(["TK-9", "Tank.out"])("%s is reported by name because it was meant to be declared", (ref) => {
+    const [[code, message]] = codes(`line a from ${ref} to TK-1.top [type: process]`) as [readonly [string, string]];
+    expect(code).toBe("PID_UNKNOWN_REFERENCE");
+    expect(message).toContain(ref.split(".")[0]!);
+  });
+
+  test("a repeated ID is reported by name", () => {
+    expect(codes("equip TK-1 : tank_atm")).toEqual([["PID_DUPLICATE_ID", expect.stringContaining("TK-1")]]);
+  });
+});
+
 describe("equipment modifiers and named ports", () => {
   test("a valid filter drain and backwash port stay warning-free", () => {
     const diags = lintPid(

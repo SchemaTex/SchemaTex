@@ -12,12 +12,13 @@ import { GEOMETRY, normalizePidActuator } from "./symbols";
  * so a control engineer can trust the diagram at the element level:
  *
  *  1. PID_LOOP_INCOMPLETE — a transmitter that `measures` a variable but has no
- *     signal path reaching a receiving instrument (the classic "transmitter
- *     with a dangling output" mistake). Receivers include controllers,
- *     indicators, recorders, alarms, switches, relays, and final drivers.
+ *     signal path reaching anything that uses it. Controllers, indicators,
+ *     recorders, alarms, switches, relays, shared displays, PLCs and off-page
+ *     receivers all complete the measurement leg.
  *  2. PID_SIGNAL_TYPE_MISMATCH — a signal line whose type contradicts ISA-5.1
  *     §5.2 convention for the devices it connects (transmitter→controller is
- *     electric; controller→control-valve is pneumatic).
+ *     electric; controller→control-valve is pneumatic). Self-actuated
+ *     controllers drive their valve through the capillary of a filled bulb.
  */
 export function lintPid(text: string): SchematexDiagnostic[] {
   let ast: PidAST;
@@ -57,11 +58,20 @@ function isTransmitter(tag: string): boolean {
 }
 
 /**
- * ISA succeeding letters that consume or act on a signal. A transmitter may
- * legitimately feed an indicator/recorder/alarm/SIS instead of a controller.
+ * Whether an instrument uses the signal it is sent. What it is (a control-room,
+ * shared, PLC or computer function) and what it does (`controls`) count as much
+ * as its letters: heating and package drawings tag a controller `R-101`.
  */
-function isSignalReceiver(tag: string): boolean {
-  return /[CIRASYZ]/.test(idLetters(tag).slice(1));
+function receivesSignal(inst: PidInstrument): boolean {
+  const pureTransmitter = isTransmitter(inst.tag) && !isController(inst.tag);
+  return inst.controls.length > 0 ||
+    /[CIRASYZ]/.test(idLetters(inst.tag).slice(1)) ||
+    (!pureTransmitter && (inst.category.startsWith("cr_") || /_(shared|plc|computer)$/.test(inst.category)));
+}
+
+/** Field and locally mounted controllers can be driven by the process itself. */
+function isSelfActuated(inst: PidInstrument): boolean {
+  return inst.category.startsWith("field_") || inst.category.startsWith("local_");
 }
 
 export function lintPidAst(ast: PidAST): SchematexDiagnostic[] {
@@ -104,6 +114,35 @@ export function lintPidAst(ast: PidAST): SchematexDiagnostic[] {
     }
   }
 
+  // ── References that name something this sheet never declares ─
+  // Plain names (Feed, SteamHeader) are off-page connections and are drawn as
+  // flags. A port or an equipment-style tag shows a declaration was intended.
+  const allIds = [...ast.equipment.map((eq) => eq.id), ...ast.instruments.map((inst) => inst.tag), ...ast.lines.map((line) => line.id)];
+  const declared = new Set(allIds);
+  for (const line of ast.lines) {
+    for (const [role, anchor] of [["from", line.from], ["to", line.to]] as const) {
+      if (declared.has(anchor.id) || (!anchor.port && !/^[A-Z]{1,5}-\d+[A-Z]?$/.test(anchor.id))) continue;
+      out.push({
+        severity: "warning",
+        code: "PID_UNKNOWN_REFERENCE",
+        message: `line ${line.id} ${role} anchor ${anchor.id} is not declared on this sheet; drawn as an off-page connection`,
+        hint: `Declare it (e.g. \`equip ${anchor.id} : tank_atm\`) or fix the ID. For a real battery-limit connection use a plain name such as SteamHeader.`,
+        fatal: false,
+      });
+    }
+  }
+
+  // ── One ID, one item ──────────────────────────────────
+  for (const id of new Set(allIds.filter((id, index) => allIds.indexOf(id) !== index))) {
+    out.push({
+      severity: "warning",
+      code: "PID_DUPLICATE_ID",
+      message: `"${id}" is declared more than once`,
+      hint: `Every equipment, instrument and line needs its own ID; references to ${id} are ambiguous.`,
+      fatal: false,
+    });
+  }
+
   // ── Rule 0c: control-valve modifiers use a small typed contract ─
   for (const eq of ast.equipment) {
     if (eq.equipType !== "valve_control") continue;
@@ -139,33 +178,28 @@ export function lintPidAst(ast: PidAST): SchematexDiagnostic[] {
       .map((e) => [e.id, e])
   );
 
-  // ── Adjacency among instruments via signal lines ───────────────
-  const signalAdj = new Map<string, Set<string>>();
-  const addEdge = (a: string, b: string) => {
-    if (!signalAdj.has(a)) signalAdj.set(a, new Set());
-    signalAdj.get(a)!.add(b);
-  };
-  for (const ln of ast.lines) {
-    if (!SIGNAL_TYPES.has(ln.lineType)) continue;
-    const a = ln.from.id;
-    const b = ln.to.id;
-    if (instByTag.has(a) && instByTag.has(b)) {
-      addEdge(a, b);
-      addEdge(b, a);
-    }
+  // ── Signal paths ───────────────────────────────────────────────
+  const signalLines = ast.lines.filter((line) => SIGNAL_TYPES.has(line.lineType));
+  const signalAdj = new Map<string, string[]>();
+  for (const { from, to } of signalLines) {
+    signalAdj.set(from.id, [...(signalAdj.get(from.id) ?? []), to.id]);
+    signalAdj.set(to.id, [...(signalAdj.get(to.id) ?? []), from.id]);
   }
-
-  const canReachSignalReceiver = (start: string): boolean => {
-    const seen = new Set<string>([start]);
+  const lineIds = new Set(ast.lines.map((line) => line.id));
+  const reachesReceiver = (start: string): boolean => {
+    const seen = new Set([start]);
     const queue = [start];
-    while (queue.length) {
-      const cur = queue.shift()!;
-      if (cur !== start && isSignalReceiver(cur)) return true;
-      for (const nxt of signalAdj.get(cur) ?? []) {
-        if (!seen.has(nxt)) {
-          seen.add(nxt);
-          queue.push(nxt);
-        }
+    for (const current of queue) {
+      const inst = instByTag.get(current);
+      if (current !== start) {
+        // A name that is not on this sheet is drawn as an off-page receiver.
+        if (inst ? receivesSignal(inst) : !equipById.has(current) && !lineIds.has(current)) return true;
+        if (!inst) continue;
+      }
+      for (const next of signalAdj.get(current) ?? []) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        queue.push(next);
       }
     }
     return false;
@@ -175,23 +209,23 @@ export function lintPidAst(ast: PidAST): SchematexDiagnostic[] {
   for (const inst of ast.instruments) {
     // Only a transmitter promises an outgoing signal. A local indicator or a
     // standalone process switch may measure something without another node.
-    if (!inst.measures || !isTransmitter(inst.tag) || isController(inst.tag)) {
-      continue;
-    }
-    if (!canReachSignalReceiver(inst.tag)) {
-      out.push({
-        severity: "warning",
-        code: "PID_LOOP_INCOMPLETE",
-        message: `transmitter ${inst.tag} has no signal path to a receiving instrument`,
-        hint: `${inst.tag} measures '${inst.measures}' but no signal line (electric/pneumatic/…) connects it to a controller, indicator, recorder, alarm, switch, relay, or final driver. Add the intended receiving instrument and signal line.`,
-        fatal: false,
-      });
-    }
+    if (!inst.measures.length || !isTransmitter(inst.tag) || isController(inst.tag)) continue;
+    if (reachesReceiver(inst.tag)) continue;
+    const wired = signalAdj.has(inst.tag);
+    out.push({
+      severity: "warning",
+      code: "PID_LOOP_INCOMPLETE",
+      message: `transmitter ${inst.tag} has no signal path to a receiving instrument`,
+      hint: `${inst.tag} measures '${inst.measures.join(", ")}' but ${wired
+        ? "its signal lines do not lead"
+        : "no signal line (electric/pneumatic/…) connects it"
+      } to a controller, indicator, recorder, alarm, switch, relay, or final driver. Add the intended receiving instrument and signal line.`,
+      fatal: false,
+    });
   }
 
   // ── Rule 2: signal-line type vs device-type consistency ─────────
-  for (const ln of ast.lines) {
-    if (!SIGNAL_TYPES.has(ln.lineType)) continue;
+  for (const ln of signalLines) {
     const a = ln.from.id;
     const b = ln.to.id;
     const aInst = instByTag.get(a);
@@ -224,7 +258,10 @@ export function lintPidAst(ast: PidAST): SchematexDiagnostic[] {
       : actuator === "diaphragm" || actuator === "piston"
         ? "pneumatic"
         : undefined;
-    if (valve && expectedSignal && ln.lineType !== expectedSignal) {
+    const controller = instByTag.get(controlValves.has(a) ? b : a);
+    const selfActuated = ln.lineType === "capillary" && expectedSignal === "pneumatic" &&
+      controller !== undefined && isSelfActuated(controller);
+    if (valve && expectedSignal && ln.lineType !== expectedSignal && !selfActuated) {
       out.push({
         severity: "warning",
         code: "PID_SIGNAL_TYPE_MISMATCH",

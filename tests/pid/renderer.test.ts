@@ -197,23 +197,40 @@ describe("P&ID renderer", () => {
     expect(byId.get("PRODUCT")!.cx).toBeGreaterThan(byId.get("MERGE")!.cx);
   });
 
-  test("routes recycle lines below the equipment field", () => {
+  test("routes a recycle line outside the equipment field", () => {
     const layout = layoutPid(parsePid(DUPLEX_DSL));
-    const recycle = layout.lines.find((line) => line.line.id === "ret")!;
-    const equipmentBottom = Math.max(
-      ...layout.equipment.map((eq) => eq.y + eq.height)
-    );
-    const ys = [...recycle.path.matchAll(/[ML]\s+-?[\d.]+\s+(-?[\d.]+)/g)].map(
-      (match) => Number(match[1])
-    );
+    const { points } = layout.lines.find((line) => line.line.id === "ret")!;
+    const runs = points.slice(1).map((b, i) => ({ y: b.y, length: Math.abs(b.x - points[i]!.x) }));
+    const { y } = runs.reduce((best, run) => (run.length > best.length ? run : best));
+    const top = Math.min(...layout.equipment.map((eq) => eq.y));
+    const bottom = Math.max(...layout.equipment.map((eq) => eq.y + eq.height));
 
-    expect(Math.max(...ys)).toBeGreaterThan(equipmentBottom);
+    expect(y < top || y > bottom).toBe(true);
   });
 
   test("renders junction dots where process branches split and merge", () => {
     const svg = renderPid(DUPLEX_DSL);
     expect(svg).toContain('class="lt-pid-junctions"');
     expect(svg).toContain('class="lt-pid-junction"');
+  });
+
+  test("an escaped inch mark does not swallow the attributes after it", () => {
+    const [line] = parsePid(`pid "Sizes"
+equip T : tank_atm
+equip P : pump_centrifugal
+line l from T.bottom to P.in [size: "3\\"", service: "feed, raw", type: process_minor]`).lines;
+    expect(line).toMatchObject({ size: '3"', service: "feed, raw", lineType: "process_minor" });
+  });
+
+  test("every repeated controls clause is kept and drawn", () => {
+    const ast = parsePid(`pid "Split range"
+equip XV-1 : valve_control
+equip XV-2 : valve_control
+inst TIC-1 : cr_shared
+  controls XV-1
+  controls XV-2`);
+    expect(ast.instruments[0]!.controls).toEqual(["XV-1", "XV-2"]);
+    expect(layoutPid(ast).links.map((link) => link.target)).toEqual(["XV-1", "XV-2"]);
   });
 
   test("routes filter backwash and drain from distinct named ports", () => {

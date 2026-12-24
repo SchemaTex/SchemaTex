@@ -1,0 +1,57 @@
+pid "Seawater RO Desalination Plant — Dual Train"
+
+equip TK-401 : tank_atm [tag: "Raw Seawater Tank"]
+equip P-401 : pump_centrifugal [tag: "Low Pressure Feed Pump"]
+equip TK-402 : tank_atm [tag: "Antiscalant Tank"]
+equip P-402 : pump_centrifugal [tag: "Dosing Pump"]
+equip F-401 : filter [tag: "Multimedia Filter"]
+equip F-402 : filter [tag: "5um Cartridge Filter"]
+equip P-403 : pump_centrifugal [tag: "High Pressure Pump A"]
+equip P-404 : pump_centrifugal [tag: "High Pressure Pump B"]
+equip RO-401 : vessel_h [tag: "RO Membrane Train A"]
+equip RO-402 : vessel_h [tag: "RO Membrane Train B"]
+equip PV-401 : valve_control [tag: "Brine Pressure Control", actuator: "diaphragm", fail: "FO"]
+equip TK-403 : tank_atm [tag: "Permeate Tank"]
+equip P-405 : pump_centrifugal [tag: "Product Transfer Pump"]
+equip TK-404 : tank_atm [tag: "CIP Chemical Tank"]
+equip P-406 : pump_centrifugal [tag: "CIP Flush Pump"]
+equip XV-401 : valve_control [tag: "CIP Isolation Valve", actuator: "motor", fail: "FC"]
+
+line L1 from source to TK-401.top [size: "8\"", service: "Seawater Intake", type: process]
+line L2 from TK-401.bottom to P-401.in [size: "8\"", service: "LP Suction", type: process]
+line L3 from P-401.out to F-401.in [size: "8\"", service: "Pretreat Feed", type: process]
+line L4 from TK-402.bottom to P-402.in [size: "1\"", service: "Antiscalant", type: process_minor]
+line L5 from P-402.out to F-402.in [size: "1\"", service: "Chemical Injection", type: process_minor]
+line L6 from F-401.out to F-402.in [size: "8\"", service: "Filtered Water", type: process]
+line L7 from F-402.out to P-403.in [size: "6\"", service: "HP Feed A", type: process]
+line L8 from F-402.out to P-404.in [size: "6\"", service: "HP Feed B", type: process]
+line L9 from P-403.out to RO-401.in [size: "6\"", service: "60 bar Feed A", type: process]
+line L10 from P-404.out to RO-402.in [size: "6\"", service: "60 bar Feed B", type: process]
+line L11 from RO-401.right to TK-403.top [size: "4\"", service: "Permeate A", type: process]
+line L12 from RO-402.right to TK-403.top [size: "4\"", service: "Permeate B", type: process]
+line L13 from RO-401.bottom to PV-401.in [size: "4\"", service: "Brine Reject A", type: process_minor]
+line L14 from RO-402.bottom to PV-401.in [size: "4\"", service: "Brine Reject B", type: process_minor]
+line L15 from PV-401.out to dest [size: "6\"", service: "Outfall Brine", type: process_minor]
+line L16 from TK-403.bottom to P-405.in [size: "6\"", service: "Potable Suction", type: process]
+line L17 from P-405.out to dest [size: "6\"", service: "Potable Product", type: process]
+line L18 from TK-404.bottom to P-406.in [size: "3\"", service: "CIP Suction", type: process_minor]
+line L19 from P-406.out to XV-401.in [size: "3\"", service: "CIP Supply", type: process_minor]
+line L20 from XV-401.out to RO-401.in [size: "3\"", service: "CIP Flush", type: process_minor]
+
+inst PT-401 : field_discrete
+  measures L9
+inst PIC-401 : cr_shared
+  controls PV-401
+inst AT-401 : field_discrete
+  measures L11
+inst AI-401 : cr_shared
+inst LT-403 : field_discrete
+  measures TK-403
+inst LIC-403 : cr_shared
+  controls P-405
+
+line S1 from PT-401 to PIC-401 [type: electric]
+line S2 from PIC-401 to PV-401.signal [type: pneumatic]
+line S3 from AT-401 to AI-401 [type: electric]
+line S4 from LT-403 to LIC-403 [type: electric]
+line S5 from LIC-403 to P-405 [type: electric]

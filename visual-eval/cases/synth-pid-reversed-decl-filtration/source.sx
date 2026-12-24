@@ -1,0 +1,38 @@
+pid "Dual-Train Ultrafiltration Skid (Reversed Order)"
+
+inst PDT-301 : field_discrete
+  measures F-301
+inst PDIC-301 : cr_shared
+  controls XV-301
+inst FT-302 : field_discrete
+  measures L_PERM
+inst FIC-302 : cr_shared
+  controls FV-302
+
+equip TK-302 : tank_atm [tag: "Permeate Storage"]
+equip FV-302 : valve_control [tag: "Permeate Flow Control", actuator: "motor", fail: "FL"]
+equip XV-301 : valve_control [tag: "Backwash Divert", actuator: "diaphragm", fail: "FC"]
+equip F-302 : filter [tag: "UF Train B"]
+equip F-301 : filter [tag: "UF Train A"]
+equip CV-301 : valve_check [tag: "Discharge Check"]
+equip P-301 : pump_centrifugal [tag: "UF Feed Pump"]
+equip V-301 : valve_gate [tag: "Suction Isolation"]
+equip TK-301 : tank_atm [tag: "Raw Feed Tank"]
+
+line L_OUT from TK-302.bottom to dest [size: "4\"", service: "To Distribution", type: process]
+line L_PERM from F-301.out to FV-302.in [size: "4\"", service: "Filtrate Header", type: process]
+line L_PERM2 from F-302.out to FV-302.in [size: "4\"", service: "Filtrate Train B", type: process]
+line L_TO_TK from FV-302.out to TK-302.top [size: "4\"", service: "Clean Permeate", type: process]
+line L_BW from F-301.bottom to XV-301.in [size: "3\"", service: "Backwash Reject", type: process_minor]
+line L_DRAIN from XV-301.out to dest [size: "3\"", service: "To Drain", type: process_minor]
+line L_F1 from CV-301.out to F-301.in [size: "4\"", service: "Train A Feed", type: process]
+line L_F2 from CV-301.out to F-302.in [size: "4\"", service: "Train B Feed", type: process]
+line L_CHK from P-301.out to CV-301.in [size: "4\"", service: "Pump Discharge", type: process]
+line L_PMP from V-301.out to P-301.in [size: "4\"", service: "Pump Suction", type: process]
+line L_SUCT from TK-301.bottom to V-301.in [size: "4\"", service: "Raw Feed", type: process]
+line L_IN from source to TK-301.top [size: "4\"", service: "Raw Intake", type: process]
+
+line S1 from PDT-301 to PDIC-301 [type: electric]
+line S2 from PDIC-301 to XV-301.signal [type: pneumatic]
+line S3 from FT-302 to FIC-302 [type: electric]
+line S4 from FIC-302 to FV-302.signal [type: electric]
