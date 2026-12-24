@@ -1,0 +1,19 @@
+{
+  "id": "synth-genogram-multi-remarriage-cascade",
+  "type": "genogram",
+  "title": "Multi-Remarriage Blended Family Cascade",
+  "goal": "Tests compact horizontal placement when both central parents have 3 sequential unions (divorced, cohabiting-ended, current marriage) with half-siblings and emotional overlays.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

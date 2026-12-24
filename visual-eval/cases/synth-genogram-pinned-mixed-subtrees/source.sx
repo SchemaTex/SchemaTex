@@ -1,0 +1,58 @@
+genogram "Partially Pinned Extended Family"
+  albert [male, deceased, label: "Albert Novak"]
+  helen [female, label: "Helen Novak"]
+  albert -- helen
+    mark [male, age: 58, label: "Mark Novak"]
+    sandra [female, age: 55, label: "Sandra Novak"]
+
+  george [male, label: "George Kim"]
+  grace [female, label: "Grace Kim"]
+  george -- grace
+    linda [female, age: 56, label: "Linda Kim"]
+    paul [male, age: 53, label: "Paul Kim"]
+
+  mark -- linda
+    eric [male, age: 31, label: "Eric Novak"]
+    hannah [female, index, age: 29, label: "Hannah Novak"]
+    kevin [male, age: 26, label: "Kevin Novak"]
+
+  peter [male, age: 57, label: "Peter Walsh"]
+  sandra -x- peter
+    julia [female, age: 30, label: "Julia Walsh"]
+    sam [male, age: 28, label: "Sam Walsh"]
+
+  greg [male, age: 59, label: "Greg Hall"]
+  sandra ~ greg
+
+  amy [female, age: 52, label: "Amy Lin"]
+  paul -- amy
+    derek [male, age: 24, label: "Derek Kim"]
+    tina [female, age: 21, label: "Tina Kim"]
+
+  chloe_n [female, age: 30, label: "Chloe Park"]
+  eric -- chloe_n
+    ben [male, age: 4, label: "Ben Novak"]
+    lily [female, age: 2, label: "Lily Novak"]
+
+  ryan [male, age: 30, label: "Ryan Scott"]
+  hannah -- ryan
+    ava [female, age: 3, label: "Ava Scott"]
+
+  chris [male, age: 31, label: "Chris Moore"]
+  julia -- chris
+    milo [male, age: 5, label: "Milo Moore"]
+
+  hannah -close- linda
+  sandra -distant-> peter
+
+@overrides
+pin hannah 820,438
+pin ryan 960,438
+pin ava 890,617
+pin eric 520,438
+pin chloe_n 660,438
+pin ben 540,617
+pin lily 640,617
+pin julia 120,438
+pin chris 260,438
+pin milo 190,617

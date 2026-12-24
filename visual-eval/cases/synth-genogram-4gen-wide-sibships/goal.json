@@ -1,0 +1,19 @@
+{
+  "id": "synth-genogram-4gen-wide-sibships",
+  "type": "genogram",
+  "title": "Four-Generation Family with Wide Sibships (32 People)",
+  "goal": "Tests linear horizontal width scaling across 4 generations with two 6-child sibships where multiple siblings marry and have children, keeping canvas width proportional to max-generation headcount with zero overlaps.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

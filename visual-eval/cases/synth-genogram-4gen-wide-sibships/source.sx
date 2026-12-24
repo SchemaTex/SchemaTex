@@ -1,0 +1,50 @@
+genogram "Familia Ortega — Four Generations Wide Sibships"
+  arturo [male, deceased, age: 88, label: "Arturo Ortega"]
+  elena_g [female, deceased, age: 84, label: "Elena Morales", conditions: diabetes(full, #e65100)]
+  arturo -- elena_g
+    carlos [male, age: 66, label: "Carlos Ortega"]
+    marta [female, age: 64, label: "Marta Ortega"]
+    jorge [male, age: 61, label: "Jorge Ortega"]
+    lucia [female, age: 59, label: "Lucia Ortega"]
+    diego [male, age: 56, label: "Diego Ortega"]
+    sofia [female, age: 54, label: "Sofia Ortega"]
+
+  rosa [female, age: 65, label: "Rosa Diaz"]
+  carlos -- rosa
+    mateo [male, age: 40, label: "Mateo Ortega"]
+    camila [female, age: 38, label: "Camila Ortega"]
+    andres [male, age: 36, label: "Andres Ortega"]
+    valeria [female, age: 34, label: "Valeria Ortega"]
+    lucas [male, age: 31, label: "Lucas Ortega"]
+    paula [female, age: 29, label: "Paula Ortega"]
+
+  pedro [male, age: 65, label: "Pedro Silva"]
+  marta -- pedro
+    hugo [male, age: 37, label: "Hugo Silva"]
+    clara [female, age: 35, label: "Clara Silva"]
+
+  ana [female, age: 58, label: "Ana Ruiz"]
+  jorge -- ana
+    bruno [male, age: 33, label: "Bruno Ortega"]
+
+  raul [male, age: 60, label: "Raul Vega"]
+  lucia -- raul
+    nora [female, age: 30, label: "Nora Vega"]
+    leo [male, age: 27, label: "Leo Vega"]
+
+  ines [female, age: 39, label: "Ines Castro"]
+  mateo -- ines
+    noah [male, index, age: 12, label: "Noah Ortega"]
+    mia [female, age: 9, label: "Mia Ortega"]
+
+  david [male, age: 39, label: "David Perez"]
+  camila -- david
+    emma [female, age: 10, label: "Emma Perez"]
+
+  sara [female, age: 34, label: "Sara Leon"]
+  hugo -- sara
+    oliver [male, age: 7, label: "Oliver Silva"]
+    chloe [female, age: 4, label: "Chloe Silva"]
+
+  carlos -close- marta
+  mateo -distant-> carlos

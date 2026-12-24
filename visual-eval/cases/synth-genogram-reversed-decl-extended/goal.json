@@ -1,0 +1,19 @@
+{
+  "id": "synth-genogram-reversed-decl-extended",
+  "type": "genogram",
+  "title": "Extended Bilateral Family (Scrambled Declaration Order)",
+  "goal": "Tests declaration-order invariance: grandchildren and parent unions are declared before grandparents, with long multilingual names and notes.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}
