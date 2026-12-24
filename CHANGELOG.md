@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.3.0] — 2026-12-24
+## [1.2.2] — 2026-12-24
 
 ### Added
 
@@ -33,9 +33,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   block borders, right-aligns terminal coils/blocks against the right power rail,
   wraps rung comments in dedicated shaded bands, and adds dark-theme canvas
   support.
+- **AI-friendly context-efficient discovery, learning, and repair**:
+  - `listDiagrams({ query, cluster, detail })` now supports ranked keyword/alias
+    search (capped at 8 matches), cluster filtering, and a compact index mode
+    used by default in MCP and AI SDK tools — cutting a bare MCP `listDiagrams`
+    response from ~15.7k to ~2.5k tokens (~381 tokens for a targeted query).
+  - `getSyntax(type, { examples })` can inline worked examples in one round-trip
+    instead of separate `getSyntax` + `getExamples` calls.
+  - `getExamples(type, { limit, query })` defaults to 2 query-ranked examples
+    and strips gallery metadata for agent callers (cutting MCP example payload
+    by ~80% for `sld`/`pid`/`ladder`).
+  - Both stdio and hosted MCP servers now emit compact (non-indented) JSON, and
+    `validateDsl` matches repair hints by diagnostic code as well as message,
+    deduplicates hints, and emits the retry reminder once on blocking errors.
+  - Synced `src/ai/profiles.ts` and all 9 language variants of the Ladder docs
+    (`website/content/docs/ladder*.mdx`) with the upgraded engines (including
+    `T#5s` duration literals and nested `parallel:` blocks).
 - **Expanded visual-eval & invariant coverage**: Added 20 diverse synthetic
   visual-eval cases (4 each across `sld`, `pid`, `genogram`, `blockdiagram`, and
-  `ladder`) alongside layout, collision, and randomized-topology test suites.
+  `ladder`) alongside layout, collision, randomized-topology, and AI context
+  efficiency test suites.
 
 ### Fixed
 
@@ -50,6 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ladder parser edge cases**: Preserved nested `parallel:` groups, positional
   function-block arguments, `T#5s` duration literals, and `#` inside quoted
   names.
+- **Outdated AI ladder docs**: Corrected docs across all 9 locales that falsely
+  claimed `T#5s` durations or `parallel:` without `branch:` were rejected.
 
 ## [1.2.1] — 2026-12-24
 
