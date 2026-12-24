@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-blockdiagram-discrete-logic-memory-game",
+  "type": "blockdiagram",
+  "title": "ChatDiagram 2026-09-30 — Discrete-logic memory game",
+  "goal": "Evaluate the rendered block diagram of a discrete-logic memory game without an MCU, including its clocks, reset, input, storage, counters, control, comparison, and LED paths. This case guards the Schematex 1.1.x regression \"No obstacle-free orthogonal route\"; Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared block is visible, and every declared connection is visibly drawn: clocks and reset to control logic, buttons through the encoder, RNG to RAM, RAM and encoder to the comparators/decoder, counters through the address MUX, and FSM outputs to the MUX, RAM, counters, decoder, comparator and game-over block."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The RAM address path through the 4-bit 2:1 MUX, the RAM data/colour paths, the comparator feedback paths, and the FSM control paths are visually distinct and traceable without false junctions or ambiguous crossings."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Signal labels such as \"2-bit random data\", \"A3..A0\", \"correct / wrong\", \"end of sequence\", \"LED enable\", \"verify enable\" and \"game over\" are attached to the correct connections and use consistent directional block-diagram notation."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Multiline labels and component details, including the clock descriptions, RAM capacity, counter roles, FSM states, LED colours and fail-lockout text, remain readable at a useful viewing scale without excessive overlap or cramped routing."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: block-route. In the replay 1.0.14 rendered this source in 10 ms; 1.1.1 failed after 61 ms with: No obstacle-free orthogonal route from (898, 235.66666666666666) to (1299, 266); blocked ports: []. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

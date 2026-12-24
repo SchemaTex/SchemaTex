@@ -1,0 +1,35 @@
+logic "Bộ điều khiển đèn giao thông ngã tư – logic số, liên động hai hướng"
+
+input CLK, RST
+output Q0, Q1, NS_R, NS_Y, NS_G, EW_R, EW_Y, EW_G
+
+nQ0 = NOT(Q0)
+nQ1 = NOT(Q1)
+
+module "Bộ đếm nhị phân 2 bit" {
+  d0 = NOT(Q0)
+  Q0 = DFF(d0, CLK, RST)
+  d1 = XOR(Q1, Q0)
+  Q1 = DFF(d1, CLK, RST)
+}
+
+module "Giải mã trạng thái" {
+  p0 = AND(nQ1, nQ0)
+  p1 = AND(nQ1, Q0)
+  p2 = AND(Q1, nQ0)
+  p3 = AND(Q1, Q0)
+}
+
+module "Chốt liên động hai hướng" {
+  eNS = NOT(p2)
+  eEW = NOT(p0)
+  NS_G = AND(p0, eNS)
+  EW_G = AND(p2, eEW)
+}
+
+module "Đèn vàng và đỏ" {
+  NS_Y = BUF(p1)
+  NS_R = BUF(Q1)
+  EW_Y = BUF(p3)
+  EW_R = BUF(nQ1)
+}

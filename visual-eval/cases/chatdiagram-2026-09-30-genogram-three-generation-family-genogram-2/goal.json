@@ -1,0 +1,30 @@
+{
+  "id": "chatdiagram-2026-09-30-genogram-three-generation-family-genogram-2",
+  "type": "genogram",
+  "title": "ChatDiagram 2026-09-30 — Three-generation family genogram (2)",
+  "goal": "Evaluate the rendered genogram for Familia Mendoza Salazar, including family relationships, household links, and annotated interpersonal connections. This case guards a Schematex 1.1.x regression in which this genogram renders in seconds (up to ~10 s) instead of milliseconds, causing the page to freeze.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared person and relationship is visibly present, including the Ricardo Mendoza–Beatriz Paredes, Tobias Salazar–Maria Inés Navarro, José Salazar–Fanny Cabrera Molina, Luis Alberto Mendoza–Martha, Luis Alberto Mendoza–Maria Omaira Torres Medina, and all other parent, partner, household, and child connections."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The genogram uses visually correct and distinguishable notation for male, female, deceased, age, index, parent-child, partner, prior-partner, household, abuse, close, distant, and hostile relationships, including José Salazar’s cancer-gastrico condition and the labeled household and conflict annotations."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "minor",
+      "must": "Names, ages, deceased and condition markers, relationship labels, and notes such as “Hogar: Clara, Sofia y la mascota Canela (6 años)” and “Conflicto severo / violencia intrafamiliar” remain readable without excessive overlap or clipping."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: genogram-timeout. In the replay 1.0.14 rendered this source in 9 ms; 1.1.1 rendered after 4523 ms. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

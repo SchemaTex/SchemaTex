@@ -1,0 +1,115 @@
+genogram "Familia Mendoza Salazar"
+  esteban [male, label: "Carlos Mendoza"]
+  rosaura [female, label: "Patricia Salazar"]
+  esteban -- rosaura
+    luis [male, label: "Andrés Felipe Mendoza"]
+
+  clementina [female, label: "Mónica"]
+  nn_clementina [male, label: "Padre N.N."]
+  clementina -- nn_clementina
+    omaira [female, label: "Claudia Marcela Torres Gómez", note: "Sus 3 hijos (Mateo, Diego y Camila) crecieron juntos en el mismo hogar"]
+    rosalba [female, label: "Beatriz (Bety)"]
+
+  tobias [male, label: "Ricardo Salazar"]
+  maria_ines [female, label: "Lucía Fernanda Castro"]
+  tobias -- maria_ines
+    jose [male, deceased, label: "Miguel Salazar", conditions: cancer-gastrico(full, #9c27b0), note: "Fallecido por cáncer gástrico"]
+
+  cabrera_jose [male, label: "Jorge Cabrera"]
+  obdulia [female, label: "Martha Cárdenas"]
+  cabrera_jose -- obdulia
+    fanny [female, label: "Elena Cabrera Cárdenas"]
+    maria_helena [female, label: "Sofía Helena Cárdenas"]
+
+  jose -- fanny
+    leidy [female, deceased, age: 42, label: "Natalia Juliana Salazar Cabrera"]
+    jhon_elquin [male, age: 41, label: "Fernando Esteban Salazar Cabrera"]
+    yuli [female, age: 40, label: "Valentina Andrea Salazar Cabrera"]
+
+  olegario [male, label: "Héctor Morales"]
+  maria_helena -- olegario
+
+  martha [female, label: "Clara"]
+  luis -- martha
+    duvan_alexander [male, label: "Mateo Alejandro"]
+
+  luis ~/~ omaira
+    duvan [male, age: 38, label: "Diego Alejandro Mendoza Torres"]
+
+  nn_milton [male, label: "Padre N.N."]
+  omaira ~/~ nn_milton
+    milton [male, age: 44, label: "Mateo Alejandro Herrera"]
+
+  alvaro [male, label: "Sergio Ramírez Martínez"]
+  omaira ~ alvaro
+    diana [female, age: 32, label: "Camila Andrea Ramírez"]
+
+  yuli -- duvan "Hogar: Laura, Elena y la mascota Luna (6 años)"
+    paula [female, index, label: "Laura Sofía Mendoza Salazar"]
+    laura [female, age: 9, label: "Sofía Daniela Mendoza Salazar"]
+
+  angelica [female, label: "Verónica"]
+  milton -/- angelica
+    mauricio [male, age: 23, label: "Alejandro"]
+    hija_nn [female, label: "Hija (nombre desconocido)"]
+
+  rosmery [female, label: "Mariana"]
+  jhon_elquin -- rosmery
+    camila [female, age: 15, label: "Daniela Andrea Salazar"]
+
+  jhonatan [male, label: "Sebastián"]
+  leidy -- jhonatan
+
+  javier [male, label: "Felipe"]
+  diana -- javier
+    samuel_d [male, age: 6, label: "Nicolás"]
+    daniel [male, age: 2, label: "Tomás"]
+
+  nn_rosalba [male, label: "Pareja anterior N.N."]
+  rosalba ~/~ nn_rosalba
+    jhoana [female, label: "Carolina"]
+
+  william [male, label: "Eduardo"]
+  rosalba ~ william
+
+  andres [male, label: "Martín"]
+  jhoana -- andres
+    samuel_r [male, label: "Lucas (hijo de Carolina y Martín)"]
+
+  luis -abuse-> omaira "Conflicto severo / violencia intrafamiliar"
+  paula -close- leidy "Vínculo muy fuerte"
+  paula -distant-> jhon_elquin "Vínculo distante"
+  leidy -hostile- jhonatan "Relación conflictiva"
+  jhon_elquin -distant-> rosmery "Distante, solo apoyo económico"
+  milton -distant-> hija_nn "Distante, solo apoyo económico"
+
+@overrides
+pin paula 1203,617
+pin camila 1560.23,617
+pin laura 1388.5,617
+pin hija_nn 678.78,617
+pin samuel_r 1021.45,617
+pin mauricio 448.34,617
+pin andres 724.48,438
+pin milton 544.6,438
+pin javier -144.84,438
+pin duvan_alexander 142.58,438
+pin angelica 265.45,438
+pin duvan 1176.82,438
+pin rosmery 1371.11,438
+pin jhoana 1526.38,438
+pin yuli 1732.07,438
+pin jhon_elquin 2043.99,438
+pin leidy 2519.75,438
+pin nn_rosalba 1356.98,259
+pin omaira 786.85,259
+pin luis 390.99,259
+pin nn_milton -92.77,259
+pin alvaro 123.3,259
+pin martha 620.42,259
+pin william 1537.86,259
+pin rosalba 1094.96,259
+pin maria_helena 2031.64,259
+pin olegario 2233.56,259
+pin fanny 1836.3,259
+pin jose 1671.6,259

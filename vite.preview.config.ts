@@ -29,5 +29,5 @@ export default defineConfig({
   // The Visual Eval tool is written in TSX; esbuild's automatic JSX runtime
   // handles it without pulling in a React plugin.
   esbuild: { jsx: "automatic" },
-  server: { host: "0.0.0.0" },
+  server: { host: process.env.EVAL_HOST ?? "127.0.0.1" },
 });

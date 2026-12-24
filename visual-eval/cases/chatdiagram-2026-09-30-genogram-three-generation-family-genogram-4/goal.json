@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-genogram-three-generation-family-genogram-4",
+  "type": "genogram",
+  "title": "ChatDiagram 2026-09-30 — Three-generation family genogram (4)",
+  "goal": "Evaluate the rendered genogram of Familia Mendoza Salazar, including its family relationships, household links, and annotated interpersonal connections. This case guards a Schematex 1.1.x regression in which rendering this genogram takes seconds (up to ~10 s) instead of milliseconds, freezing the page.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared person—from Carlos Mendoza, Patricia Salazar, and Andrés Felipe Mendoza through Lucas (hijo de Carolina y Martín)—is visibly drawn, and every declared family, household, partner, and child connection is visibly represented."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The genogram uses visibly correct notation for male, female, deceased, indexed, and age-marked people, including Miguel Salazar's deceased status and Natalia Juliana Salazar Cabrera's deceased age 42."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The special relationships are visually distinguishable and correctly attached: the co-parenting or household links involving Andrés Felipe Mendoza, Claudia Marcela Torres Gómez, Mateo Alejandro Mendoza, Diego Alejandro Mendoza Torres, Mateo Alejandro Herrera, and Camila Andrea Ramírez; and the abuse, close, distant, and hostile links involving Paula, Leidy, Fernando, Jhonatan, Rosmery, and Hija (nombre desconocido)."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Long Spanish names, ages, death and medical annotations, the household label “Hogar: Laura, Elena y la mascota Luna (6 años),” and the notes about cáncer gástrico and Claudia Marcela Torres Gómez's three children remain readable without significant overlap or clipping."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: genogram-timeout. In the replay 1.0.14 rendered this source in 10 ms; 1.1.1 rendered after 9996 ms. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

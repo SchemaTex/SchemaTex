@@ -1,0 +1,36 @@
+{
+  "id": "chatdiagram-2026-09-30-logic-3-bit-magnitude-comparator",
+  "type": "logic",
+  "variant": "ansi",
+  "title": "ChatDiagram 2026-09-30 — 3-bit magnitude comparator",
+  "goal": "Evaluate the rendered logic diagram for the 3-bit Magnitude Comparator using XNOR, AND, NOT and NOR stages, including F0, F1 and F2 output branches. This case guards the regression where Schematex 1.1.x fails with a router or engine TypeError while Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared input A2, A1, A0, B2, B1 and B0; intermediate signal E2, E1, E0, P; inverted signal nA2, nB2, nA1, nB1, nA0, nB0; branch signal u0–u3 and v0–v3; and output F0, F1 and F2 is visibly present and connected to its declared gates."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The equality path is visibly traceable as E2 = XNOR(A2, B2), E1 = XNOR(A1, B1), E0 = XNOR(A0, B0), P = AND(E2, E1), and F1 = AND(P, E0), while the F0 and F2 branches visibly terminate in separate four-input NOR gates."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The less-than branch visibly shows u0 = AND(nA2, B2), u1 = AND(E2, nA1, B1), u2 = AND(P, nA0, B0), u3 = AND(P, E0), feeding F0, and the greater-than branch visibly shows v0 = AND(A2, nB2), v1 = AND(E2, A1, nB1), v2 = AND(P, A0, nB0), v3 = AND(P, E0), feeding F2, without ambiguous crossings or false junctions."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Gate types, signal labels, input/output names, inversion markers, multiline title text and the distinct F0, F1 and F2 output paths remain legible at a useful viewing scale."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: logic. In the replay 1.0.14 rendered this source in 6 ms; 1.1.1 failed after 187 ms with: Logic v1 -> F2: No obstacle-free orthogonal route from (418, 910) to (622, 691.6666666666666); blocked ports: []. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

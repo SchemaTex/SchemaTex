@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring",
+  "type": "circuit",
+  "title": "ChatDiagram 2026-09-30 — Dual analog PI control with ESP32 monitoring",
+  "goal": "Evaluate the rendered circuit for the dual analog moisture/oxygen PI control system with pump, blower fan, and ESP32 monitoring. This case guards the Schematex 1.1.x rendering regression, which takes approximately 9 seconds for this circuit compared with approximately 20 ms in version 1.0.14.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly present, including the V1/F1 12V input and rails, U1 5V regulator, moisture and oxygen sensing and PI-control chains, M1/P1 pump branch, M2/P2 blower branch, flyback and snubber networks, monitoring dividers, U10 temperature sensor, U11 ESP32, U12 I2C LCD, pullups, and all capacitors and resistors."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The vraw-to-v12 and v5 power paths, moisture-control path through U2-U5 to gate_m and M1/P1, oxygen-control path through U6-U9 to gate_f and M2/P2, and monitoring path through ms_mon, ox_mon, tmp_mon, sda, and scl to U11/U12 are visually traceable without false junctions."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Circuit notation is professionally coherent: V1, F1, U1-U12, M1/M2, P1/P2, feedback resistors, PI capacitors, flyback diodes, snubbers, decoupling capacitors, and ground returns are attached to the intended nets and branches."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Labels such as 12V DC Input, U3 Moisture Cond Amp, U7 Oxygen Cond Amp, U5/U9 Moisture/Oxygen PI Amp, M1/M2 IRLZ44N Logic-Level, ESP32 Monitoring Only, and 16x2 I2C LCD remain readable, with parallel branches and return paths visually separated."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: circuit-slow. In the replay 1.0.14 rendered this source in 17 ms; 1.1.1 rendered after 9029 ms. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

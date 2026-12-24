@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-breadboard-dual-full-size-breadboard-logic-trainer",
+  "type": "breadboard",
+  "title": "ChatDiagram 2026-09-30 — Dual full-size breadboard logic trainer",
+  "goal": "Evaluate the rendered dual full-size breadboard logic trainer with linked +5V rails, switches, logic ICs, resistor networks and red LED indicators. This case guards the Schematex 1.1.x rendering regression where this breadboard takes several seconds to render, compared with approximately 10 ms in Schematex 1.0.14.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element is visibly drawn, including six DIP ICs (U1–U6), four switches (SW_A–SW_D), six 10k resistors (RP1–RP6), eight 330 ohm resistors (RL1–RL8), eight red LEDs (D1–D8), the full-size breadboard and both linked +5V and ground rail runs."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "blocker",
+      "must": "All declared wiring is visibly represented: the linked red +5V rails, linked black ground rails, switch-to-pull-up connections, IC power connections, colored inter-IC signal paths, resistor-to-LED paths and each LED return to ground."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The breadboard layout preserves recognizable professional breadboard notation: components occupy the declared rows and columns, power and ground connections terminate on the corresponding rails, and signal wires remain visually distinguishable by their colors without false junctions."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "The title, component labels, rail markings, wire colors and multiline connection paths remain legible at a useful viewing scale without excessive overlap or visual clutter."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: breadboard-slow. In the replay 1.0.14 rendered this source in 10 ms; 1.1.1 rendered after 2319 ms. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

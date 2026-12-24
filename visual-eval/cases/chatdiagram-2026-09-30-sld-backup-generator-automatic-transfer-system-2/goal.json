@@ -1,0 +1,36 @@
+{
+  "id": "chatdiagram-2026-09-30-sld-backup-generator-automatic-transfer-system-2",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "ChatDiagram 2026-09-30 — Backup generator automatic transfer system",
+  "goal": "Evaluate the rendered single-line diagram for a backup generator with an automatic transfer switch, utility service, essential bus, protection devices and emergency loads. This case guards the regression where Schematex 1.1.x fails with \"No obstacle-free orthogonal route\" while Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly present: Utility Service 480V 3ph through Revenue Meter and Service Breaker 1000A to ATS-1, Diesel Gen-Set through Generator Output Breaker 800A to ATS-1, ATS-1 to Essential Bus 480V, and the bus branches to Surge Arrester, Ground Fault Relay, CB-1, CB-2, CB-3 and CB-4 and their respective loads."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The single-line topology clearly distinguishes the utility and generator sources feeding ATS-1, with ATS-1 feeding the Essential Bus 480V and each downstream breaker feeding only its declared load: Egress Lighting & Fire Alarm, UPS / Server Room, Elevator Hoist Motor and Emergency Lighting Panel."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Professional electrical notation is visually coherent: breakers, bus, ATS-1, protective devices and source/load symbols are identifiable, branch connections terminate at the correct equipment, and cable annotations do not obscure or falsely join unrelated paths."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Labels, ratings and cable annotations remain readable at a useful viewing scale, including the 480V, 1000A, 500 kW / 625 kVA, 800A, feeder sizes, and the names of all four downstream circuits."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: sld-route. In the replay 1.0.14 rendered this source in 6 ms; 1.1.1 failed after 60 ms with: No obstacle-free orthogonal route from (755.129, 218) to (545.3078, 320); blocked ports: [{\"left\":526.3078,\"right\":558.0678,\"top\":310,\"botto. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

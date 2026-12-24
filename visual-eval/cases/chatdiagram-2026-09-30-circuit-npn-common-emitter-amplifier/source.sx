@@ -1,0 +1,12 @@
+circuit "NPN Common-Emitter Amplifier" netlist
+V1 in 0 10mVac
+Cin in base 10u
+R1 vcc base 47k
+R2 base 0 10k
+Q1 coll base emit 2N3904
+Rc vcc coll 4.7k
+Re emit 0 1k
+Ce emit 0 100u
+Cout coll out 10u
+Rload out 0 10k
+Vcc vcc 0 12V

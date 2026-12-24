@@ -1,0 +1,64 @@
+blockdiagram "Subterranean Sensor DAQ Node — Atlas A7-35T + KIRANA E-Class (Nandini SoC)"
+
+p12 = block("External 12 V DC\nSupply Input") [role: generic]
+buck = block("Buck Regulator\n12 V → 5 V @ 2 A") [role: generic]
+ldo = block("5 V → 3.3 V\nRegulator / LDO") [role: generic]
+r5 = block("5 V RAIL") [role: generic]
+r33 = block("3.3 V RAIL\n3.3 V LVCMOS I/O") [role: generic]
+gnd = block("COMMON GND\nShared Star Ground / 0 V") [role: generic]
+
+fpga = block("AcmeTech Atlas A7-35T\nNexora Artix-7 XC7A35T\nKIRANA E-Class RISC-V\n(Nandini SoC bitstream)\n3.3 V LVCMOS banks") [role: controller]
+
+ja = block("I2C MASTER — ModIO JA\nJA1 = SCL · JA2 = SDA\n10 kΩ pull-ups → 3V3") [role: generic]
+jb = block("SPI MASTER — ModIO JB\nJB1 SCK · JB2 MISO\nJB3 MOSI · JB4 CS") [role: generic]
+
+tof = block("VL53L0X\nTime-of-Flight\nDistance Sensor") [role: sensor]
+sht = block("SHT31 / DHT22\nTemperature +\nRelative Humidity") [role: sensor]
+imu = block("ICM-20948 / MPU6050\n6-Axis IMU") [role: sensor]
+lvl = block("Logic Level Shifter\n5 V to 3.3 V\n(on MH-Z19B TX)") [role: generic]
+co2 = block("MH-Z19B NDIR CO2\nUART 9600 bps") [role: sensor]
+us = block("HC-SR04\nUltrasonic Transducer") [role: sensor]
+o2 = block("Electrochemical O2 Sensor\nDigital Pulse / ADC") [role: sensor]
+soil = block("Soil Moisture /\nWater Ingress Probe") [role: sensor]
+
+telem = block("Telemetry UART — Header IO\nIO0 = TX · IO1 = RX\nPacked binary frames") [role: generic]
+main = block("Main Controller\nAcmeTech Atlas A7-100T") [role: controller]
+
+in -> p12 ["12 V DC"]
+p12 -> buck
+buck -> ldo ["5 V"]
+ldo -> r33 ["3.3 V"]
+buck -> r5 ["5 V"]
+p12 -> gnd ["return"]
+buck -> gnd ["0 V"]
+fpga -> gnd ["shared 0 V"]
+
+r5 -> co2 ["5 V VCC"]
+r5 -> us ["5 V VCC"]
+r33 -> fpga ["3V3 I/O bank"]
+r33 -> ja ["3V3 (ModIO pin 6)"]
+r33 -> jb ["3V3 (ModIO pin 6)"]
+r33 -> tof ["3V3"]
+r33 -> sht ["3V3"]
+r33 -> imu ["3V3"]
+r33 -> lvl ["3V3 LV reference"]
+
+fpga -> ja ["JA1 SCL / JA2 SDA"]
+ja -> tof ["SCL · SDA · 3V3 · GND"]
+ja -> sht ["SCL · SDA · 3V3 · GND"]
+
+fpga -> jb ["JB1 SCK / JB2 MISO\nJB3 MOSI / JB4 CS"]
+jb -> imu ["SCK · MOSI · CS"]
+imu -> jb ["MISO → JB2"]
+
+fpga -> co2 ["JC1 TX → sensor RX"]
+co2 -> lvl ["TX (5 V level)"]
+lvl -> fpga ["JC2 RX (3.3 V)"]
+
+fpga -> us ["JD1 TRIG (digit out)"]
+us -> fpga ["JD2 ECHO (digit in)"]
+o2 -> fpga ["JD3 pulse / ADC (in)"]
+soil -> fpga ["JD4 probe (in)"]
+
+fpga -> telem ["UART TX / RX"]
+telem -> main ["IO0 TX → RxD\nIO1 RX ← TxD"]

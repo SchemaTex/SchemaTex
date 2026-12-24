@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-circuit-off-grid-solar-ebike-charging-circuit",
+  "type": "circuit",
+  "title": "ChatDiagram 2026-09-30 — Off-grid solar ebike charging circuit",
+  "goal": "Evaluate the rendered off-grid solar ebike charging system, including its PV, MPPT battery, boost motor-drive, and start/stop emergency-control sections. This case guards the regression described here: written against the 1.1 grammar and still rejected by 1.1.x, the engine should draw it or report a clear, fixable error.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly represented, including PV source X1, wires W1/W2/W4/W5/W6/W7, fuses F1-F4, MPPT controller U1, batteries B1-B3, voltmeter P1, boost converter U2, relay contact K1b, motor controller U3, motor M1, switches S1-S3, hold contact K1a, and relay coil K1."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "blocker",
+      "must": "The main electrical path is visibly traceable from X1 through F1 and U1 to the B1-B3 battery bank, then through U2, F3, K1b, U3, and M1, while the control path from W7 through F4, S1, S2, K1a, S3, and K1 remains distinct and does not create a false junction with the motor power path."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Circuit notation correctly distinguishes the PV positive and return, battery terminals and series links, the U1 MPPT connections, the U3 B+/B− and U/V/W motor outputs, the M1 U/V/W inputs, and the normally closed/open behavior of S1, S2, S3, K1a, and K1b."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Labels for the 625 W PV source, 12 V 25 Ah battery units, 1800 W boost converter, 48 V 1000 W motor controller, BLDC hub motor, MCB1-MCB3, control fuse, and start/stop/emergency controls remain readable at a useful viewing scale."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: circuit-current. In the replay 1.0.14 also rejected this source in 3 ms; 1.1.1 failed after 4 ms with: Unknown component \"W1\" in group \"pv\". Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

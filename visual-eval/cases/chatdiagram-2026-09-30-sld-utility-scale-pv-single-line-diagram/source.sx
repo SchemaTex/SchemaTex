@@ -1,0 +1,131 @@
+sld "Utility-Scale PV — 100 kWp, 400V/11kV Export"
+GRID = utility [voltage: "11kV", label: "Utility grid 11kV"]
+POCBUS = bus [voltage: "11kV", label: "Point of connection 11kV"]
+METER_CT = ct [label: "Revenue metering CT 200/5A class 0.2S"]
+METER_VT = pt [label: "Revenue metering VT 11kV/110V"]
+POCCB = breaker [rating: "630A 11kV 20kA", label: "POC circuit breaker"]
+EXPORTM = watthour_meter [label: "Bi-directional revenue meter import/export"]
+MVBUS = bus [voltage: "11kV", label: "11kV switchboard busbar"]
+MVSPD = surge_arrester [label: "MV surge arrester 11kV"]
+ES = ground_switch [label: "Earthing switch (maintenance)"]
+MVPT = pt [label: "Protection VT 11kV/110V"]
+RELAY = relay [label: "Feeder relay 50/51, 50N/51N, 27/59, 81"]
+VCB = breaker_vacuum [rating: "630A 11kV 20kA", label: "MV circuit breaker VCB"]
+MVCT = ct [label: "Protection CT 200/5A class 5P20"]
+XFMR = transformer_dy [rating: "1600 kVA 400V/11kV Dyn11 Z=6%", label: "Step-up transformer"]
+AUXT = transformer [rating: "50 kVA 11kV/400V Dyn11", label: "Station aux transformer"]
+AUXBUS = bus [voltage: "400V", label: "Station aux board 400V"]
+AUXLOAD = load [rating: "30 kVA", label: "Auxiliaries — monitoring, lighting, security"]
+TRF_FDR = breaker [rating: "2500A 4P 50kA", label: "Transformer LV feeder ACB"]
+ACBUS = bus [voltage: "400V", label: "PV LV collection board 400V 3ph"]
+SPD_AC = surge_arrester [label: "AC SPD Type 2 L-N / L-PE"]
+COMB1 = bus [voltage: "1000V DC", label: "DC combiner box 1 — 3 strings"]
+COMB2 = bus [voltage: "1000V DC", label: "DC combiner box 2 — 3 strings"]
+COMB3 = bus [voltage: "1000V DC", label: "DC combiner box 3 — 3 strings"]
+COMB4 = bus [voltage: "1000V DC", label: "DC combiner box 4 — 3 strings"]
+SPD_DC1 = surge_arrester [label: "DC SPD Type 2"]
+SPD_DC2 = surge_arrester [label: "DC SPD Type 2"]
+SPD_DC3 = surge_arrester [label: "DC SPD Type 2"]
+SPD_DC4 = surge_arrester [label: "DC SPD Type 2"]
+DCSW1 = switch_load [rating: "32A DC 1000V", label: "DC isolator 1"]
+DCSW2 = switch_load [rating: "32A DC 1000V", label: "DC isolator 2"]
+DCSW3 = switch_load [rating: "32A DC 1000V", label: "DC isolator 3"]
+DCSW4 = switch_load [rating: "32A DC 1000V", label: "DC isolator 4"]
+INV1 = load [rating: "25 kW", label: "Inverter 1 — 25 kW 3ph"]
+INV2 = load [rating: "25 kW", label: "Inverter 2 — 25 kW 3ph"]
+INV3 = load [rating: "25 kW", label: "Inverter 3 — 25 kW 3ph"]
+INV4 = load [rating: "25 kW", label: "Inverter 4 — 25 kW 3ph"]
+ACISO1 = breaker [rating: "40A 4P", label: "Inverter 1 AC isolator"]
+ACISO2 = breaker [rating: "40A 4P", label: "Inverter 2 AC isolator"]
+ACISO3 = breaker [rating: "40A 4P", label: "Inverter 3 AC isolator"]
+ACISO4 = breaker [rating: "40A 4P", label: "Inverter 4 AC isolator"]
+RCBO1 = ground_fault [rating: "40A 4P / 30mA Type A", label: "Inverter 1 RCBO"]
+RCBO2 = ground_fault [rating: "40A 4P / 30mA Type A", label: "Inverter 2 RCBO"]
+RCBO3 = ground_fault [rating: "40A 4P / 30mA Type A", label: "Inverter 3 RCBO"]
+RCBO4 = ground_fault [rating: "40A 4P / 30mA Type A", label: "Inverter 4 RCBO"]
+SMI = demand_meter [label: "String monitoring unit — 12 strings, I/V per string, RS485"]
+S11 = load [rating: "8.3 kWp", label: "String 1-1 — 18 × 460 Wp"]
+S12 = load [rating: "8.3 kWp", label: "String 1-2 — 18 × 460 Wp"]
+S13 = load [rating: "8.3 kWp", label: "String 1-3 — 18 × 460 Wp"]
+S21 = load [rating: "8.3 kWp", label: "String 2-1 — 18 × 460 Wp"]
+S22 = load [rating: "8.3 kWp", label: "String 2-2 — 18 × 460 Wp"]
+S23 = load [rating: "8.3 kWp", label: "String 2-3 — 18 × 460 Wp"]
+S31 = load [rating: "8.3 kWp", label: "String 3-1 — 18 × 460 Wp"]
+S32 = load [rating: "8.3 kWp", label: "String 3-2 — 18 × 460 Wp"]
+S33 = load [rating: "8.3 kWp", label: "String 3-3 — 18 × 460 Wp"]
+S41 = load [rating: "8.3 kWp", label: "String 4-1 — 18 × 460 Wp"]
+S42 = load [rating: "8.3 kWp", label: "String 4-2 — 18 × 460 Wp"]
+S43 = load [rating: "8.3 kWp", label: "String 4-3 — 18 × 460 Wp"]
+F_AHU = breaker [rating: "32A 4P", label: "Feeder — AHU-1"]
+F_LGT = breaker [rating: "63A 4P", label: "Feeder — lighting & small power"]
+F_CHL = breaker [rating: "63A 4P", label: "Feeder — chiller plant"]
+AHU = motor [rating: "15 kW", label: "AHU-1 fan motor"]
+BLDG = load [rating: "63A", label: "Lighting & small power board"]
+CHILLER = load [rating: "40 kW", label: "Chiller plant"]
+GRID -> POCBUS
+POCBUS -> METER_CT
+METER_CT -> POCCB
+POCBUS -> METER_VT
+METER_VT -> EXPORTM
+POCCB -> EXPORTM
+EXPORTM -> MVBUS
+MVBUS -> MVSPD
+MVBUS -> ES
+MVBUS -> MVPT
+MVPT -> RELAY
+RELAY -> VCB
+MVBUS -> AUXT
+AUXT -> AUXBUS
+AUXBUS -> AUXLOAD
+MVBUS -> VCB
+VCB -> MVCT
+MVCT -> XFMR [cable: "11kV XLPE 3c 70 mm²"]
+XFMR -> TRF_FDR [cable: "4 × 240 mm² Cu XLPE"]
+TRF_FDR -> ACBUS
+ACBUS -> SPD_AC
+S11 -> COMB1 [cable: "6 mm² DC solar"]
+S12 -> COMB1 [cable: "6 mm² DC solar"]
+S13 -> COMB1 [cable: "6 mm² DC solar"]
+COMB1 -> SPD_DC1
+COMB1 -> SMI
+COMB1 -> DCSW1
+DCSW1 -> INV1 [cable: "10 mm² DC solar"]
+INV1 -> ACISO1
+ACISO1 -> RCBO1
+RCBO1 -> ACBUS [cable: "16 mm² Cu XLPE"]
+S21 -> COMB2 [cable: "6 mm² DC solar"]
+S22 -> COMB2 [cable: "6 mm² DC solar"]
+S23 -> COMB2 [cable: "6 mm² DC solar"]
+COMB2 -> SPD_DC2
+COMB2 -> SMI
+COMB2 -> DCSW2
+DCSW2 -> INV2 [cable: "10 mm² DC solar"]
+INV2 -> ACISO2
+ACISO2 -> RCBO2
+RCBO2 -> ACBUS [cable: "16 mm² Cu XLPE"]
+S31 -> COMB3 [cable: "6 mm² DC solar"]
+S32 -> COMB3 [cable: "6 mm² DC solar"]
+S33 -> COMB3 [cable: "6 mm² DC solar"]
+COMB3 -> SPD_DC3
+COMB3 -> SMI
+COMB3 -> DCSW3
+DCSW3 -> INV3 [cable: "10 mm² DC solar"]
+INV3 -> ACISO3
+ACISO3 -> RCBO3
+RCBO3 -> ACBUS [cable: "16 mm² Cu XLPE"]
+S41 -> COMB4 [cable: "6 mm² DC solar"]
+S42 -> COMB4 [cable: "6 mm² DC solar"]
+S43 -> COMB4 [cable: "6 mm² DC solar"]
+COMB4 -> SPD_DC4
+COMB4 -> SMI
+COMB4 -> DCSW4
+DCSW4 -> INV4 [cable: "10 mm² DC solar"]
+INV4 -> ACISO4
+ACISO4 -> RCBO4
+RCBO4 -> ACBUS [cable: "16 mm² Cu XLPE"]
+ACBUS -> F_AHU
+F_AHU -> AHU
+ACBUS -> F_LGT
+F_LGT -> BLDG
+ACBUS -> F_CHL
+F_CHL -> CHILLER

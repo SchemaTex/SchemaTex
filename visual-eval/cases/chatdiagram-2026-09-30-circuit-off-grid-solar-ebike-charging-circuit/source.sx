@@ -1,0 +1,31 @@
+circuit "Off-Grid Solar Ebike Charging System" netlist
+X1 pv_p 0 625W type=solar_cell label="PV 625 W · Vmp 34 V · Voc 41 V"
+W1 pv_p pv_a type=wire label="4 mm2 PV+"
+F1 pv_a pv_b 32A type=fuse label="MCB1 DC 32 A / 250 VDC · PV array"
+W2 pv_b pv_c type=wire label="4 mm2 PV+ to MPPT"
+U1 pv_c bat_p 0 0 type=ic pins="PV+:power,BAT+:output,PV-:return,BAT-:return" label="MPPT Charge Controller 30 A · 12-48 V auto"
+F2 bat_raw bat_p 40A type=fuse label="MCB2 DC 40 A · MPPT to battery"
+B1 0 n1 12V type=battery label="BATT1 12 V 25 Ah SLA"
+B2 n1 n2 12V type=battery label="BATT2 12 V 25 Ah SLA"
+B3 n2 bat_raw 12V type=battery label="BATT3 12 V 25 Ah SLA"
+P1 bat_p 0 type=voltmeter label="Battery voltmeter 12-60 V"
+U2 bat_p 0 vboost 0 type=dc_dc_converter label="DC-DC Boost 1800 W 40 A · 36 V to 48 V"
+W4 vboost vboost_b type=wire label="6 mm2 boost out"
+F3 vboost_b vmot_sw 40A type=fuse label="MCB3 DC 40 A · motor branch"
+W5 vmot_sw vmot_sw2 type=wire label="6 mm2 motor feed"
+K1b vmot_sw2 vmot type=relay_no label="K1 main contact 40 A"
+W6 vmot vmot_c type=wire label="6 mm2 to motor controller"
+U3 vmot_c 0 u v w type=generic_ic pins="B+:power,B-:return,U:output,V:output,W:output" label="BLDC Motor Controller 48 V 1000 W"
+M1 u v w type=motor pins="U:input,V:input,W:input" label="BLDC Hub Motor 700-1000 W"
+W7 bat_p bat_ctrl type=wire label="2.5 mm2 control feed"
+F4 bat_ctrl ctrl 2A type=fuse label="Control fuse 2 A"
+S1 ctrl ca type=push_nc label="S1 STOP (NC)"
+S2 ca cb type=push_no label="S2 START (NO)"
+K1a ca cb type=relay_no label="K1 hold contact"
+S3 cb cc type=emergency_stop label="S3 EMERGENCY STOP (NC, latch)"
+K1 cc 0 type=relay_coil label="K1 coil 36 V DC"
+group pv "PV source and isolation": X1 W1 F1 W2
+group charge "MPPT and 36 V battery bank": U1 F2 B1 B2 B3 P1
+group drive "Boost and BLDC drive": U2 W4 F3 W5 K1b W6 U3 M1
+group control "Start / Stop / E-Stop": W7 F4 S1 S2 K1a S3 K1
+flow pv -> charge -> drive -> control

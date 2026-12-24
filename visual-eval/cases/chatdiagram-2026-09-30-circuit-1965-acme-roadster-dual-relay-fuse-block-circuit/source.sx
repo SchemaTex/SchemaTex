@@ -1,0 +1,90 @@
+circuit "1965 Acme Roadster — Dual-Relay, 12-Way Fuse Block" netlist
+
+# ===== POWER SOURCES =====
+B1 BATT GND type=battery label="Battery 12V Group 42 (RD*)"
+V1 GEN_FLD GEN_BATT type=voltage_source label="Generator 311-903-021 (DG*)"
+VR1 GEN_BATT BATT GEN_FLD type=ic pins="GEN:input,BATT:output,FLD:field" label="Voltage Reg 111-903-081"
+
+# ===== STARTER / IGNITION SWITCH =====
+S1 BATT IGN_RUN IGN_START type=switch_spdt label="Ign Switch 113-905-849 (BK/RD*)"
+K1 IGN_START GND BATT ST_MTR NC_DUMMY type=relay_spdt label="Starter Solenoid 311-911-023"
+M1 ST_MTR GND type=motor label="Starter Motor 311-911-021"
+
+# ===== MAIN FEED + Acme Corp 12-WAY FUSE BLOCK =====
+F0 BATT MAIN_BUS type=fuse label="Main 30A (RD*)"
+
+# Row A (F1-F6) — always-hot from MAIN_BUS
+F1 MAIN_BUS F1_OUT type=fuse label="F1 — Low Beam 15A"
+F2 MAIN_BUS F2_OUT type=fuse label="F2 — High Beam 15A"
+F3 MAIN_BUS F3_OUT type=fuse label="F3 — Parking/Markers 10A"
+F4 MAIN_BUS F4_OUT type=fuse label="F4 — Horn 10A"
+F5 MAIN_BUS F5_OUT type=fuse label="F5 — Brake Lights 10A"
+F6 MAIN_BUS F6_OUT type=fuse label="F6 — Spare Always-Hot 10A"
+
+# Row B (F7-F12) — switched from IGN_RUN
+F7 IGN_RUN F7_OUT type=fuse label="F7 — Turn Signals 10A"
+F8 IGN_RUN F8_OUT type=fuse label="F8 — Wiper 15A"
+F9 IGN_RUN F9_OUT type=fuse label="F9 — Heater/Blower 10A"
+F10 IGN_RUN F10_OUT type=fuse label="F10 — Radio 5A"
+F11 IGN_RUN F11_OUT type=fuse label="F11 — Interior Light 5A"
+F12 IGN_RUN F12_OUT type=fuse label="F12 — Fuel Gauge 5A"
+
+# ===== HEADLIGHT CIRCUIT with Relay =====
+K2 F1_OUT DIM_SW_OUT F1_OUT LBEAM HBEAM type=relay_spdt label="Headlight Relay 111-941-581-A"
+S2 F1_OUT F1_OUT type=switch_spst label="Headlight Switch (pull) 111-941-511"
+S3 DIM_SW_TRIG DIM_SW_GND type=push_no label="Dimmer Foot Switch 111-941-561"
+W1 DIM_SW_OUT DIM_SW_TRIG type=wire
+L1 LBEAM GND type=lamp label="Low Beam Left 111-941-005 (WT*)"
+L2 LBEAM GND type=lamp label="Low Beam Right 111-941-006 (WT*)"
+L3 HBEAM GND type=lamp label="High Beam Left 111-941-007 (BL*)"
+L4 HBEAM GND type=lamp label="High Beam Right 111-941-008 (BL*)"
+L5 HBEAM GND type=lamp label="High Beam Indicator Dash (BL/WT*)"
+
+# ===== PARKING / TAIL / LICENSE =====
+L6 F3_OUT GND type=lamp label="Park Light Left 111-945-051 (GY*)"
+L7 F3_OUT GND type=lamp label="Park Light Right 111-945-052 (GY*)"
+L8 F5_OUT GND type=lamp label="Tail Light Left 111-945-271 (GY/RD*)"
+L9 F5_OUT GND type=lamp label="Tail Light Right 111-945-272 (GY/RD*)"
+L10 F5_OUT GND type=lamp label="License Plate 111-945-291 (GY*)"
+
+# ===== BRAKE LIGHTS =====
+S4 F5_OUT BRAKE type=switch_spst label="Brake Switch 111-945-515 (GN/RD*)"
+L11 BRAKE GND type=lamp label="Brake Light Left 111-945-275 (GN/WT*)"
+L12 BRAKE GND type=lamp label="Brake Light Right 111-945-276 (GN/WT*)"
+
+# ===== HORN CIRCUIT with Relay =====
+K3 F4_OUT HORN_OUT type=relay_coil label="Horn Relay 111-951-601 (BK*)"
+S5 F4_OUT HORN_OUT type=push_no label="Horn Button 111-951-605 (BK*)"
+HR1 HORN_OUT GND type=generic_ic label="Horn(s) 111-951-501"
+
+# ===== TURN SIGNALS + FLASHER =====
+U1 F7_OUT FLSH_OUT type=automotive_flasher_3pin label="Flasher Relay 111-953-227 (BL/WT*)"
+S6 FLSH_OUT TURN_LEFT type=switch_spst label="Turn Switch L 111-953-515 (GN/BLK*)"
+S7 FLSH_OUT TURN_RIGHT type=switch_spst label="Turn Switch R (GN/BLK*)"
+L13 TURN_LEFT GND type=lamp label="Turn Left Front 111-953-021"
+L14 TURN_LEFT GND type=lamp label="Turn Left Rear 111-945-015"
+L15 TURN_RIGHT GND type=lamp label="Turn Right Front 111-953-022"
+L16 TURN_RIGHT GND type=lamp label="Turn Right Rear 111-945-016"
+
+# ===== WIPER MOTOR =====
+M2 F8_OUT WIPER_LO type=motor label="Wiper Motor 111-955-071 (BK/YE*)"
+S8 F8_OUT WIPER_HI type=switch_spst label="Wiper Switch HI"
+S9 F8_OUT WIPER_LO type=switch_spst label="Wiper Switch LO"
+
+# ===== HEATER BLOWER =====
+M3 F9_OUT HEATER type=motor label="Heater Blower 111-101-015"
+
+# ===== RADIO =====
+R1 F10_OUT RADIO type=resistor label="Radio 111-035-901 (BK/GY*)"
+
+# ===== INTERIOR LIGHT + DOOR SWITCHES =====
+L17 F11_OUT INT_DOOR type=lamp label="Interior Light 111-947-011"
+S10 INT_DOOR GND type=push_no label="Driver Door Switch"
+S11 INT_DOOR GND type=push_no label="Passenger Door Switch"
+
+# ===== FUEL GAUGE + SENDER =====
+G1 F12_OUT FUEL_SIG type=generic_ic label="Fuel Gauge 111-919-051 (GN/YE*)"
+R2 FUEL_SIG GND type=potentiometer label="Fuel Sender 111-919-061 (GN*)"
+
+# ===== MAIN GROUND BUS =====
+W2 GND type=wire label="Ground Bus — Brown (BR*) to chassis"

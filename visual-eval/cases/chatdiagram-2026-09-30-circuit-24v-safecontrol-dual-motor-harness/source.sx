@@ -1,0 +1,17 @@
+circuit "24V DC Control Harness — SafeControl Controller + Dual Pressuriser Motors" netlist
+V1 pos 0 24Vdc type=dc_supply label="24V DC PSU 31.2A"
+F1 pos ctrl_pos 5A label="F1 5A controller feed"
+F2 pos m1_pos 20A label="F2 20A motor 1 feed"
+F3 pos m2_pos 20A label="F3 20A motor 2 feed"
+T1 ctrl_pos 0 type=terminal_block pins="1:power,2:return" label="2-pin power-in plug"
+U1 ctrl_pos 0 pwm type=plc pins="VCC:power,GND:return,PWM:output" label="AirGuard SafeControl Controller"
+T2 pwm spare_a spare_b type=terminal_block pins="C:output,A:bidirectional,B:bidirectional" label="3-pin outlet plug"
+T3 spare_a spare_b type=terminal_block pins="A:bidirectional,B:bidirectional" label="Pins A and B disconnected taped off"
+T4 pwm pwm1 pwm2 type=terminal_block pins="IN:input,OUT1:output,OUT2:output" label="Y-splitter harness yellow PWM"
+M1 m1_pos 0 pwm1 type=motor pins="A:power,B:return,C:input" label="Pressuriser Motor 1"
+M2 m2_pos 0 pwm2 type=motor pins="A:power,B:return,C:input" label="Pressuriser Motor 2"
+group supply "24V DC Supply": V1 F1 F2 F3
+group control "SafeControl Controller": U1 T1 T2 T3
+group splitter "Y-Splitter Harness": T4
+group motors "Pressuriser Motors": M1 M2
+flow supply -> control -> splitter -> motors

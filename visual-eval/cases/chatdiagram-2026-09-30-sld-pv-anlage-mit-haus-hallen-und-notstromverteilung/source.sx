@@ -1,0 +1,48 @@
+sld "PV-Anlage Haus und Halle — 2x AC-gekoppelt, 3x Energius MP2, 45 kWh Batterie"
+UTIL = utility [voltage: "230/400V", label: "Netzanschluss VNB"]
+KWHM = watthour_meter [label: "Zweirichtungszaehler"]
+ISO = breaker [rating: "63A 6kA", label: "SLS / Hauptschalter"]
+MAIN = bus [voltage: "230/400V", label: "Hauptverteilung"]
+PV1 = solar [rating: "25 kWp", label: "PV-Feld Halle"]
+INV1 = load [rating: "25 kW", label: "Wechselrichter 1 - Halle 25 kWp, AC-gekoppelt"]
+MCB1 = breaker [rating: "40A C-Kurve", label: "LS WR1 Halle"]
+PV2 = solar [rating: "4 kWp", label: "PV-Feld Haus"]
+INV2 = load [rating: "4 kW", label: "Wechselrichter 2 - Haus 4 kWp, AC-gekoppelt"]
+MCB2 = breaker [rating: "20A C-Kurve", label: "LS WR2 Haus"]
+MCB3 = breaker [rating: "63A C-Kurve", label: "LS AC-Einspeisung MP2"]
+VIC = load [rating: "3x 48/5000", label: "3x Energius PowerUnit-II 48/5000 - Notstrom"]
+MCB6 = breaker [rating: "63A C-Kurve", label: "LS Hauslasten ohne Notstrom"]
+MAINH = consumer_unit [label: "Hauslasten ohne Notstrom - Wallbox / Sauna / Heizstab"]
+ESS = bus [voltage: "230/400V", label: "Notstromverteilung AC-out"]
+MCB4 = breaker [rating: "16A B-Kurve", label: "LS Notstrom Licht / Steckdosen"]
+MCB5 = breaker [rating: "20A C-Kurve", label: "LS Notstrom Heizung / IT"]
+E1 = load [label: "Licht und Steckdosen Haus"]
+E2 = load [label: "Heizung / Waermepumpe und IT"]
+BAT = load [rating: "45 kWh 48V LFP", label: "Hausbatterie 45 kWh"]
+SHUNT = demand_meter [label: "BatterieMonitor / BMS-Strommessung"]
+BFUSE = fuse [rating: "250A DC", label: "Batterie-Sicherung Class T"]
+DCSW = switch_load [rating: "1 kV DC 250A", label: "DC-Trennschalter"]
+DCBUS = bus [voltage: "48V DC", label: "DC-Sammelschiene 48V"]
+UTIL -> KWHM
+KWHM -> ISO
+ISO -> MAIN
+PV1 -> INV1 [cable: "PV-Leitung 6 mm² DC"]
+INV1 -> MCB1 [cable: "5x25 mm² Cu", cable_length_m: 80]
+MCB1 -> MAIN
+PV2 -> INV2 [cable: "PV-Leitung 6 mm² DC"]
+INV2 -> MCB2 [cable: "5x4 mm² Cu", cable_length_m: 15]
+MCB2 -> MAIN
+MAIN -> MCB3 [cable: "5x10 mm² Cu"]
+MCB3 -> VIC
+MAIN -> MCB6
+MCB6 -> MAINH [cable: "5x10 mm² Cu"]
+BAT -> SHUNT [cable: "DC 70 mm²"]
+SHUNT -> BFUSE [cable: "DC 70 mm²"]
+BFUSE -> DCSW [cable: "DC 70 mm²"]
+DCSW -> DCBUS [cable: "DC 70 mm²"]
+DCBUS -> VIC [cable: "DC 50 mm²", cable_length_m: 3]
+VIC -> ESS
+ESS -> MCB4
+MCB4 -> E1 [cable: "3x2,5 mm² Cu"]
+ESS -> MCB5
+MCB5 -> E2 [cable: "5x4 mm² Cu"]

@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-genogram-three-generation-family-genogram-1",
+  "type": "genogram",
+  "title": "ChatDiagram 2026-09-30 — Three-generation family genogram (1)",
+  "goal": "Evaluate the rendered genogram of Marcus Morgan’s Parker and Morgan family relationships, foster household, and external connections. This case guards the regression where Schematex 1.1.x renders this genogram in seconds (up to ~10 s) instead of milliseconds, causing the page to freeze.",
+  "split": "holdout",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared person and relationship is visibly present, including the Parker and Morgan grandparents, Thomas, Anna Mae, Marcus, the Parker relatives, the Hayes foster household, Nora, Kevin, Darren, and the external contacts Dan, Carol, Beth, Jason, and Bradley."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The genogram notation visibly distinguishes family and foster-household structures from external relationships, and preserves the declared relationship meanings such as Marcus’s out-of-wedlock birth, foster links, abuse, neglect, conflict, love, closeness, and never-met connection to Thomas."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Marcus is visibly identifiable as the index person, while deceased people, external contacts, and the childhood-trauma and anger-dysregulation condition markers are represented consistently with the declared content."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Names, relationship labels, directional markers, condition annotations, and long notes remain legible without excessive overlap or clipping at a useful viewing scale."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: genogram-timeout. In the replay 1.0.14 rendered this source in 8 ms; 1.1.1 rendered after 7829 ms. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

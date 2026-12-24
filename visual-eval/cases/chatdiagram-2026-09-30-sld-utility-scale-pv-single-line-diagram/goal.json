@@ -1,0 +1,36 @@
+{
+  "id": "chatdiagram-2026-09-30-sld-utility-scale-pv-single-line-diagram",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "ChatDiagram 2026-09-30 — Utility-scale PV single-line diagram",
+  "goal": "Evaluate the rendered single-line diagram for a 100 kWp utility-scale PV system exporting at 400 V/11 kV, including its grid interface, metering, protection, transformer, auxiliary supply, four inverter branches and twelve PV strings. This case guards the regression where Schematex 1.1.x fails with \"No obstacle-free orthogonal route\" even though Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly represented, including the GRID-to-POCBUS export path, revenue metering CT/VT and POCCB, MVBUS protection and transformer branches, AUXT/AUXBUS auxiliaries, XFMR/TRF_FDR/ACBUS, all four COMB-to-inverter branches with their SPDs, isolators, RCBOs and shared ACBUS, all twelve strings S11–S43, SMI connections, and the AHU, lighting and chiller feeders."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The power and protection topology is visually correct and traceable: the 11 kV path runs through POCCB, EXPORTM, MVBUS, VCB, MVCT and XFMR; each DC branch runs from its three named strings through COMB1–COMB4, DCSW1–DCSW4 and INV1–INV4; and each AC branch continues through its AC isolator and RCBO to ACBUS without false junctions."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Electrical notation is professionally readable, with busbars clearly distinguished from equipment, protection and metering devices visibly attached to the intended buses or feeders, and cable labels such as 11kV XLPE 3c 70 mm², 4 × 240 mm² Cu XLPE, 10 mm² DC solar and 16 mm² Cu XLPE placed on the corresponding connections."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Long labels and repeated branches remain legible at a useful viewing scale, including the MVBUS protection labels, inverter and combiner identifiers, twelve string labels, revenue-metering annotations, and the AHU, lighting & small power, and chiller feeder labels, without excessive overlap or clipped text."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: sld-route. In the replay 1.0.14 rendered this source in 12 ms; 1.1.1 failed after 408 ms with: No obstacle-free orthogonal route from (1042.7998000000002, 108) to (1042.7998000000002, 136); blocked ports: [{\"left\":914.5598000000001,\"ri. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

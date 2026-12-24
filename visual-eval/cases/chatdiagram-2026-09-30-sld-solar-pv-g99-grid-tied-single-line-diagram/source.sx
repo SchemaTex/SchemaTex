@@ -1,0 +1,23 @@
+sld "Solar PV 4.86 kWp - G99 Grid-Tied Single Line Diagram"
+PV = solar [label: "PV Array 4.86 kWp DC - 9 off Acme Neostar 3P+ 540 W"]
+ISO = switch_load [label: "DC Isolator 1000V 32A"]
+INV = load [label: "AcmeSolar SE5000H Inverter 5.0 kW AC"]
+REL = relay [label: "G99 Protection and Anti-Islanding"]
+ACI = breaker [label: "AC Isolator 32A"]
+MCB = breaker [label: "MCB Solar Generation 20A"]
+CU = consumer_unit [label: "Consumer Unit 230V"]
+UTIL = utility [label: "DNO Supply 230V 100A"]
+MTR = watthour_meter [label: "AcmeCo ECA2.NZ Bi-Directional Export Meter"]
+MSW = breaker [label: "Main Switch 100A"]
+RCD = ground_fault [label: "Main RCD 80A 30mA Type A"]
+PV -> ISO [cable: "6 mm² DC PV1-F"]
+ISO -> INV [cable: "6 mm² DC PV1-F"]
+INV -> REL
+REL -> ACI
+ACI -> MCB [cable: "4 mm² Cu XLPE"]
+MCB -> CU [cable: "4 mm² Cu XLPE"]
+UTIL -> MTR
+MTR -> MSW [cable: "25 mm² Cu XLPE"]
+MSW -> RCD
+RCD -> CU
+CU -> MTR

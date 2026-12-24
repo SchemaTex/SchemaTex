@@ -1,0 +1,92 @@
+sld "Transmission Interconnection — Subsystem A, Substation A, Transmission Line, Substation B, Subsystem B, with Adjacent Distribution Network and Distributed Solar PV / Wind Generation" [standard: abnt]
+
+SUBSYS_A = utility [label: "Subsystem A"]
+CB_A_SYS = breaker [label: "CB — Subsystem A infeed"]
+BUS_A = bus [label: "Transmission busbar — Substation A"]
+CB_A_TR = breaker [label: "CB — transformer bay, Substation A"]
+TR_A = transformer_yd [label: "Transformer — transmission / distribution"]
+CB_A_LN = breaker [label: "CB — line bay, Substation A"]
+SW_A_LN = switch_load [label: "Line disconnector — Substation A"]
+SW_B_LN = switch_load [label: "Line disconnector — Substation B"]
+CB_B_LN = breaker [label: "CB — line bay, Substation B"]
+BUS_B = bus [label: "Transmission busbar — Substation B"]
+CB_B_TR = breaker [label: "CB — transformer bay, Substation B"]
+TR_B = transformer_yd [label: "Transformer — transmission / distribution"]
+CB_B_SYS = breaker [label: "CB — Subsystem B infeed"]
+SUBSYS_B = utility [label: "Subsystem B"]
+
+BUS_D_A = bus [label: "Distribution busbar — A"]
+BUS_D_B = bus [label: "Distribution busbar — B"]
+TIE_D = bus_tie [label: "Distribution tie breaker — adjacent distribution network"]
+
+PV_A1 = solar [label: "Solar PV plant A1"]
+PV_A2 = solar [label: "Solar PV plant A2"]
+CB_PV_A1 = breaker [label: "CB — PV A1"]
+CB_PV_A2 = breaker [label: "CB — PV A2"]
+WT_A1 = wind [label: "Wind farm A1"]
+WT_A2 = wind [label: "Wind farm A2"]
+CB_WT_A1 = breaker [label: "CB — wind A1"]
+CB_WT_A2 = breaker [label: "CB — wind A2"]
+LD_A1 = load [label: "Electrical load A1"]
+LD_A2 = load [label: "Electrical load A2"]
+CB_LD_A1 = breaker [label: "CB — load A1"]
+CB_LD_A2 = breaker [label: "CB — load A2"]
+
+PV_B1 = solar [label: "Solar PV plant B1"]
+PV_B2 = solar [label: "Solar PV plant B2"]
+CB_PV_B1 = breaker [label: "CB — PV B1"]
+CB_PV_B2 = breaker [label: "CB — PV B2"]
+WT_B1 = wind [label: "Wind farm B1"]
+WT_B2 = wind [label: "Wind farm B2"]
+CB_WT_B1 = breaker [label: "CB — wind B1"]
+CB_WT_B2 = breaker [label: "CB — wind B2"]
+LD_B1 = load [label: "Electrical load B1"]
+LD_B2 = load [label: "Electrical load B2"]
+CB_LD_B1 = breaker [label: "CB — load B1"]
+CB_LD_B2 = breaker [label: "CB — load B2"]
+
+SUBSYS_A -> CB_A_SYS
+CB_A_SYS -> BUS_A
+BUS_A -> CB_A_LN
+CB_A_LN -> SW_A_LN
+SW_A_LN -> SW_B_LN [label: "HV transmission line — active power flow direction depends on net load of each subsystem"]
+SW_B_LN -> CB_B_LN
+CB_B_LN -> BUS_B
+BUS_B -> CB_B_SYS
+CB_B_SYS -> SUBSYS_B
+
+BUS_D_A -> TR_A [label: "Active power flow — reverses from import to export as distributed generation grows"]
+TR_A -> CB_A_TR
+CB_A_TR -> BUS_A
+BUS_D_B -> TR_B [label: "Active power flow — reverses from import to export as distributed generation grows"]
+TR_B -> CB_B_TR
+CB_B_TR -> BUS_B
+
+PV_A1 -> CB_PV_A1
+CB_PV_A1 -> BUS_D_A
+PV_A2 -> CB_PV_A2
+CB_PV_A2 -> BUS_D_A
+WT_A1 -> CB_WT_A1
+CB_WT_A1 -> BUS_D_A
+WT_A2 -> CB_WT_A2
+CB_WT_A2 -> BUS_D_A
+BUS_D_A -> CB_LD_A1
+CB_LD_A1 -> LD_A1
+BUS_D_A -> CB_LD_A2
+CB_LD_A2 -> LD_A2
+
+PV_B1 -> CB_PV_B1
+CB_PV_B1 -> BUS_D_B
+PV_B2 -> CB_PV_B2
+CB_PV_B2 -> BUS_D_B
+WT_B1 -> CB_WT_B1
+CB_WT_B1 -> BUS_D_B
+WT_B2 -> CB_WT_B2
+CB_WT_B2 -> BUS_D_B
+BUS_D_B -> CB_LD_B1
+CB_LD_B1 -> LD_B1
+BUS_D_B -> CB_LD_B2
+CB_LD_B2 -> LD_B2
+
+BUS_D_A -> TIE_D
+TIE_D -> BUS_D_B

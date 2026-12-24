@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-circuit-npn-common-emitter-amplifier",
+  "type": "circuit",
+  "title": "ChatDiagram 2026-09-30 — NPN common-emitter amplifier",
+  "goal": "Evaluate the rendered NPN common-emitter amplifier: input coupling, divider bias, transistor, collector and emitter networks, output coupling into the load, and the supply. This textbook netlist is a ChatDiagram tool-page sample: 29 of the 30 circuit drawings that rendered in 1.0.14 but fail in 1.1.x (production sample, 2026-09-07 to 09-30) are this exact source. 1.1.x fails with \"No obstacle-free orthogonal route\".",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared component—V1, Cin, R1, R2, Q1, Rc, Re, Ce, Cout, Rload, and Vcc—and every declared net connection is visibly present in the rendered circuit."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The input path from V1 through Cin to Q1 base, the bias network from Vcc through R1 and R2 to ground, the collector path through Rc, and the emitter path through Re and Ce to ground are visually traceable without false junctions."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Q1 is visibly identified as a 2N3904 NPN transistor, and the collector, base, emitter, Vcc, ground, and output connections use recognizable circuit notation."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Component labels and values, including 10mVac, 10u, 47k, 10k, 4.7k, 1k, 100u, and 12V, remain legible at a useful viewing scale."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: circuit-route. In the replay 1.0.14 rendered this source in 6 ms; 1.1.1 failed after 107 ms with: No obstacle-free orthogonal route from (176, 90) to (176, 64); blocked ports: [{\"left\":173,\"right\":231,\"top\":39,\"bottom\":89}]. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}
