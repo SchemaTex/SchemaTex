@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="lt-sld" role="img" aria-labelledby="lt-sld-title lt-sld-desc" width="506" height="827" viewBox="0 0 506 827"><title>Commercial PV Interconnection</title>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="lt-sld" role="img" aria-labelledby="lt-sld-title lt-sld-desc" width="521" height="667" viewBox="0 0 521 667"><title>Commercial PV Interconnection</title>
 <desc>Single-line diagram with 11 nodes and 10 connections</desc>
 <style>.lt-sld { font-family: "Inter", "Helvetica Neue", sans-serif; }
 .lt-sld-stroke { stroke: #222222; stroke-width: 1.4; fill: none; }
@@ -28,32 +28,33 @@
 .lt-sld-unknown-mark { font-size: 16px; font-weight: 700; fill: #1d4e89; dominant-baseline: middle; }
 .lt-sld-unknown-type { font-size: 9px; font-family: monospace; fill: #555555; }</style>
 <text x="20" y="22" class="lt-sld-title" data-sld-role="title">Commercial PV Interconnection</text>
-<g transform="translate(0, 12)"><path d="M 50 74 L 50 114 L 207.43040000000002 114 L 207.43040000000002 128" class="lt-sld-wire-clearance"/>
-<path d="M 50 74 L 50 114 L 207.43040000000002 114 L 207.43040000000002 128" data-from="PV_A" data-to="CMB" class="lt-sld-wire"/>
-<text x="57" y="102" class="lt-sld-cable">PV1-F 2×70 mm²</text>
-<path d="M 207.43040000000002 74 L 207.43040000000002 114 L 207.43040000000002 114 L 207.43040000000002 128" class="lt-sld-wire-clearance"/>
-<path d="M 207.43040000000002 74 L 207.43040000000002 114 L 207.43040000000002 114 L 207.43040000000002 128" data-from="PV_B" data-to="CMB" class="lt-sld-wire"/>
-<text x="214.43040000000002" y="102" class="lt-sld-cable">PV1-F 2×70 mm²</text>
-<path d="M 364.86080000000004 74 L 364.86080000000004 114 L 207.43040000000002 114 L 207.43040000000002 128" class="lt-sld-wire-clearance"/>
-<path d="M 364.86080000000004 74 L 364.86080000000004 114 L 207.43040000000002 114 L 207.43040000000002 128" data-from="PV_C" data-to="CMB" class="lt-sld-wire"/>
-<text x="371.86080000000004" y="102" class="lt-sld-cable">PV1-F 2×35 mm²</text>
-<path d="M 207.43040000000002 168 L 207.43040000000002 222" class="lt-sld-wire-clearance"/>
-<path d="M 207.43040000000002 168 L 207.43040000000002 222" data-from="CMB" data-to="DISC_DC" class="lt-sld-wire"/>
-<text x="214.43040000000002" y="205.8" class="lt-sld-cable">2×240 mm² DC</text>
-<path d="M 207.43040000000002 258 L 207.43040000000002 320" class="lt-sld-wire-clearance"/>
-<path d="M 207.43040000000002 258 L 207.43040000000002 320" data-from="DISC_DC" data-to="INV" class="lt-sld-wire"/>
-<path d="M 207.43040000000002 344 L 207.43040000000002 406" class="lt-sld-wire-clearance"/>
-<path d="M 207.43040000000002 344 L 207.43040000000002 406" data-from="INV" data-to="CB_AC" class="lt-sld-wire"/>
-<text x="214.43040000000002" y="387.4" class="lt-sld-cable">4×240 mm² Cu</text>
-<path d="M 207.43040000000002 442 L 207.43040000000002 502" class="lt-sld-wire-clearance"/>
-<path d="M 207.43040000000002 442 L 207.43040000000002 502" data-from="CB_AC" data-to="MTR" class="lt-sld-wire"/>
-<path d="M 207.43040000000002 530 L 207.43040000000002 608" class="lt-sld-wire-clearance"/>
-<path d="M 207.43040000000002 530 L 207.43040000000002 608" data-from="MTR" data-to="MSB" class="lt-sld-wire"/>
-<path d="M 405.15720000000005 534 L 405.15720000000005 546 L 255.43040000000002 546 L 255.43040000000002 608" class="lt-sld-wire-clearance"/>
-<path d="M 405.15720000000005 534 L 405.15720000000005 546 L 255.43040000000002 546 L 255.43040000000002 608" data-from="UTIL" data-to="MSB" class="lt-sld-wire"/>
-<path d="M 207.43040000000002 608 L 207.43040000000002 724" class="lt-sld-wire-clearance"/>
-<path d="M 207.43040000000002 608 L 207.43040000000002 724" data-from="MSB" data-to="LOAD" class="lt-sld-wire"/>
-<circle cx="207.43040000000002" cy="114" r="2" class="lt-sld-dot"/>
+<g transform="translate(0, 12)"><path d="M 50 74 L 50 116 L 216 116 L 216 130" class="lt-sld-wire-clearance"/>
+<path d="M 50 74 L 50 116 L 216 116 L 216 130" data-from="PV_A" data-to="CMB" class="lt-sld-wire"/>
+<text x="57" y="98" class="lt-sld-cable">PV1-F 2×70 mm²</text>
+<path d="M 220 74 L 220 116 L 216 116 L 216 130" class="lt-sld-wire-clearance"/>
+<path d="M 220 74 L 220 116 L 216 116 L 216 130" data-from="PV_B" data-to="CMB" class="lt-sld-wire"/>
+<text x="227" y="98" class="lt-sld-cable">PV1-F 2×70 mm²</text>
+<path d="M 389 74 L 389 116 L 216 116 L 216 130" class="lt-sld-wire-clearance"/>
+<path d="M 389 74 L 389 116 L 216 116 L 216 130" data-from="PV_C" data-to="CMB" class="lt-sld-wire"/>
+<text x="396" y="98" class="lt-sld-cable">PV1-F 2×35 mm²</text>
+<path d="M 216 170 L 216 208" class="lt-sld-wire-clearance"/>
+<path d="M 216 170 L 216 208" data-from="CMB" data-to="DISC_DC" class="lt-sld-wire"/>
+<text x="223" y="192" class="lt-sld-cable">2×240 mm² DC</text>
+<path d="M 216 244 L 216 282" class="lt-sld-wire-clearance"/>
+<path d="M 216 244 L 216 282" data-from="DISC_DC" data-to="INV" class="lt-sld-wire"/>
+<path d="M 216 306 L 216 348" class="lt-sld-wire-clearance"/>
+<path d="M 216 306 L 216 348" data-from="INV" data-to="CB_AC" class="lt-sld-wire"/>
+<text x="223" y="330" class="lt-sld-cable">4×240 mm² Cu</text>
+<path d="M 216 384 L 216 432" class="lt-sld-wire-clearance"/>
+<path d="M 216 384 L 216 432" data-from="CB_AC" data-to="MTR" class="lt-sld-wire"/>
+<path d="M 216 460 L 216 512" class="lt-sld-wire-clearance"/>
+<path d="M 216 460 L 216 512" data-from="MTR" data-to="MSB" class="lt-sld-wire"/>
+<path d="M 411 464 L 411 512" class="lt-sld-wire-clearance"/>
+<path d="M 411 464 L 411 512" data-from="UTIL" data-to="MSB" class="lt-sld-wire"/>
+<path d="M 312 512 L 312 564" class="lt-sld-wire-clearance"/>
+<path d="M 312 512 L 312 564" data-from="MSB" data-to="LOAD" class="lt-sld-wire"/>
+<circle cx="216" cy="116" r="2" class="lt-sld-dot"/>
+<circle cx="220" cy="116" r="2" class="lt-sld-dot"/>
 <g transform="translate(50, 56)" data-type="solar" data-id="PV_A"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
@@ -70,7 +71,7 @@
 <path d="M -11.44 -7.28 L -12.168 -10.244 L -14.404 -8.008 Z M -7.8 -9.36 L -8.528 -12.324 L -10.764 -10.088 Z" class="lt-sld-dot"/></g></g>
 <text x="82" y="53" class="lt-sld-id-side">PV Array A</text>
 <text x="82" y="67" class="lt-sld-rating-side">100 kWdc</text>
-<g transform="translate(207.43040000000002, 56)" data-type="solar" data-id="PV_B"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<g transform="translate(220, 56)" data-type="solar" data-id="PV_B"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -84,9 +85,9 @@
 <path d="M -9.88 0 L 9.88 0 M -3.2916 -6.24 L -3.2916 6.24 M 3.2916 -6.24 L 3.2916 6.24" class="lt-sld-stroke lt-sld-ansi-grid"/>
 <path d="M -17.16 -13 L -12.48 -8.32 M -13.52 -15.08 L -8.84 -10.4" stroke-linecap="round" class="lt-sld-stroke lt-sld-ansi-fine"/>
 <path d="M -11.44 -7.28 L -12.168 -10.244 L -14.404 -8.008 Z M -7.8 -9.36 L -8.528 -12.324 L -10.764 -10.088 Z" class="lt-sld-dot"/></g></g>
-<text x="239.43040000000002" y="53" class="lt-sld-id-side">PV Array B</text>
-<text x="239.43040000000002" y="67" class="lt-sld-rating-side">100 kWdc</text>
-<g transform="translate(364.86080000000004, 56)" data-type="solar" data-id="PV_C"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<text x="252" y="53" class="lt-sld-id-side">PV Array B</text>
+<text x="252" y="67" class="lt-sld-rating-side">100 kWdc</text>
+<g transform="translate(389, 56)" data-type="solar" data-id="PV_C"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -100,9 +101,9 @@
 <path d="M -9.88 0 L 9.88 0 M -3.2916 -6.24 L -3.2916 6.24 M 3.2916 -6.24 L 3.2916 6.24" class="lt-sld-stroke lt-sld-ansi-grid"/>
 <path d="M -17.16 -13 L -12.48 -8.32 M -13.52 -15.08 L -8.84 -10.4" stroke-linecap="round" class="lt-sld-stroke lt-sld-ansi-fine"/>
 <path d="M -11.44 -7.28 L -12.168 -10.244 L -14.404 -8.008 Z M -7.8 -9.36 L -8.528 -12.324 L -10.764 -10.088 Z" class="lt-sld-dot"/></g></g>
-<text x="396.86080000000004" y="53" class="lt-sld-id-side">PV Array C</text>
-<text x="396.86080000000004" y="67" class="lt-sld-rating-side">50 kWdc</text>
-<g transform="translate(207.43040000000002, 148)" data-type="hub" data-id="CMB"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<text x="421" y="53" class="lt-sld-id-side">PV Array C</text>
+<text x="421" y="67" class="lt-sld-rating-side">50 kWdc</text>
+<g transform="translate(216, 150)" data-type="hub" data-id="CMB"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -114,8 +115,8 @@
 <line x1="0" y1="16" x2="0" y2="20" class="lt-sld-stroke"/>
 <rect x="-30" y="-16" width="60" height="32" class="lt-sld-fill"/>
 <text x="0" y="4" font-size="11" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="700" text-anchor="middle" class="lt-sld-symbol-text lt-sld-wdg">DC Combiner</text></g></g></g>
-<text x="273.4304" y="145" class="lt-sld-rating-side">600 Vdc</text>
-<g transform="translate(207.43040000000002, 240)" data-type="switch_load" data-id="DISC_DC"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<text x="282" y="147" class="lt-sld-rating-side">600 Vdc</text>
+<g transform="translate(216, 226)" data-type="switch_load" data-id="DISC_DC"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -131,9 +132,9 @@
 <circle cx="0" cy="-12.35" r="1.82" class="lt-sld-dot"/>
 <rect x="-2.925" y="-16.25" width="5.85" height="7.8" class="lt-sld-fill lt-sld-ansi-fine"/>
 <circle cx="0" cy="-12.35" r="1.82" class="lt-sld-dot"/></g></g>
-<text x="239.43040000000002" y="237" class="lt-sld-id-side">DC Isolator</text>
-<text x="239.43040000000002" y="251" class="lt-sld-rating-side">600 Vdc / 500 A</text>
-<g transform="translate(207.43040000000002, 332)" data-type="load" data-id="INV"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<text x="248" y="223" class="lt-sld-id-side">DC Isolator</text>
+<text x="248" y="237" class="lt-sld-rating-side">600 Vdc / 500 A</text>
+<g transform="translate(216, 294)" data-type="load" data-id="INV"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -144,9 +145,9 @@
 <line x1="0" y1="-12" x2="0" y2="-10.4" class="lt-sld-stroke"/>
 <line x1="0" y1="10.4" x2="0" y2="12" class="lt-sld-stroke"/>
 <path d="M -11.2 -10.4 L 11.2 -10.4 L 0 10.4 Z" stroke-linejoin="miter" class="lt-sld-fill"/></g></g>
-<text x="241.43040000000002" y="329" class="lt-sld-id-side">Grid-tie Inverter</text>
-<text x="241.43040000000002" y="343" class="lt-sld-rating-side">200 kWac</text>
-<g transform="translate(207.43040000000002, 424)" data-type="breaker" data-id="CB_AC"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<text x="250" y="291" class="lt-sld-id-side">Grid-tie Inverter</text>
+<text x="250" y="305" class="lt-sld-rating-side">200 kWac</text>
+<g transform="translate(216, 366)" data-type="breaker" data-id="CB_AC"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -160,9 +161,9 @@
 <circle cx="0" cy="14.25" r="2.1" class="lt-sld-dot"/>
 <circle cx="0" cy="-14.25" r="2.1" class="lt-sld-dot"/>
 <path d="M 8.25 -8.25 A 4.5 4.5 0 0 0 6 -13.125" stroke-linecap="round" class="lt-sld-stroke lt-sld-ansi-hook"/></g></g>
-<text x="239.43040000000002" y="421" class="lt-sld-id-side">AC Breaker</text>
-<text x="239.43040000000002" y="435" class="lt-sld-rating-side">400 A</text>
-<g transform="translate(207.43040000000002, 516)" data-type="watthour_meter" data-id="MTR"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<text x="248" y="363" class="lt-sld-id-side">AC Breaker</text>
+<text x="248" y="377" class="lt-sld-rating-side">400 A</text>
+<g transform="translate(216, 446)" data-type="watthour_meter" data-id="MTR"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -174,11 +175,11 @@
 <line x1="0" y1="13" x2="0" y2="14" class="lt-sld-stroke"/>
 <circle cx="0" cy="0" r="13" class="lt-sld-fill"/>
 <text x="0" y="4" font-size="9" font-weight="600" text-anchor="middle" class="lt-sld-symbol-text lt-sld-wdg">Wh</text></g></g></g>
-<text x="235.43040000000002" y="513" class="lt-sld-id-side">Production Meter</text>
-<line x1="159.43040000000002" y1="608" x2="255.43040000000002" y2="608" class="lt-sld-bus" data-id="MSB"/>
-<text x="52.75120000000001" y="605" class="lt-sld-id-side">Main Switchboard</text>
-<text x="52.75120000000001" y="619" class="lt-sld-id-side">400 V</text>
-<g transform="translate(405.15720000000005, 516)" data-type="utility" data-id="UTIL"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<text x="244" y="443" class="lt-sld-id-side">Production Meter</text>
+<line x1="180" y1="512" x2="447" y2="512" class="lt-sld-bus" data-id="MSB"/>
+<text x="73.32079999999999" y="509" class="lt-sld-id-side">Main Switchboard</text>
+<text x="73.32079999999999" y="523" class="lt-sld-id-side">400 V</text>
+<g transform="translate(411, 446)" data-type="utility" data-id="UTIL"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -190,9 +191,9 @@
 <line x1="0" y1="17" x2="0" y2="18" class="lt-sld-stroke"/>
 <circle cx="0" cy="0" r="17" class="lt-sld-fill"/>
 <path d="M -9 0 Q -4.5 -9 0 0 T 9 0" stroke-linecap="round" class="lt-sld-stroke lt-sld-ansi-fine"/></g></g></g>
-<text x="437.1572000000001" y="513" class="lt-sld-id-side">Utility</text>
-<text x="437.1572000000001" y="527" class="lt-sld-rating-side">400 V</text>
-<g transform="translate(207.43040000000002, 736)" data-type="load" data-id="LOAD"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
+<text x="443" y="443" class="lt-sld-id-side">Utility</text>
+<text x="443" y="457" class="lt-sld-rating-side">400 V</text>
+<g transform="translate(312, 576)" data-type="load" data-id="LOAD"><g class="lt-sld-ansi"><style>.lt-sld-ansi .lt-sld-stroke, .lt-sld-ansi .lt-sld-fill { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-stroke-thick { stroke-width: 1.8; }
 .lt-sld-ansi .lt-sld-ansi-fine { stroke-width: 1.4; }
 .lt-sld-ansi .lt-sld-ansi-core { stroke-width: 1.4; }
@@ -203,5 +204,5 @@
 <line x1="0" y1="-12" x2="0" y2="-10.4" class="lt-sld-stroke"/>
 <line x1="0" y1="10.4" x2="0" y2="12" class="lt-sld-stroke"/>
 <path d="M -11.2 -10.4 L 11.2 -10.4 L 0 10.4 Z" stroke-linejoin="miter" class="lt-sld-fill"/></g></g>
-<text x="167.0868" y="764" class="lt-sld-id-side">Building Loads</text>
-<text x="191.4104" y="778" class="lt-sld-rating-side">Facility</text></g></svg>
+<text x="312" y="604" class="lt-sld-id">Building Loads</text>
+<text x="312" y="618" class="lt-sld-rating">Facility</text></g></svg>
