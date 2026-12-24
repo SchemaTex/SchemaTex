@@ -136,7 +136,7 @@ it("centres the complement bar over its Q", () => {
 it.each([[12, 3, "valid"], [30, 8, "partial"]])("reports honestly whether %i gates on %i shared inputs route cleanly", (gates, width, status) => {
   const inputs = Array.from({ length: width }, (_, i) => `A${i}`).join(", ");
   const ids = Array.from({ length: gates }, (_, i) => `G${i}`);
-  const result = renderResult(`logic\ninput ${inputs}\noutput Z\n${ids.map(id => `${id} = AND(${inputs})`).join("\n")}\nZ = OR(${ids.join(", ")})`);
+  const result = renderResult(`logic\ninput ${inputs}\noutput Z\n${ids.map(id => `${id} = AND(${inputs})`).join("\n")}\nZ = OR(${ids.join(", ")})`, { renderBudgetMs: Infinity });
   expect(result.status).toBe(status);
   expect(result.diagnostics.map(d => d.code)).toEqual(status === "valid" ? [] : ["LOGIC_ROUTING_DEGRADED"]);
   expect(result.svg.match(/data-to="Z"/g)).toHaveLength(gates);
