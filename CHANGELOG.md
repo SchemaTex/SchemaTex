@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.0] — 2026-12-24
+
+### Added
+
+- **Single-Line Diagram (SLD) general topology layout**: Handles multi-bus
+  distribution, ring mains, bus couplers, solar PV/BESS hybrid systems, and
+  arbitrary declaration orders without throwing or crossing unrelated devices.
+- **P&ID obstacle-aware routing & dark theme**: Routes process pipes, taps, and
+  instrument signals around equipment bounding boxes via the shared orthogonal
+  router, wraps wide linear trains into balanced multi-row sheets, and applies
+  full dark/light theme tokens across vessels, piping, and annotations.
+- **Genogram compact family layout**: Packs wide multi-generation and blended
+  families into balanced aspect ratios (< 3.0) with zero symbol/label overlaps
+  while respecting pinned relationships and arbitrary person declaration orders.
+- **Block Diagram row folding & obstacle routing**: Folds long serial pipelines
+  into left-to-right banded rows joined by labelled channels, routes wires on an
+  obstacle-aware orthogonal grid with dedicated feedback lanes and pickoff dots,
+  and surfaces unconnected declared blocks/signals in a tray with explicit
+  `blockdiagram/unconnected-element` warnings instead of silently dropping them.
+- **Ladder Diagram IEC 61131-3 layout & typography**: Dynamically sizes contacts,
+  coils, comparators, and function blocks (`TON`, `TOFF`, `TP`, `CTU`, `ADD`,
+  `SUB`, `MUL`, `MOV`) from measured text including CJK glyphs, renders IEC
+  power pins (`IN`/`Q`, `CU`/`Q`, `EN`/`ENO`) and wrapped math expressions inside
+  block borders, right-aligns terminal coils/blocks against the right power rail,
+  wraps rung comments in dedicated shaded bands, and adds dark-theme canvas
+  support.
+- **Expanded visual-eval & invariant coverage**: Added 20 diverse synthetic
+  visual-eval cases (4 each across `sld`, `pid`, `genogram`, `blockdiagram`, and
+  `ladder`) alongside layout, collision, and randomized-topology test suites.
+
+### Fixed
+
+- **SLD cyclic & multi-bus crashes**: Eliminated layout failures on ring mains,
+  dual-bus microgrids, and G99/house+hall PV topologies that previously threw
+  bus/feeder separation errors.
+- **P&ID ISA-5.1 false positives & crossings**: Removed bogus duplicate-tag /
+  unconnected warnings on valid dual-storage and solar-heating flows and
+  eliminated pipe/signal lines cutting through equipment symbols.
+- **Genogram reversed-declaration crash**: Fixed `ENGINE_BUG` TypeError when
+  children or relationships are declared before parents.
+- **Ladder parser edge cases**: Preserved nested `parallel:` groups, positional
+  function-block arguments, `T#5s` duration literals, and `#` inside quoted
+  names.
+
 ## [1.2.1] — 2026-12-24
 
 ### Added
