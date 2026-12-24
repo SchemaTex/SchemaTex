@@ -23,7 +23,7 @@ export interface LaidOutComponent {
    * coordinates as the anchors. Set by layouts that run a label-avoidance pass;
    * when absent the renderer falls back to its fixed perpendicular offset.
    */
-  labelPos?: PinAnchor;
+  labelPos?: PinAnchor & { lines?: string[] };
 }
 
 export interface CircuitLayoutResult {

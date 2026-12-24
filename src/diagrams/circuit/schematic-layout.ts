@@ -34,7 +34,7 @@
  * different problem from component placement and solving them together solves
  * neither well.
  */
-import { placeLabel, labelOverlap, type LabelBox } from "../../core/label-placement";
+import { labelLeader } from "../../core/label-placement";
 import type { CircuitAST, CircuitComponent } from "../../core/types";
 import { effectiveSymbolDef, normalizePinName, type PinAnchor } from "./symbols";
 import { componentCaption, type LaidOutComponent } from "./layout";
@@ -45,8 +45,8 @@ import type {
 } from "./autolayout";
 import { RAIL_LABEL } from "./autolayout";
 import { measureRouting, isBetterRouting, routeSegments } from "./layout-quality";
-import { estimateTextWidth } from "../../core/text-metrics";
-import { compactRoute, intersectsBox, obstacleFreeRoute, orthogonalRoute, routeBudget, type RouteBudget } from "../../core/layout/orthogonal-router";
+import { estimateTextWidth, wrapTextToWidth } from "../../core/text-metrics";
+import { compactRoute, intersectsBox, segmentEntersBox, obstacleFreeRoute, orthogonalRoute, routeBudget, type RouteBudget } from "../../core/layout/orthogonal-router";
 
 /** Horizontal distance between adjacent signal-flow layers. */
 const LAYER_W = 104;
@@ -342,15 +342,17 @@ export function boxOf(it: LaidOutComponent, pad = 10): Box {
   };
 }
 
-export function labelBox(comp: CircuitComponent, at: PinAnchor): Box {
+export const CAPTION_LINE_HEIGHT = 13;
+
+export function labelBox(comp: CircuitComponent, at: PinAnchor & { lines?: string[] }): Box {
   const width = Math.max(
-    estimateTextWidth(componentCaption(comp) ?? "", 11, { fontWeight: 600 }),
+    ...(at.lines ?? [componentCaption(comp) ?? ""]).map(line => estimateTextWidth(line, 11, { fontWeight: 600 })),
     estimateTextWidth(comp.value ?? "", 10)
   );
   // renderItem always puts the value baseline at labelY + 12, even without a ref.
   return {
     minX: at.x - width / 2 - 2, maxX: at.x + width / 2 + 2,
-    minY: at.y + (componentCaption(comp) ? -11 : 2),
+    minY: at.y + (componentCaption(comp) ? -11 : 2) - ((at.lines?.length ?? 1) - 1) * CAPTION_LINE_HEIGHT,
     maxY: at.y + (comp.value ? 15 : 3),
   };
 }
@@ -419,7 +421,7 @@ function routerFor(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST["pi
   const bodies = items.map(item => ({ item, box: boxOf(item, 0) }));
   const boxes = bodies.filter(({ item }) => item.component.componentType !== "wire").map(({ box: b }) =>
     ({ left: b.minX - BODY_CLEARANCE, right: b.maxX + BODY_CLEARANCE,
-      top: b.minY - BODY_CLEARANCE, bottom: b.maxY + BODY_CLEARANCE }));
+      top: b.minY - BODY_CLEARANCE, bottom: b.maxY + BODY_CLEARANCE, padding: BODY_CLEARANCE }));
   const leads = terminalLeads(items, pinMap);
   const nets = new Set(Object.values(pinMap).flatMap(pins => Object.values(pins)));
   const escape = (point: PinAnchor, net: string) => leads.find((lead) => lead.net === net && lead.points[0]!.x === point.x && lead.points[0]!.y === point.y)?.points[1] ?? point;
@@ -432,7 +434,13 @@ function routerFor(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST["pi
     const routingBoxes = [...boxes, ...junctionBoxes];
     const safeEscape = (point: PinAnchor) => {
       const end = escape(point, net);
-      return junctionBoxes.some(box => intersectsBox(point, end, box)) ? point : end;
+      if (!clearsWires(point, end) || junctionBoxes.some(box => intersectsBox(point, end, box))) return point;
+      // Leave room for a turn before an existing crossing in a narrow gap.
+      if (segments.some(s => end.x >= s.minX - 2 && end.x <= s.maxX + 2 &&
+          end.y >= s.minY - 2 && end.y <= s.maxY + 2)) {
+        return { x: (point.x + end.x) / 2, y: (point.y + end.y) / 2 };
+      }
+      return end;
     };
     const occupied = [...routes.map((r) => ({ net: routeNet(r.netId, nets), points: r.points })), ...leads];
     const segments = occupied.filter((r) => r.net !== net).flatMap((r) => r.points.slice(1).map((b, i) => {
@@ -503,13 +511,16 @@ function routerFor(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST["pi
   };
 }
 
-/**
- * Label placement. Candidates are ordered by how conventional they look
- * (above a horizontal part, right of a vertical one, then the mirrors); the
- * shared local search reserves the first free measured box. If nearby positions
- * collide, search obstacle-defined free rectangles, preferring captions closer
- * to their own component than its neighbours.
- */
+/** Score the exact same attachment and text edge that the renderer draws. */
+export function captionLeader(body: Box, caption: Box) {
+  const attachment = {
+    x: Math.max(body.minX, Math.min(body.maxX, (caption.minX + caption.maxX) / 2)),
+    y: Math.max(body.minY, Math.min(body.maxY, (caption.minY + caption.maxY) / 2)),
+  };
+  return labelLeader({ x: caption.minX, y: caption.minY,
+    width: caption.maxX - caption.minX, height: caption.maxY - caption.minY }, [attachment, attachment]);
+}
+
 export function placeLabels(
   items: LaidOutComponent[],
   routes: RoutedWire[],
@@ -525,13 +536,16 @@ export function placeLabels(
     const y = item.y + (dir === "down" ? 14 : dir === "up" ? -6 : 4);
     taken.push({ minX: x, minY: y - 11, maxX: x + width, maxY: y + 3 });
   }
+  const wires = new Set<Box>();
   for (const r of routes) {
     for (let i = 0; i + 1 < r.points.length; i++) {
       const a = r.points[i]!, b = r.points[i + 1]!;
-      taken.push({
+      const wire = {
         minX: Math.min(a.x, b.x) - 2, minY: Math.min(a.y, b.y) - 2,
         maxX: Math.max(a.x, b.x) + 2, maxY: Math.max(a.y, b.y) + 2,
-      });
+      };
+      taken.push(wire);
+      wires.add(wire);
     }
     for (const dot of r.junctions ?? []) {
       taken.push({ minX: dot.x - 3.5, minY: dot.y - 3.5, maxX: dot.x + 3.5, maxY: dot.y + 3.5 });
@@ -562,68 +576,97 @@ export function placeLabels(
     taken.push(...boxes);
   }
   let moved = 0;
-  const symbolBounds = new Map(items.map(item => [item, boxOf(item, 0)]));
-  // Short symbols have fewer nearby label positions; reserve those before wider captions.
-  const labels = items.map((item) => ({ item, text: labelBox(item.component, { x: 0, y: 0 }) }));
-  for (const { item: it, text } of labels.sort((a, b) => a.item.length - b.item.length || b.text.maxX - a.text.maxX)) {
-    const comp = it.component;
+  const leaders: Segment[] = [];
+  // Reserve the most constrained (widest) captions first.
+  const labels = items.map((item, index) => ({ item, body: taken[index]!, text: labelBox(item.component, { x: 0, y: 0 }) }));
+  for (const { item, body, text } of labels.sort((a, b) => b.text.maxX - a.text.maxX)) {
+    const comp = item.component;
     if ((!componentCaption(comp) && !comp.value) || ["wire", "dot", "label"].includes(comp.componentType)) continue;
-    const body = boxOf(it, 2);
-    const angle = it.rotation * Math.PI / 180;
-    const cx = it.x + it.length * Math.cos(angle) / 2;
-    const cy = it.y + it.length * Math.sin(angle) / 2;
-    const vertical = Math.abs(Math.sin(angle)) > 0.5;
-    const offset = effectiveSymbolDef(comp.componentType, comp.attrs).labelOffset;
-    const preferred = it.labelPos ?? (vertical
-      ? { x: body.maxX + LABEL_GUTTER - text.minX + (offset?.dx ?? 0), y: cy - 4 + (offset?.dy ?? 0) }
-      : { x: cx + (offset?.dx ?? 0), y: body.minY - LABEL_GUTTER - text.maxY + (offset?.dy ?? 0) });
-    const occupied: LabelBox[] = taken.map((box) => ({ x: box.minX, y: box.minY,
-      width: box.maxX - box.minX, height: box.maxY - box.minY }));
-    let placed = placeLabel({ x: preferred.x + (text.minX + text.maxX) / 2,
-      y: preferred.y + (text.minY + text.maxY) / 2 },
-    { width: text.maxX - text.minX, height: text.maxY - text.minY }, occupied,
-    { x: Math.cos(angle), y: Math.sin(angle) });
-    const neighbours = items.filter(other => other !== it).map(other => symbolBounds.get(other)!);
-    const ownerBounds = symbolBounds.get(it)!;
-    const distanceTo = (candidate: LabelBox, b: Box) => {
-      const x = candidate.x + candidate.width / 2, y = candidate.y + candidate.height / 2;
-      return Math.hypot(x - Math.max(b.minX, Math.min(b.maxX, x)),
-        y - Math.max(b.minY, Math.min(b.maxY, y)));
-    };
-    const belongsToOwner = (candidate: LabelBox) => neighbours.every(other =>
-      distanceTo(candidate, other) >= distanceTo(candidate, ownerBounds));
-    if (occupied.some(box => labelOverlap(placed, box) > 0) || !belongsToOwner(placed)) {
-      // Local positions can all be blocked by long parallel wires. Search the
-      // free rectangles defined by those obstacles instead of accepting overlap.
-      const origin = { x: preferred.x + text.minX, y: preferred.y + text.minY };
-      const xs = [...new Set([origin.x, ...occupied.flatMap(b =>
-        [b.x - placed.width - LABEL_GUTTER, b.x + b.width + LABEL_GUTTER])])];
-      const ys = [...new Set([origin.y, ...occupied.flatMap(b =>
-        [b.y - placed.height - LABEL_GUTTER, b.y + b.height + LABEL_GUTTER])])];
-      xs.sort((a, b) => Math.abs(a - origin.x) - Math.abs(b - origin.x));
-      ys.sort((a, b) => Math.abs(a - origin.y) - Math.abs(b - origin.y));
-      let best = placed, distance = Infinity, bestOwned = false;
-      for (const x of xs) {
-        if (bestOwned && Math.abs(x - origin.x) >= distance) break;
-        const blockers = occupied.filter(box => x < box.x + box.width && x + placed.width > box.x);
-        for (const y of ys) {
-          const d = Math.hypot(x - origin.x, y - origin.y);
-          if (bestOwned && d >= distance) break;
-          const candidate = { ...placed, x, y };
-          if (blockers.every(box => y >= box.y + box.height || y + placed.height <= box.y)) {
-            const owned = belongsToOwner(candidate);
-            if ((owned && !bestOwned) || (owned === bestOwned && d < distance)) {
-              best = candidate; distance = d; bestOwned = owned;
+    const owner = boxOf(item, 0);
+    const cx = (body.minX + body.maxX) / 2, cy = (body.minY + body.maxY) / 2;
+    let best = Infinity, bestLength = Infinity, shifted = false;
+    const leaderCost = (length: number) => length + Math.max(0, length - SLOT_H) ** 2;
+    const search = (text: Box, lines?: string[], gap = LABEL_GUTTER) => {
+      const w = text.maxX - text.minX, h = text.maxY - text.minY;
+      const vertical = item.rotation % 180 !== 0;
+      const offset = effectiveSymbolDef(comp.componentType, comp.attrs).labelOffset;
+      // Always start at the current body. A pin override can move it across the
+      // sheet while its previously computed labelPos still points at the old row.
+      const preferred = {
+        x: (vertical ? body.maxX + LABEL_GUTTER : cx - w / 2) + (offset?.dx ?? 0),
+        y: (vertical ? cy - h / 2 : body.minY - LABEL_GUTTER - h) + (offset?.dy ?? 0),
+      };
+      const distance = (a: number, b: number, min: number, max: number) => Math.max(0, min - b, a - max);
+      const dx = (x: number) => distance(x, x + w, owner.minX, owner.maxX);
+      const dy = (y: number) => distance(y, y + h, owner.minY, owner.maxY);
+      const xs = new Set([preferred.x, cx - w / 2, body.minX, body.maxX - w]);
+      const ys = new Set([preferred.y, cy - h / 2, body.minY, body.maxY - h]);
+      for (const box of taken) {
+        xs.add(box.minX - w - gap); xs.add(box.maxX + gap);
+        ys.add(box.minY - h - gap); ys.add(box.maxY + gap);
+      }
+      // Obstacle edges form the free rectangles. Their minimum leader length
+      // bounds the score, so distant rows and columns need never be visited.
+      const rows = [...ys].sort((a, b) => dy(a) - dy(b));
+      for (const x of [...xs].sort((a, b) => dx(a) - dx(b))) {
+        if (leaderCost(dx(x)) >= best) break;
+        const blockers = taken.filter(b => x < b.maxX && x + w > b.minX);
+        for (const y of rows) {
+          const length = Math.hypot(dx(x), dy(y));
+          if (leaderCost(length) >= best) break;
+          if (blockers.some(b => y < b.maxY && y + h > b.minY)) continue;
+          const box = { minX: x, minY: y, maxX: x + w, maxY: y + h };
+          let score = leaderCost(length) + ((lines?.length ?? 1) - 1) * 10
+            + 0.15 * Math.hypot(x - preferred.x, y - preferred.y)
+            + 0.2 * Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+          if (score >= best) continue;
+          const leader = captionLeader(owner, box);
+          const rect = { left: x, right: x + w, top: y, bottom: y + h };
+          if (leaders.some(l => segmentEntersBox(l.a, l.b, rect))) score += SLOT_H * 2;
+          for (const b of taken) {
+            if (score >= best) break;
+            if (b === body) continue;
+            if (leader && segmentEntersBox(leader.from, leader.to,
+              { left: b.minX, right: b.maxX, top: b.minY, bottom: b.maxY })) {
+              score += wires.has(b) ? 18 : SLOT_H * 2;
             }
+            if (distance(x, x + w, b.minX, b.maxX) < 3 && distance(y, y + h, b.minY, b.maxY) < 3) score += 12;
+          }
+          if (score < best) {
+            best = score;
+            bestLength = length;
+            shifted = x !== preferred.x || y !== preferred.y;
+            item.labelPos = { x: x - text.minX, y: y - text.minY, lines };
           }
         }
       }
-      placed = best;
+    };
+    search(text);
+    // In a dense corridor a narrow, multiline caption can stay beside its
+    // symbol where no full-width row would fit. Keep the value below it.
+    const title = componentCaption(comp);
+    const words = title?.split(/\s+/) ?? [];
+    const longest = Math.ceil(Math.max(0, ...words.map(word => estimateTextWidth(word, 11, { fontWeight: 600 })))) + 4;
+    if (title && words.length > 1) for (const width of [110, 76, longest]) {
+      if (best < SLOT_H / 2 || bestLength <= 2 * LABEL_GUTTER) break;
+      if (width < longest || width >= text.maxX - text.minX) continue;
+      const lines = wrapTextToWidth(title, 11, width, { fontWeight: 600 });
+      search(labelBox(comp, { x: 0, y: 0, lines }), lines);
     }
-    const chosen = { x: placed.x - text.minX, y: placed.y - text.minY };
-    if (chosen.x !== preferred.x || chosen.y !== preferred.y) moved++;
-    it.labelPos = chosen;
-    taken.push(labelBox(comp, chosen));
+    // Wire envelopes already include the stroke. In a narrow gap reduce
+    // only the extra whitespace before accepting a long callout.
+    if (bestLength > SLOT_H / 2) {
+      search(text, undefined, 1);
+      if (title && words.length > 1) {
+        const lines = wrapTextToWidth(title, 11, longest, { fontWeight: 600 });
+        search(labelBox(comp, { x: 0, y: 0, lines }), lines, 1);
+      }
+    }
+    if (shifted) moved++;
+    const caption = labelBox(comp, item.labelPos!);
+    taken.push(caption);
+    const leader = captionLeader(owner, caption);
+    if (leader) leaders.push({ a: leader.from, b: leader.to });
   }
   return { moved };
 }
@@ -1450,6 +1493,33 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
 
 type CircuitPlacement = ReturnType<typeof placeConnected>;
 
+/** A moved component invalidates both signal paths and rail taps. Keep every
+ * authored position, but discard the original placement's channel assumptions. */
+export function rerouteCircuitNetlist(ast: CircuitAST, items: LaidOutComponent[], pins: ReadonlyMap<string, PinAnchor>) {
+  // An override can cover an automatic part's pins entirely. Move only the
+  // unpinned neighbour to the nearest free side before computing lead exits.
+  const fixed = items.filter(item => pins.has(item.component.id)).map(item => boxOf(item, BODY_CLEARANCE));
+  for (const item of items) {
+    if (pins.has(item.component.id) || isGroundType(item.component)) continue;
+    const body = boxOf(item, BODY_CLEARANCE);
+    if (!fixed.some(box => boxesOverlap(boxOf(item, 0), box))) continue;
+    const obstacles = items.filter(other => other !== item).map(other => boxOf(other, BODY_CLEARANCE));
+    const moves = obstacles.flatMap(b => [
+      { dx: b.minX - body.maxX, dy: 0 }, { dx: b.maxX - body.minX, dy: 0 },
+      { dx: 0, dy: b.minY - body.maxY }, { dx: 0, dy: b.maxY - body.minY },
+    ]).sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+    const move = moves.find(({ dx, dy }) => !obstacles.some(b => boxesOverlap(b, {
+      minX: body.minX + dx, maxX: body.maxX + dx, minY: body.minY + dy, maxY: body.maxY + dy,
+    })));
+    if (move) shiftItems([item], move.dx, move.dy);
+  }
+  const topology = classifyCircuit({ ...ast, components: items.map(item => item.component) });
+  return routeCircuit(topology, {
+    items, signalComps: topology.signalComps, layers: [],
+    channelBanks: [], channelOf: new Map(), colLeft: [], colWidth: [], channelHeight: 0,
+  }, routeBudget(), undefined, true);
+}
+
 function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, budget: RouteBudget, opts?: SchematicLayoutOptions, bestEffort = false) {
   const { ast, pinMap, allPins, groundNets, powerNets, busNets, powerBuses, explicitGrounds, railOnly } = topology;
   const { items, signalComps, channelBanks, channelOf, colLeft, colWidth, channelHeight, layers } = placement;
@@ -1459,8 +1529,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
   // ── 6. Route ordinary nets ──────────────────────────────────────
   const routes: RoutedWire[] = [];
   const physicalNets = new Set((ast.buses ?? []).flatMap(bus => bus.nets));
-  const routingItems = items.filter((it) => !railOnly.includes(it.component) ||
-    pinEntriesOf(ast, it.component).some(([, net]) => !busNets.has(net) || physicalNets.has(net)));
+  const routingItems = items.filter(it => !isGroundType(it.component));
   const routeSignal = routerFor(routingItems, pinMap, budget, bestEffort);
   const obstacles = routingItems.map((it) => boxOf(it, -1));
 
@@ -1535,7 +1604,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
           Math.abs(anchor.x - pin.pt.x) < 0.5 && Math.abs(anchor.y - pin.pt.y) < 0.5);
     });
     const through = throughCandidates.map((pin) => throughCandidates.filter((other) =>
-      Math.abs(other.pt.y - pin.pt.y) < 0.5)).sort((a, b) => b.length - a.length)[0] ?? [];
+      other.pt.y === pin.pt.y)).sort((a, b) => b.length - a.length)[0] ?? [];
     // The run follows the terminals of its series parts. Hanging branches
     // must not pull that run below a resistor or a regulator's in/out pins.
     const run = through.length ? {
@@ -1543,7 +1612,12 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
       minY: through[0]!.pt.y, maxY: through[0]!.pt.y,
     } : undefined;
     // A pin on the far side of an IC cannot be approached through its body.
-    if (run && !obstacles.some((box) => boxesOverlap(run, box))) {
+    if (run && !obstacles.some((box) => boxesOverlap(run, box)) &&
+      !routes.some(r => routeNet(r.netId, netIds) !== net && r.points.some((a, i) => {
+        const b = r.points[i + 1];
+        return b && a.y === b.y && Math.abs(a.y - run.minY) < LABEL_GUTTER &&
+          Math.max(a.x, b.x) > run.minX && Math.min(a.x, b.x) < run.maxX;
+      }))) {
       const y = through[0]!.pt.y;
       const lo = Math.min(...through.map((pin) => pin.pt.x));
       const hi = Math.max(...through.map((pin) => pin.pt.x));
@@ -1702,6 +1776,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
     const railY = ground ? bottomY + [...groundNets].indexOf(net) * (BUS_CLEARANCE + clearance) : topY - (powerBuses.length - 1 - index) * (BUS_CLEARANCE + clearance);
     const grounds = explicitGrounds.filter((g) => pinEntriesOf(ast, g).some(([, n]) => n === net));
     grounds.forEach((g, i) => {
+      if (placed.has(g.id)) return;
       const laid = placeAt(g, startX + TERMINAL_LEAD + i * BRANCH_GAP, railY, "down");
       items.push(laid); placed.set(g.id, laid);
     });
@@ -1741,7 +1816,8 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
         // A new rail tap must not put a junction on an existing foreign wire.
         target.x = candidates.find(x => foreign.every(({ a, b }) =>
           x < Math.min(a.x, b.x) - LABEL_GUTTER || x > Math.max(a.x, b.x) + LABEL_GUTTER ||
-          railY < Math.min(a.y, b.y) - LABEL_GUTTER || railY > Math.max(a.y, b.y) + LABEL_GUTTER)) ?? anchor.x;
+          railY < Math.min(a.y, b.y) - TERMINAL_LEAD - LABEL_GUTTER ||
+          railY > Math.max(a.y, b.y) + TERMINAL_LEAD + LABEL_GUTTER)) ?? anchor.x;
       }
       // Enter a horizontal rail vertically: the junction dot must mark the
       // visible T connection, rather than sit beyond a run along the rail.
