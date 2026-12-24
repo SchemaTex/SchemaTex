@@ -22,8 +22,8 @@ export const schematexTools = {
   listDiagrams: tool({
     description: definitions.listDiagrams.description,
     inputSchema: inputSchema<ListDiagramsOptions>(definitions.listDiagrams),
-    execute: async ({ query, cluster, detail = "compact" }) =>
-      listDiagramsImpl({ query, cluster, detail }),
+    execute: async ({ query, cluster, detail }: ListDiagramsOptions) =>
+      listDiagramsImpl({ query, cluster, detail: detail ?? "compact" }),
   }),
   getSyntax: tool({
     description: definitions.getSyntax.description,
