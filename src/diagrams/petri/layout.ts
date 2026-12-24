@@ -20,7 +20,7 @@ import type {
   PetriPoint,
   PetriTransitionBox,
 } from "./types";
-import { orthogonalRoute, compactRoute, segmentEntersBox, type RouteBox } from "../logic/orthogonal-router";
+import { orthogonalRoute, compactRoute, segmentEntersBox, type RouteBox } from "../../core/layout/orthogonal-router";
 import { applyPins } from "../../core/editing";
 
 export const PETRI_CONST = {

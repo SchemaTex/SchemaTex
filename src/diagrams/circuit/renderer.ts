@@ -7,6 +7,7 @@ import {
   RAIL_LABEL,
   layoutCircuitNetlist,
   rerouteCircuitNetlist,
+  type AutoLayoutResult,
   type RoutedWire,
   type SupplyFlagMark,
 } from "./autolayout";
@@ -336,11 +337,11 @@ export function circuitStylesheet(t: ResolvedTheme<IndustrialTokens>): string {
 `.trim();
 }
 
-export function renderCircuit(ast: CircuitAST, config?: RenderConfig): string {
+export function renderCircuit(ast: CircuitAST, config?: RenderConfig, drawing?: AutoLayoutResult): string {
   const isNetlist = ast.mode === "netlist";
   const topOff = ast.title ? 24 : 0;
   const layout: CircuitLayoutResult & { routes?: RoutedWire[]; flags?: SupplyFlagMark[] } = isNetlist
-    ? layoutCircuitNetlist(ast)
+    ? drawing ?? layoutCircuitNetlist(ast)
     : layoutCircuit(ast);
   const baseRoutes = layout.routes?.map((route) => ({
     ...route,

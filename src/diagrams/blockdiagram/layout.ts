@@ -1,4 +1,4 @@
-import { orthogonalRoute, compactRoute, intersectsBox, type RoutedNet } from "../logic/orthogonal-router";
+import { orthogonalRoute, compactRoute, intersectsBox, type RoutedNet } from "../../core/layout/orthogonal-router";
 import { labelPathPoints, edgeLabelObstacles, labelOverlap } from "../../core/label-placement";
 import type {
   BlockAST,

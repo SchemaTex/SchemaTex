@@ -52,6 +52,29 @@ export function compactRoute(points: RoutePoint[]): RoutePoint[] {
     );
   });
 }
+/** Shared by all candidate searches for one drawing. Deterministic across machines. */
+export interface RouteBudget {
+  remaining: number;
+  /** A per-route or total search limit prevented a complete search. */
+  limited?: boolean;
+}
+
+export function routeBudget(expansions = 300_000): RouteBudget {
+  return { remaining: expansions };
+}
+
+export type RouteDegradation = "blocked" | "budget";
+export interface RouteResult {
+  points: RoutePoint[];
+  degradation?: RouteDegradation;
+}
+
+class RouteFailure extends Error {
+  constructor(readonly reason: RouteDegradation, start: RoutePoint, end: RoutePoint, blocked: RouteBox[]) {
+    super(`No obstacle-free orthogonal route from (${start.x}, ${start.y}) to (${end.x}, ${end.y}); ${reason}; blocked ports: ${JSON.stringify(blocked)}`);
+  }
+}
+
 export function obstacleFreeRoute(
   start: RoutePoint,
   end: RoutePoint,
@@ -61,7 +84,11 @@ export function obstacleFreeRoute(
   // Electrical nets must not merge. Relationship diagrams can instead pay
   // a finite cost to share a short approach to an explicitly shared field.
   overlapPenalty = Infinity,
+  budget = routeBudget(),
 ): RoutePoint[] {
+  const blocked = boxes.filter(box => [start, end].some(p =>
+    p.x > box.left && p.x < box.right && p.y > box.top && p.y < box.bottom));
+  if (blocked.length) throw new RouteFailure("blocked", start, end, blocked);
   const sameNet = routes.filter((r) => r.net === net);
   // Most adjacent pins have a clear straight or one-elbow connection. Check
   // those exactly before constructing the visibility grid (same invariants).
@@ -81,6 +108,9 @@ export function obstacleFreeRoute(
         }),
       ),
   ];
+  // A fan-out trunk often repeats the same columns for every destination.
+  // Score each distinct reuse option once instead of once per segment.
+  const reuseColumns = new Set(sameNet.flatMap(r => r.points.map(p => p.x)));
   const direct = [
     [start, { x: end.x, y: start.y }, end],
     [start, { x: start.x, y: end.y }, end],
@@ -94,14 +124,7 @@ export function obstacleFreeRoute(
       Math.min(start.y, end.y) - 18,
       Math.max(start.y, end.y) + 18,
     ].map((y) => [start, { x: start.x, y }, { x: end.x, y }, end]),
-    ...sameNet.flatMap((r) =>
-      r.points.map((p) => [
-        start,
-        { x: p.x, y: start.y },
-        { x: p.x, y: end.y },
-        end,
-      ]),
-    ),
+    ...Array.from(reuseColumns, x => [start, { x, y: start.y }, { x, y: end.y }, end]),
   ].map(compactRoute);
   const routeCost = (path: RoutePoint[]) => {
     let cost = Math.max(0, path.length - 2) * 28;
@@ -149,9 +172,15 @@ export function obstacleFreeRoute(
   // obstacle edge and every point of every wire already drawn contributes a
   // candidate line, so a dense schematic squares the search space. Search a
   // window around the two ports first — an orthogonal route seldom detours far
-  // outside it — and widen only when that window holds no path. The last pass
-  // is unbounded, so the set of routes this function can find is unchanged.
+  // outside it. All windows share a per-connection limit so one impossible
+  // route cannot consume the entire drawing's allowance.
+  let remaining = 40_000;
+  const exhausted = () => {
+    budget.limited = true;
+    return new RouteFailure("budget", start, end, []);
+  };
   const search = (margin: number): RoutePoint[] | undefined => {
+  if (budget.remaining <= 0 || remaining <= 0) throw exhausted();
   const inX = (v: number) =>
     v >= Math.min(start.x, end.x) - margin && v <= Math.max(start.x, end.x) + margin;
   const inY = (v: number) =>
@@ -172,7 +201,9 @@ export function obstacleFreeRoute(
     addY(b.top - 8);
     addY(b.bottom + 8);
   }
-  for (const r of routes)
+  // Soft overlap costs do not block visibility. Keep these segments in
+  // edge scoring without multiplying the grid by every previous bend.
+  if (!Number.isFinite(overlapPenalty)) for (const r of routes)
     for (const p of r.points) {
       addX(p.x);
       addY(p.y);
@@ -204,6 +235,8 @@ export function obstacleFreeRoute(
   // the search touches these once per relaxed edge, and on a dense drawing that
   // is millions of lookups.
   const states = xx.length * yy.length * 3;
+  // Bound allocation before touching the dense grid, even on the first pop.
+  if (states > 1_500_000) throw exhausted();
   const distances = new Float64Array(states).fill(Infinity);
   const previous = new Int32Array(states).fill(-1);
   distances[source * 3] = 0;
@@ -277,6 +310,9 @@ export function obstacleFreeRoute(
   };
   let finish: number | undefined;
   while (queue.length) {
+    if (budget.remaining <= 0 || remaining <= 0) throw exhausted();
+    budget.remaining--;
+    remaining--;
     const current = pop();
     if (current.cost !== distances[current.state]) continue;
     const id = Math.floor(current.state / 3),
@@ -358,25 +394,25 @@ export function obstacleFreeRoute(
     state >= 0;
     state = previous[state]!
   )
-    points.unshift(point(Math.floor(state / 3)));
-  return compactRoute(points);
+    points.push(point(Math.floor(state / 3)));
+  return compactRoute(points.reverse());
   };
   for (const margin of [64, 256, Infinity]) {
     const found = search(margin);
     if (found) return found;
   }
-  throw new Error(
-    `No obstacle-free orthogonal route from (${start.x}, ${start.y}) to (${end.x}, ${end.y}); blocked ports: ${JSON.stringify(boxes.filter((b) => [start, end].some((p) => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom)))}`,
-  );
+  throw new RouteFailure("blocked", start, end, []);
 }
 
-/** Exhaust clean routes before allowing a connection to cross obstacles. */
-export function orthogonalRoute(
+/** Connectivity is preserved even when no isolated route was found. */
+export function orthogonalRouteDetailed(
   ...args: Parameters<typeof obstacleFreeRoute>
-): RoutePoint[] {
-  try { return obstacleFreeRoute(...args); }
+): RouteResult {
+  let degradation: RouteDegradation;
+  try { return { points: obstacleFreeRoute(...args) }; }
   catch (error) {
-    if (!(error instanceof Error) || !error.message.startsWith("No obstacle-free orthogonal route")) throw error;
+    if (!(error instanceof RouteFailure)) throw error;
+    degradation = error.reason;
   }
   const [start, end, boxes] = args;
   const candidates = [
@@ -387,5 +423,10 @@ export function orthogonalRoute(
   ].map(compactRoute);
   const crossings = (path: RoutePoint[]) => path.slice(1).reduce((sum, p, i) =>
     sum + boxes.filter(box => intersectsBox(path[i]!, p, box)).length, 0);
-  return candidates.sort((a, b) => crossings(a) - crossings(b) || a.length - b.length)[0]!;
+  const points = candidates.sort((a, b) => crossings(a) - crossings(b) || a.length - b.length)[0]!;
+  return { points, degradation };
+}
+
+export function orthogonalRoute(...args: Parameters<typeof obstacleFreeRoute>): RoutePoint[] {
+  return orthogonalRouteDetailed(...args).points;
 }

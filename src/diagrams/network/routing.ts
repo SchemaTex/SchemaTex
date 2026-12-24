@@ -1,7 +1,7 @@
-import { segmentEntersBox, compactRoute, intersectsBox, obstacleFreeRoute, orthogonalRoute, type RouteBox, type RoutedNet } from '../logic/orthogonal-router';
+import { segmentEntersBox, compactRoute, intersectsBox, obstacleFreeRoute, orthogonalRoute, type RouteBox, type RoutedNet } from '../../core/layout/orthogonal-router';
 import type { DeviceBox, NetPoint } from './types';
 
-export { segmentEntersBox } from "../logic/orthogonal-router";
+export { segmentEntersBox } from "../../core/layout/orthogonal-router";
 
 export function edgePoint(box: DeviceBox, target: NetPoint): NetPoint {
   const dx=target.x-box.cx,dy=target.y-box.cy;

@@ -18,6 +18,7 @@ import type {
   BreadboardPart,
 } from "../../core/types";
 import { partSpec, HOLE_PITCH } from "./parts";
+import { routeBudget } from "../../core/layout/orthogonal-router";
 import { routeJumper, jumperPath } from "./routing";
 import { PIN_ALIASES } from "./pin-aliases";
 
@@ -373,8 +374,9 @@ export function layoutBreadboard(ast: BreadboardAst): BreadboardLayoutResult {
 
   const obstacles = parts.map(breadboardPartBounds);
   const routes: { x: number; y: number }[][] = [];
+  const budget = routeBudget();
   for (const lw of wires) routes.push(routeJumper(lw.fromXY, lw.toXY, obstacles,
-    lw.wire.via ? holeXY(sub, lw.wire.via) : undefined, routes).map(p => ({ ...p })));
+    lw.wire.via ? holeXY(sub, lw.wire.via) : undefined, routes, budget).map(p => ({ ...p })));
 
   // Canvas size — bounding box across substrate + side parts + wires.
   let minX = sub.x;

@@ -10,10 +10,11 @@ import { annotation, equipmentText, type SLDAnnotation } from "./annotations";
 import {
   compactRoute,
   orthogonalRoute,
+  routeBudget,
   type RouteBox,
   type RoutePoint,
   type RoutedNet,
-} from "../logic/orthogonal-router";
+} from "../../core/layout/orthogonal-router";
 
 export interface SLDLayoutNode {
   node: SLDNode;
@@ -93,7 +94,7 @@ function computeLevels(ast: SLDAST): Map<string, number> {
 }
 
 /** Power ranks, measured feeder columns and explicit terminal attachments. */
-export function layoutSLD(ast: SLDAST): SLDLayoutResult {
+export function layoutSLD(ast: SLDAST, budget = routeBudget()): SLDLayoutResult {
   const remaining = new Set(ast.nodes.map((n) => n.id)),
     components: string[][] = [];
   while (remaining.size) {
@@ -121,7 +122,7 @@ export function layoutSLD(ast: SLDAST): SLDLayoutResult {
         connections: ast.connections.filter(
           (e) => ids.includes(e.from) && ids.includes(e.to),
         ),
-      }),
+      }, budget),
     );
     let offset = 0;
     for (const [componentIndex, layout] of layouts.entries()) {
@@ -618,7 +619,7 @@ export function layoutSLD(ast: SLDAST): SLDLayoutResult {
     const net = String(root(ast.connections.indexOf(e)));
     const points = compactRoute([
       start,
-      ...orthogonalRoute(a, b, blocked, routes, net),
+      ...orthogonalRoute(a, b, blocked, routes, net, Infinity, budget),
       end,
     ]);
     routes.push({ net, points });

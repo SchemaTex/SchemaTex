@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { obstacleFreeRoute, orthogonalRoute, segmentEntersBox } from "../../src/diagrams/logic/orthogonal-router";
+import { obstacleFreeRoute, orthogonalRoute, segmentEntersBox } from "../../src/core/layout/orthogonal-router";
 
 it("exhausts isolated electrical routes before allowing best-effort overlaps", () => {
   const start = { x: 0, y: 0 }, end = { x: 100, y: 0 };

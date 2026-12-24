@@ -116,6 +116,10 @@ export function lintCircuit(text: string): SchematexDiagnostic[] {
     return [];
   }
 
+  return lintCircuitAst(ast);
+}
+
+export function lintCircuitAst(ast: CircuitAST): SchematexDiagnostic[] {
   const out: SchematexDiagnostic[] = [];
 
   for (const warning of ast.warnings ?? []) {

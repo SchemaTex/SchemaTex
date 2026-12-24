@@ -46,7 +46,7 @@ import type {
 import { RAIL_LABEL } from "./autolayout";
 import { measureRouting, isBetterRouting, routeSegments } from "./layout-quality";
 import { estimateTextWidth } from "../../core/text-metrics";
-import { compactRoute, intersectsBox, obstacleFreeRoute, orthogonalRoute } from "../logic/orthogonal-router";
+import { compactRoute, intersectsBox, obstacleFreeRoute, orthogonalRoute, routeBudget, type RouteBudget } from "../../core/layout/orthogonal-router";
 
 /** Horizontal distance between adjacent signal-flow layers. */
 const LAYER_W = 104;
@@ -168,7 +168,7 @@ function placeAt(
   const sym = effectiveSymbolDef(comp.componentType, comp.attrs);
   // Named boxes keep their text upright; other symbols honor authored orientation.
   const direction =
-    sym.keepUpright ? "right" : comp.attrs?.dirExplicit === "true" ? comp.direction : dir;
+    sym.keepUpright ? "right" : comp.attrs?.dirExplicit === "true" ? comp.direction : sym.defaultDirection ?? dir;
   comp.direction = direction;
   const rot = rotationOf(direction);
   const anchors: Record<string, PinAnchor> = {};
@@ -266,9 +266,15 @@ function measureSymbol(comp: CircuitComponent): { box: Box; edges: Segment[] } {
       add(x, n("y") - size); add(x + width, n("y") + size * 0.25);
     } else if (tag[1] === "path") {
       let x = 0, y = 0;
-      for (const command of (attrs.d ?? "").matchAll(/([MLQCAZ])([^MLQCAZ]*)/g)) {
+      for (const command of (attrs.d ?? "").matchAll(/([MLHVQCAZ])([^MLHVQCAZ]*)/g)) {
         const values = (command[2]!.match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? []).map(Number);
-        if (command[1] === "A") {
+        if (command[1] === "H" || command[1] === "V") {
+          for (const value of values) {
+            if (command[1] === "H") x = value;
+            else y = value;
+            add(x, y);
+          }
+        } else if (command[1] === "A") {
           for (let i = 0; i + 6 < values.length; i += 7) {
             const rx = values[i]!, ry = values[i + 1]!;
             const nx = values[i + 5]!, ny = values[i + 6]!;
@@ -409,7 +415,7 @@ function terminalLeads(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST
 }
 
 /** Reserve terminal leads as well as bodies, so an earlier net cannot fence in a pin. */
-function routerFor(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST["pinMap"]>, route = obstacleFreeRoute) {
+function routerFor(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST["pinMap"]>, budget: RouteBudget, bestEffort: boolean) {
   const bodies = items.map(item => ({ item, box: boxOf(item, 0) }));
   const boxes = bodies.filter(({ item }) => item.component.componentType !== "wire").map(({ box: b }) =>
     ({ left: b.minX - BODY_CLEARANCE, right: b.maxX + BODY_CLEARANCE,
@@ -492,7 +498,8 @@ function routerFor(items: LaidOutComponent[], pinMap: NonNullable<CircuitAST["pi
         [{ netId: net, points }], [...nets], { baseline: drawn }).cost,
       })).sort((a, b) => a.score - b.score)[0]!.points;
     }
-    return compactRoute([from, ...route(start, end, routingBoxes, occupied, net), to]);
+    const route = bestEffort ? orthogonalRoute : obstacleFreeRoute;
+    return compactRoute([from, ...route(start, end, routingBoxes, occupied, net, Infinity, budget), to]);
   };
 }
 
@@ -1400,20 +1407,26 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
 
     // Terminal strips bound the wiring area. Opposite banks use opposite faces,
     // without mirroring their numbers or printing the caption inside the symbol.
+    // A group can consist entirely of terminal banks. In that case start
+    // at the sheet origin and pack banks against the preceding bank.
     const inner = items.map((it) => boxOf(it, 0));
+    const leftEdge = inner.length ? Math.min(...inner.map(b => b.minX)) : LEFT_MARGIN;
+    let rightEdge = inner.length ? Math.max(...inner.map(b => b.maxX)) : LEFT_MARGIN;
     terminalBlocks.forEach((comp, index) => {
       const left = terminalBlocks.length > 1 && index === 0;
       comp.attrs = { ...comp.attrs, _terminal_side: left ? "right" : "left",
         _terminal_pitch: String(channelHeight || BRANCH_GAP + TERMINAL_LEAD) };
       if (channelBanks.length === 2) comp.attrs._terminal_split = String(channelBanks[0]!.length);
       const sym = effectiveSymbolDef(comp.componentType, comp.attrs);
-      const first = sym.anchors[pinEntriesOf(ast, comp)[0]![0]]!;
+      const firstPin = pinEntriesOf(ast, comp)[0];
+      const first = (firstPin && sym.anchors[firstPin[0]]) ?? sym.anchors.start;
       // Reserve routing-channel capacity for the terminal bank's independent
       // nets. A fixed body gap can trap later pins behind earlier fan-out wires.
       const terminalGap = Math.max(clearance, new Set(pinEntriesOf(ast, comp).map(([, net]) => net)).size * 2 * LABEL_GUTTER) + 2 * TERMINAL_LEAD;
-      const x = channelBanks.length ? colLeft[1]! : left
-        ? Math.min(...inner.map((b) => b.minX)) - spacing(comp, "right").width - terminalGap
-        : Math.max(...inner.map((b) => b.maxX)) + terminalGap + (index ? (index - 1) * spacing(comp, "right").width : 0);
+      const x = channelBanks.length ? colLeft[1] : left
+        ? leftEdge - spacing(comp, "right").width - terminalGap
+        : rightEdge + terminalGap;
+      if (!left) rightEdge = x + spacing(comp, "right").width;
       const item = placeAt(comp, x, TOP_MARGIN - first.y, "right");
       items.push(item); placed.set(comp.id, item);
     });
@@ -1421,8 +1434,8 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
     // Wider label and branch footprints also buy vertical separation. Moving
     // the rows (not stretching glyphs or adding blank canvas) balances the sheet.
     const bounds = items.map((it) => boxOf(it, 0));
-    const originSpan = Math.max(...items.map((it) => it.y)) - Math.min(...items.map((it) => it.y));
-    const targetHeight = (Math.max(...bounds.map((b) => b.maxX)) - Math.min(...bounds.map((b) => b.minX))) / MAX_ASPECT;
+    const originSpan = items.length > 1 ? Math.max(...items.map(it => it.y)) - Math.min(...items.map(it => it.y)) : 0;
+    const targetHeight = bounds.length ? (Math.max(...bounds.map(b => b.maxX)) - Math.min(...bounds.map(b => b.minX))) / MAX_ASPECT : 0;
     const scaleY = originSpan ? Math.max(1, (targetHeight - Math.max(...bounds.map((b) => b.maxY - b.minY)) - 2 * (clearance + BUS_CLEARANCE)) / originSpan) : 1;
     if (!topology.isBlock && !groupedUnits.length && !channelBanks.length && scaleY > 1) for (const item of items) {
       const rowY = item.y - (item.rotation === 270 ? item.length : 0);
@@ -1437,7 +1450,7 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
 
 type CircuitPlacement = ReturnType<typeof placeConnected>;
 
-function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, opts?: SchematicLayoutOptions, bestEffort = false) {
+function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, budget: RouteBudget, opts?: SchematicLayoutOptions, bestEffort = false) {
   const { ast, pinMap, allPins, groundNets, powerNets, busNets, powerBuses, explicitGrounds, railOnly } = topology;
   const { items, signalComps, channelBanks, channelOf, colLeft, colWidth, channelHeight, layers } = placement;
   const placed = new Map(items.map(item => [item.component.id, item]));
@@ -1448,7 +1461,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
   const physicalNets = new Set((ast.buses ?? []).flatMap(bus => bus.nets));
   const routingItems = items.filter((it) => !railOnly.includes(it.component) ||
     pinEntriesOf(ast, it.component).some(([, net]) => !busNets.has(net) || physicalNets.has(net)));
-  const routeSignal = routerFor(routingItems, pinMap, bestEffort ? orthogonalRoute : obstacleFreeRoute);
+  const routeSignal = routerFor(routingItems, pinMap, budget, bestEffort);
   const obstacles = routingItems.map((it) => boxOf(it, -1));
 
   const netPins = new Map<string, Array<{ pt: PinAnchor; compId: string }>>();
@@ -1593,7 +1606,8 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
         }))).sort((a, b) => distance(a.pin.pt, a.join) - distance(b.pin.pt, b.join));
         const unique = choices.filter((c, i) => choices.findIndex(other => other.pin === c.pin &&
           other.join.x === c.join.x && other.join.y === c.join.y) === i).slice(0, 4);
-        const best = unique.flatMap(c => {
+        const best = unique.flatMap((c, index) => {
+          if (index && budget.remaining <= 0) return [];
           try { return [{...c, points: routeSignal(c.pin.pt, c.join, [...routes, ...tree], net)}]; }
           catch (error) {
             if (!(error instanceof Error) || !error.message.startsWith("No obstacle-free orthogonal route")) throw error;
@@ -1625,6 +1639,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
       const channels = [...new Set(ends.map(p => p[axis]))].sort((a, b) =>
         sorted.reduce((sum, pin) => sum + Math.abs(pin.pt[axis] - a) - Math.abs(pin.pt[axis] - b), 0)).slice(0, 4);
       for (const channel of channels) {
+        if (budget.remaining <= 0) break;
         const taps = sorted.map(pin => ({...pin.pt, [axis]: channel}));
         const extremities = [...taps].sort((a, b) => a[other] - b[other]);
         if (!taps.every(junctionClear)) continue;
@@ -1671,13 +1686,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
   }
 
   // ── 7. Shared supply buses ───────────────────────────────────
-  const flags: SupplyFlagMark[] = (ast.groups ?? []).flatMap(group => {
-    if (!group.label) return [];
-    const members = items.filter(item => group.components.includes(item.component.id));
-    const bounds = placementBounds(members);
-    return [{ kind: "label", purpose: "group", label: group.label,
-      at: { x: bounds.minX - RAIL_LABEL.x, y: bounds.minY - BRANCH_GAP - (ast.title ? 24 : 0) } }];
-  });
+  const flags: SupplyFlagMark[] = [];
   const bodies = items.map((it) => boxOf(it, 0));
   const railLeft = Math.min(LEFT_MARGIN, ...bodies.map((b) => b.minX)) - TERMINAL_LEAD;
   const railRight = Math.max(LEFT_MARGIN, ...bodies.map((b) => b.maxX)) + TERMINAL_LEAD;
@@ -1716,7 +1725,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
       routes.push({ netId: `${net}.bank`, points: [{ x, y: railY }, { x, y: endY }] });
       junctions.push({ x, y: railY });
     }
-    const routeSupply = routerFor(items, pinMap, bestEffort ? orthogonalRoute : obstacleFreeRoute);
+    const routeSupply = routerFor(items, pinMap, budget, bestEffort);
     for (const pin of allPins.filter((p) => p.net === net)) {
       const host = placed.get(pin.compId);
       const anchor = host?.anchors[pin.pinName];
@@ -1747,6 +1756,16 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, op
       { x: Math.min(startX, ...junctions.map((p) => p.x)), y: railY },
       { x: Math.max(endX, ...junctions.map((p) => p.x)), y: railY },
     ], junctions });
+  }
+
+  // Ground-only groups acquire their members when the supply rails are placed.
+  for (const group of ast.groups ?? []) {
+    if (!group.label) continue;
+    const members = items.filter(item => group.components.includes(item.component.id));
+    if (!members.length) continue;
+    const bounds = placementBounds(members);
+    flags.push({ kind: "label", purpose: "group", label: group.label,
+      at: { x: bounds.minX - RAIL_LABEL.x, y: bounds.minY - BRANCH_GAP - (ast.title ? 24 : 0) } });
   }
 
   // Regulator outputs retain their terminal-led runs and carry their authored
@@ -1802,11 +1821,12 @@ function placeFunctional(topology: CircuitTopology, columns?: number, traversal:
 
   const units = [...members].map(([id, ids]) => {
     const selected = new Set(ids);
-    const components = ast.components.filter(comp => selected.has(comp.id)).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+    // Ground symbols are owned by the shared rail and placed once there.
+    const components = ast.components.filter(comp => selected.has(comp.id) && !isGroundType(comp)).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
     const localAst: CircuitAST = { ...ast, title: undefined, groups: undefined, flow: undefined,
       components, buses: ast.buses?.filter(bus => bus.components.every(member => selected.has(member))) };
     const localTopology = classifyCircuit(localAst, topology);
-    const local = localAst.buses?.length ? placePhysicalBus(localTopology, columns, traversal) : placeConnected(localTopology, components.length, traversal);
+    const local = localAst.buses?.length ? placePhysicalBus(localTopology, columns, traversal) : placeConnected(localTopology, Math.max(1, components.length), traversal);
     // Supply-only passives still belong to their block, including decoupling.
     // Reserve them before composition instead of appending them at sheet edge.
     for (const comp of components.filter(comp => !local.items.some(item => item.component.id === comp.id))) {
@@ -1816,7 +1836,7 @@ function placeFunctional(topology: CircuitTopology, columns?: number, traversal:
       local.items.push(placeUpright(ast, comp, pin[0], right + TERMINAL_LEAD, TOP_MARGIN));
     }
     return { id, local, bounds: placementBounds(local.items) };
-  });
+  }).filter(unit => unit.local.items.length > 0);
 
   const rank = new Map<string, number>();
   const pending = new Set(units.map(unit => unit.id));
@@ -1878,14 +1898,15 @@ function shiftItems(items: LaidOutComponent[], dx: number, dy: number): void {
 }
 
 function placementBounds(items: LaidOutComponent[]): Box {
+  if (!items.length) return { minX: 0, maxX: 0, minY: 0, maxY: 0 };
   const boxes = items.map(item => {
     const body = boxOf(item, BRANCH_GAP);
     const caption = labelBox(item.component, { x: item.x, y: body.minY - LABEL_GUTTER });
     return { minX: Math.min(body.minX, caption.minX), maxX: Math.max(body.maxX, caption.maxX),
       minY: Math.min(body.minY, caption.minY), maxY: body.maxY };
   });
-  return { minX: Math.min(...boxes.map(box => box.minX), ...(boxes.length ? [] : [0])), maxX: Math.max(...boxes.map(box => box.maxX), ...(boxes.length ? [] : [0])),
-    minY: Math.min(...boxes.map(box => box.minY), ...(boxes.length ? [] : [0])), maxY: Math.max(...boxes.map(box => box.maxY), ...(boxes.length ? [] : [0])) };
+  return { minX: Math.min(...boxes.map(box => box.minX)), maxX: Math.max(...boxes.map(box => box.maxX)),
+    minY: Math.min(...boxes.map(box => box.minY)), maxY: Math.max(...boxes.map(box => box.maxY)) };
 }
 
 function placePhysicalBus(topology: CircuitTopology, columns?: number, traversal: "breadth" | "depth" = "breadth"): CircuitPlacement {
@@ -1935,29 +1956,32 @@ function placePhysicalBus(topology: CircuitTopology, columns?: number, traversal
     layers: (ast.buses ?? []).map(bus => bus.components) };
 }
 
-function layoutCandidate(ast: CircuitAST, opts?: SchematicLayoutOptions, columns?: number, traversal: "breadth" | "depth" = "breadth", bestEffort = false): (AutoLayoutResult & { stats?: SchematicLayoutStats }) | null {
+function layoutCandidate(ast: CircuitAST, budget: RouteBudget, opts?: SchematicLayoutOptions, columns?: number, traversal: "breadth" | "depth" = "breadth", bestEffort = false): (AutoLayoutResult & { stats?: SchematicLayoutStats }) | null {
   if (!ast.components.length) return finalize([], [], [], ast.title ? 24 : 0);
   if (!Object.keys(ast.pinMap ?? {}).length) return null;
   const topology = classifyCircuit(ast);
   const placement = ast.groups?.length || ast.buses?.length
     ? placeFunctional(topology, columns, traversal) : placeConnected(topology, columns, traversal);
-  return routeCircuit(topology, placement, opts, bestEffort);
+  return routeCircuit(topology, placement, budget, opts, bestEffort);
 }
 
 /** Evaluate complete drawings, not just distances between un-routed nodes. */
 export function schematicNetlistLayout(ast: CircuitAST, opts?: SchematicLayoutOptions) {
+  // Reserve a separate allowance for the complete drawing if all clean
+  // candidates fail. Speculative folds cannot starve the last wires.
+  const budget = routeBudget();
   let evaluated = 0;
   let routingError: Error | undefined;
   const tried = new Map<string, ReturnType<typeof layoutCandidate>>();
   const candidate = (columns?: number, traversal: "breadth" | "depth" = "breadth") => {
     const key = `${traversal}:${columns ?? "auto"}`;
     if (tried.has(key)) return tried.get(key)!;
-    if (evaluated >= 8) return null;
+    if (evaluated >= 8 || budget.remaining <= 0) return null;
     evaluated++;
     try {
       const layout = layoutCandidate({ ...ast, components: ast.components.map(comp => ({ ...comp,
         attrs: comp.attrs ? { ...comp.attrs } : undefined })),
-      }, { collectStats: true }, columns, traversal);
+      }, budget, { collectStats: true }, columns, traversal);
       tried.set(key, layout);
       return layout;
     } catch (error) {
@@ -1976,9 +2000,13 @@ export function schematicNetlistLayout(ast: CircuitAST, opts?: SchematicLayoutOp
     }
     if (best) break;
   }
-  if (!best && routingError) best = layoutCandidate({ ...ast,
-    components: ast.components.map(comp => ({ ...comp, attrs: comp.attrs ? { ...comp.attrs } : undefined })),
-  }, { collectStats: true }, undefined, "breadth", true);
+  if (!best && routingError) {
+    const completion = routeBudget();
+    best = layoutCandidate({ ...ast,
+      components: ast.components.map(comp => ({ ...comp, attrs: comp.attrs ? { ...comp.attrs } : undefined })),
+    }, completion, { collectStats: true }, undefined, "breadth", true);
+    if (best) best.degradation = budget.limited || completion.limited ? "budget" : "blocked";
+  }
   if (!best) return null;
   const quality = (layout: AutoLayoutResult) => {
     const bodies = layout.items.map(item => boxOf(item, -1));
@@ -2001,7 +2029,7 @@ export function schematicNetlistLayout(ast: CircuitAST, opts?: SchematicLayoutOp
     // A perpendicular terminal exit is a drawing preference, not an electrical
     // violation. Bends already contribute to cost; treating exit direction as
     // a hard gate can lock the search into an unreadably tall placement.
-    if (!isBetterRouting(q, bestQuality)) return;
+    if (!best?.degradation && !isBetterRouting(q, bestQuality)) return;
     best = next; bestQuality = q;
   };
   if ((best.stats?.layers ?? 0) > 1) for (const traversal of ["breadth", "depth"] as const) {
