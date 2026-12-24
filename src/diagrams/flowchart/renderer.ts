@@ -22,6 +22,8 @@ import type {
   SceneItem,
 } from "../../core/types";
 import {
+  cssEscape,
+  safeCssDeclarations,
   svgRoot,
   group,
   el,
@@ -369,33 +371,18 @@ export function renderFlowchartAST(
   // Per-node style overrides (from `style nodeId fill:#f9f,...` statements)
   const nodeStyleOverrides = ast.nodes
     .filter((n) => n.style && Object.keys(n.style).length > 0)
-    .map((n) => {
-      const props = Object.entries(n.style!)
-        .map(([k, v]) => `${k}:${v}`)
-        .join(";");
-      return `g[data-node-id="${n.id}"] .sx-fc-node { ${props} }`;
-    })
+    .map((n) => `g[data-node-id="${cssEscape(n.id)}"] .sx-fc-node { ${safeCssDeclarations(n.style!)} }`)
     .join("\n");
 
   // classDef overrides (from `classDef name fill:#xxx,...` statements)
   const classDefOverrides = ast.classDefs
-    .map((cd) => {
-      const props = Object.entries(cd.props)
-        .map(([k, v]) => `${k}:${v}`)
-        .join(";");
-      return `.sx-fc-class-${cd.id} > .sx-fc-node { ${props} }`;
-    })
+    .map((cd) => `.sx-fc-class-${cssEscape(cd.id)} > .sx-fc-node { ${safeCssDeclarations(cd.props)} }`)
     .join("\n");
 
   // linkStyle overrides (from `linkStyle 1,5,6 stroke:#ff0000,...` statements).
   // Edge index is the declaration order in `ast.edges`.
   const linkStyleOverrides = Array.from(ast.linkStyles.entries())
-    .map(([idx, props]) => {
-      const cssProps = Object.entries(props)
-        .map(([k, v]) => `${k}:${v}`)
-        .join(";");
-      return `g[data-edge-index="${idx}"] path { ${cssProps} }`;
-    })
+    .map(([idx, props]) => `g[data-edge-index="${idx}"] path { ${safeCssDeclarations(props)} }`)
     .join("\n");
 
   const titleScene = ast.title

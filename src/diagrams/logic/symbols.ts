@@ -95,6 +95,16 @@ function combPins(nInputs: number, _width: number, leftX: number): Array<{ id: s
   return pins;
 }
 
+// Pin identity follows argument position, never the spelling of a signal.
+const sequential = {
+  DFF: { pins: ["D", "CLK"], label: "DFF" },
+  JKFF: { pins: ["J", "CLK", "K"], label: "JK" },
+  TFF: { pins: ["T", "CLK"], label: "T" },
+  SRFF: { pins: ["S", "R"], label: "SR" },
+  LATCH_SR: { pins: ["S", "R"], label: "SR" },
+  LATCH_D: { pins: ["D", "E"], label: "D" },
+};
+
 export function getGateGeometry(
   gateType: LogicGateType,
   inputCount: number
@@ -143,7 +153,7 @@ export function getGateGeometry(
       return {
         width: 70,
         height: 60,
-        inputPins: [{ id: "in1", x: 10, y: 30 }],
+        inputPins: combPins(Math.max(1, inputCount), 60, 10),
         outputPins: [{ id: "out", x: 70, y: 30, bubble: true }],
         ansiPath: getGatePaths(gateType, 70, 60).body,
         outputBubble: true,
@@ -155,7 +165,7 @@ export function getGateGeometry(
       return {
         width: 60,
         height: 60,
-        inputPins: [{ id: "in1", x: 10, y: 30 }],
+        inputPins: combPins(Math.max(1, inputCount), 60, 10),
         outputPins: [{ id: "out", x: 60, y: 30 }],
         ansiPath: "M 10,55 L 60,30 L 10,5 Z",
         iecLabel: "1",
@@ -165,13 +175,11 @@ export function getGateGeometry(
     case "TRISTATE_INV":
     case "OPEN_DRAIN": {
       const bubble = gateType === "TRISTATE_INV";
+      const [data, ...extra] = combPins(Math.max(1, inputCount - 1), 60, 10);
       return {
         width: bubble ? 70 : 60,
         height: 70,
-        inputPins: [
-          { id: "in1", x: 10, y: 30 },
-          { id: "en", x: 35, y: 65, label: "EN" },
-        ],
+        inputPins: [data, { id: "en", x: 35, y: 65, label: "EN" }, ...extra],
         outputPins: [{ id: "out", x: bubble ? 70 : 60, y: 30, bubble }],
         ansiPath: getGatePaths(gateType, bubble ? 70 : 60, 70).body,
         outputBubble: bubble,
@@ -195,89 +203,31 @@ export function getGateGeometry(
         iecLabel: "MUX",
       };
     }
-    case "DFF": {
-      return {
-        width: 60,
-        height: 80,
-        inputPins: [
-          { id: "D", x: 0, y: 20, label: "D" },
-          { id: "CLK", x: 0, y: 50, label: "" },
-        ],
-        outputPins: [
-          { id: "Q", x: 60, y: 20, label: "Q" },
-          { id: "Qn", x: 60, y: 60, label: "Q̄", bubble: true },
-        ],
-        ansiPath: "M 0,0 H 60 V 80 H 0 Z",
-        clockPin: "CLK",
-        iecLabel: "DFF",
-      };
-    }
-    case "JKFF": {
-      return {
-        width: 60,
-        height: 80,
-        inputPins: [
-          { id: "J", x: 0, y: 15, label: "J" },
-          { id: "CLK", x: 0, y: 40 },
-          { id: "K", x: 0, y: 65, label: "K" },
-        ],
-        outputPins: [
-          { id: "Q", x: 60, y: 20, label: "Q" },
-          { id: "Qn", x: 60, y: 60, label: "Q̄", bubble: true },
-        ],
-        ansiPath: "M 0,0 H 60 V 80 H 0 Z",
-        clockPin: "CLK",
-        iecLabel: "JK",
-      };
-    }
+    case "DFF":
+    case "JKFF":
+    case "TFF":
     case "SRFF":
-    case "LATCH_SR": {
-      return {
-        width: 60,
-        height: 80,
-        inputPins: [
-          { id: "S", x: 0, y: 20, label: "S" },
-          { id: "R", x: 0, y: 60, label: "R" },
-        ],
-        outputPins: [
-          { id: "Q", x: 60, y: 20, label: "Q" },
-          { id: "Qn", x: 60, y: 60, label: "Q̄", bubble: true },
-        ],
-        ansiPath: "M 0,0 H 60 V 80 H 0 Z",
-        iecLabel: "SR",
-      };
-    }
-    case "TFF": {
-      return {
-        width: 60,
-        height: 80,
-        inputPins: [
-          { id: "T", x: 0, y: 20, label: "T" },
-          { id: "CLK", x: 0, y: 50 },
-        ],
-        outputPins: [
-          { id: "Q", x: 60, y: 20, label: "Q" },
-          { id: "Qn", x: 60, y: 60, label: "Q̄", bubble: true },
-        ],
-        ansiPath: "M 0,0 H 60 V 80 H 0 Z",
-        clockPin: "CLK",
-        iecLabel: "T",
-      };
-    }
+    case "LATCH_SR":
     case "LATCH_D": {
+      const { pins, label } = sequential[gateType];
+      const count = Math.max(pins.length, inputCount);
+      const height = Math.max(80, 20 * (count + 1));
+      const clockPin = pins.includes("CLK") ? "CLK" : undefined;
+      const inputPins = Array.from({ length: count }, (_, i) => {
+        const extra = i - pins.length;
+        const id = pins[i] ?? (extra === 0 && clockPin ? "RST" : `in${i + 1}`);
+        const y = count === 2 ? (i ? (clockPin ? 50 : 60) : 20)
+          : 15 + i * (height - 30) / (count - 1);
+        return { id, x: 0, y, label: id === clockPin ? undefined : id };
+      });
       return {
-        width: 60,
-        height: 80,
-        inputPins: [
-          { id: "D", x: 0, y: 20, label: "D" },
-          { id: "E", x: 0, y: 60, label: "E" },
-        ],
+        width: 60, height, inputPins,
         outputPins: [
           { id: "Q", x: 60, y: 20, label: "Q" },
-          { id: "Qn", x: 60, y: 60, label: "Q̄", bubble: true },
+          { id: "Qn", x: 60, y: height - 20, label: "Q̄", bubble: true },
         ],
-        ansiPath: "M 0,0 H 60 V 80 H 0 Z",
-        iecLabel: "D",
+        ansiPath: getGatePaths(gateType, 60, height).body,
+        clockPin, iecLabel: label,
       };
     }
     case "unknown": {

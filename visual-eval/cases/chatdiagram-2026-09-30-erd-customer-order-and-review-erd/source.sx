@@ -1,0 +1,78 @@
+erDiagram
+  CUSTOMER ||--o{ ADDRESS : "يمتلك عناوين"
+  CUSTOMER ||--o{ ORDER : "يقدّم طلبات"
+  CUSTOMER ||--o{ REVIEW : "يكتب مراجعات"
+  CATEGORY ||--o{ PRODUCT : "تصنّف منتجات"
+  ORDER ||--|{ ORDER_LINE : "يحتوي بنوداً"
+  ORDER ||--o| PAYMENT : "يُسوّى بدفعة"
+  PRODUCT ||--o{ ORDER_LINE : "يظهر في بنود"
+  PRODUCT ||--o{ REVIEW : "يستقبل مراجعات"
+
+  CUSTOMER {
+    int customer_id PK
+    varchar email UK
+    varchar full_name
+    varchar phone
+    timestamp created_at
+  }
+
+  ADDRESS {
+    int address_id PK
+    int customer_id FK
+    varchar line1
+    varchar city
+    varchar country
+    varchar zip
+  }
+
+  CATEGORY {
+    int category_id PK
+    varchar name UK
+    int parent_id FK
+  }
+
+  PRODUCT {
+    int product_id PK
+    int category_id FK
+    varchar sku UK
+    varchar name
+    decimal price
+    int stock_qty
+  }
+
+  ORDER {
+    int order_id PK
+    int customer_id FK
+    int ship_address_id FK
+    timestamp placed_at
+    varchar status
+    decimal total_amount
+  }
+
+  ORDER_LINE {
+    int order_id PK
+    int line_no PK
+    int product_id FK
+    int qty
+    decimal unit_price
+  }
+
+  PAYMENT {
+    int payment_id PK
+    int order_id FK
+    varchar method
+    decimal amount
+    timestamp paid_at
+  }
+
+  REVIEW {
+    int review_id PK
+    int product_id FK
+    int customer_id FK
+    int rating
+    varchar comment
+    timestamp created_at
+  }
+
+@overrides
+pin REVIEW 575,450.22

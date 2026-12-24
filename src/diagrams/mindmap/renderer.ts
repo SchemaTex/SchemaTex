@@ -17,6 +17,7 @@ import {
   desc as svgDesc,
   el,
   escapeXml,
+  sanitizeHref,
 } from "../../core/svg";
 import { parseMindmap } from "./parser";
 import { layoutMindmap, lineHeightOf, UNDERLINE_GAP, underlineWidthFor } from "./layout";
@@ -114,9 +115,12 @@ function renderLine(
       }
       case "link": {
         const innerStart = tspans.length;
-        for (const inner of tok.value) emit(inner, tok.href);
+        // An unsafe target keeps its text but is neither linked nor underlined.
+        const href = sanitizeHref(tok.href) ?? undefined;
+        for (const inner of tok.value) emit(inner, href);
+        if (!href) break;
         const innerTspans = tspans.splice(innerStart).join("");
-        tspans.push(el("a", { href: tok.href, target: "_blank", rel: "noopener" }, innerTspans));
+        tspans.push(el("a", { href, target: "_blank", rel: "noopener" }, innerTspans));
         break;
       }
       case "checkbox": {

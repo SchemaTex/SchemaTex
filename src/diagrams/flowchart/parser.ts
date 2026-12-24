@@ -584,7 +584,8 @@ function normalizeDirection(dir: string): FlowchartDirection {
 /** Parse simple CSS-ish props: `fill:#f9f,stroke:#333,stroke-width:4px` */
 function parseCssProps(s: string): Record<string, string> {
   const props: Record<string, string> = {};
-  for (const part of s.split(",")) {
+  // `;` separates too, and a comma inside `rgb(1,2,3)` does not.
+  for (const part of s.split(/[,;](?![^()]*\))/)) {
     const colon = part.indexOf(":");
     if (colon < 0) continue;
     const key = part.slice(0, colon).trim();

@@ -1,7 +1,9 @@
+import { routedPlugin } from "../../core/layout/routed-plugin";
+import { layoutCircuitNetlist } from "./autolayout";
 import { firstContentLine } from "../../core/dsl-preprocess";
 import type { DiagramPlugin } from "../../core/types";
 import { parseCircuit } from "./parser";
-import { lintCircuit } from "./lint";
+import { lintCircuitAst } from "./lint";
 import { renderCircuit } from "./renderer";
 
 export const circuit: DiagramPlugin = {
@@ -12,12 +14,10 @@ export const circuit: DiagramPlugin = {
     return first.startsWith("circuit");
   },
   parse: parseCircuit,
-  lint: lintCircuit,
-
-  render(text: string, config): string {
-    const ast = parseCircuit(text);
-    return renderCircuit(ast, config);
-  },
+  ...routedPlugin(
+    "CIRCUIT_ROUTING_DEGRADED", parseCircuit, lintCircuitAst,
+    ast => ast.mode === "netlist" ? layoutCircuitNetlist(ast) : undefined, renderCircuit,
+  ),
 };
 
 export { parseCircuit } from "./parser";

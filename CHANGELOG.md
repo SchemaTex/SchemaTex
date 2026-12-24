@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Security
+
+- Diagram text can no longer inject script or styles into the SVG. Mindmap
+  links with an unsafe target such as `javascript:` keep their text and lose the
+  link (#135). Flowchart `classDef` / `style` / `linkStyle` and phylo clade
+  colours ignore values that are not plain CSS values. The rules live in the
+  shared SVG builder, so they cover every diagram type.
+- Every render is checked before it is returned. Output containing active markup
+  is blocked with a `SECURITY_VIOLATION` error.
+- New `sanitizeSvgMarkup(svg)` export for SVG from elsewhere. The React
+  components apply it before writing to the page.
+
+### Changed
+
+- A drawing with broken coordinates (`NaN`, or a missing or empty viewBox) is now
+  `invalid` with `INVALID_SVG_GEOMETRY`. It used to be returned as `valid` and
+  showed up blank. `render()` throws in this case.
+- Renders have a time budget, 5 seconds by default (`renderBudgetMs`). A render
+  that exceeds it is `partial` with a `RENDER_BUDGET_EXCEEDED` warning.
+- Releases run the whole CI workflow before publishing to npm.
+
+### Fixed
+
+- Genograms with many emotional relationships render about 25 to 60 times faster,
+  with the same drawing. Real three-generation families went from about 30
+  seconds to about 1.
+- A genogram whose generations are circular reports an error instead of hanging.
+- Flowchart styles accept `;` between properties and commas inside `rgb(…)`.
+
 ## [1.1.9] — 2026-11-29
 
 ### Added

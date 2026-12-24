@@ -1,8 +1,9 @@
 import type { LayoutEdge, LayoutNode, LayoutResult, Relationship } from "../../core/types";
 import { edgeLabelObstacles, labelLeader, labelOverlap, placeLabel, type LabelBox, type LabelPoint } from "../../core/label-placement";
+import { checkRenderBudget } from "../../core/budget";
 import { estimateTextWidth } from "../../core/text-metrics";
 import { captionGeometry, structuralCaptions, type RelationshipCaption } from "./captions";
-import { emotionalForm, emotionalPaths, relationshipPoints } from "./line-forms";
+import { emotionalForm, emotionalLines, relationshipPoints } from "./line-forms";
 import { individualPerimeter } from "./symbols";
 
 export const EMOTIONAL_REL_TYPES = new Set([
@@ -14,6 +15,8 @@ export const EMOTIONAL_REL_TYPES = new Set([
   "distrust", "admirer", "limerence",
 ]);
 const GAP = 4;
+/** Farther than `placeLabel` can move a caption from its anchor, padding included. */
+const LABEL_REACH = 100;
 const expand = (b: LabelBox, amount: number): LabelBox => ({
   x: b.x - amount, y: b.y - amount, width: b.width + amount * 2, height: b.height + amount * 2,
 });
@@ -23,19 +26,18 @@ const segmentBox = (a: LabelPoint, b: LabelPoint): LabelBox => ({
 
 /** Slab intersection tests the segment, including horizontal/vertical segments. */
 function intersects(a: LabelPoint, b: LabelPoint, box: LabelBox): boolean {
+  const right = box.x + box.width, bottom = box.y + box.height;
+  // The route search calls this millions of times, and most boxes are nowhere near.
+  if ((a.x <= box.x && b.x <= box.x) || (a.x >= right && b.x >= right) ||
+    (a.y <= box.y && b.y <= box.y) || (a.y >= bottom && b.y >= bottom)) return false;
   let lo = 0, hi = 1;
-  for (const [start, delta, min, max] of [
-    [a.x, b.x - a.x, box.x, box.x + box.width],
-    [a.y, b.y - a.y, box.y, box.y + box.height],
-  ]) {
-    if (Math.abs(delta) < 1e-9) { if (start <= min || start >= max) return false; }
-    else {
-      const t0 = (min - start) / delta, t1 = (max - start) / delta;
-      lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
-      if (lo >= hi) return false;
-    }
-  }
-  return true;
+  const clip = (start: number, delta: number, min: number, max: number): boolean => {
+    if (Math.abs(delta) < 1e-9) return start > min && start < max;
+    const t0 = (min - start) / delta, t1 = (max - start) / delta;
+    lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+    return lo < hi;
+  };
+  return clip(a.x, b.x - a.x, box.x, right) && clip(a.y, b.y - a.y, box.y, bottom);
 }
 
 function sharesRun(a: LabelPoint, b: LabelPoint, c: LabelPoint, d: LabelPoint, clearance: number): boolean {
@@ -57,6 +59,17 @@ function segments(path: string): Array<[LabelPoint, LabelPoint]> {
     return p.slice(1).map((b, i): [LabelPoint, LabelPoint] => [p[i], b]);
   });
 }
+
+const overlapsBox = (a: LabelBox, b: LabelBox): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+const boundsOf = (boxes: LabelBox[]): LabelBox => {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const b of boxes) {
+    left = Math.min(left, b.x); top = Math.min(top, b.y);
+    right = Math.max(right, b.x + b.width); bottom = Math.max(bottom, b.y + b.height);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+};
 
 function symbolBox(node: LayoutNode): LabelBox {
   const { half } = individualPerimeter(node.individual, node.width);
@@ -80,16 +93,13 @@ function reservations(nodes: LayoutNode[], edges: LayoutEdge[], fontSize: number
   ];
 }
 
-function paintedBoxes(edge: LayoutEdge): LabelBox[] {
+function paintedBoxes(edge: LayoutEdge,
+  lines = emotionalLines(relationshipPoints(edge.path), edge.relationship.type)): LabelBox[] {
   const form = emotionalForm(edge.relationship.type);
-  const paths = emotionalPaths(edge.path, edge.relationship.type);
-  const boxes = paths.flatMap(path => {
-    const p = relationshipPoints(path);
-    return p.slice(1).map((b, i) => expand(segmentBox(p[i], b), form.width / 2));
-  });
+  const boxes = lines.flatMap(p => p.slice(1).map((b, i) => expand(segmentBox(p[i], b), form.width / 2)));
   if (edge.relationship.directional) {
     // The marker is 6 stroke widths long and wide, with its tip at the endpoint.
-    const p = relationshipPoints(paths[form.pattern === "broken" ? 1 : 0]), end = p[p.length - 1], prev = p[p.length - 2];
+    const p = lines[form.pattern === "broken" ? 1 : 0], end = p[p.length - 1], prev = p[p.length - 2];
     const length = Math.hypot(end.x - prev.x, end.y - prev.y);
     const ux = (end.x - prev.x) / length, uy = (end.y - prev.y) / length;
     const back = { x: end.x - ux * form.width * 6, y: end.y - uy * form.width * 6 };
@@ -123,7 +133,10 @@ function emotionalCaption(edge: LayoutEdge, occupied: LabelBox[], routes: LabelB
     Math.abs(a - (points.length - 1) / 2) - Math.abs(b - (points.length - 1) / 2) || a - b);
   for (const i of indices) for (const side of [-1, 1]) {
     const p = points[i], previous = points[Math.max(0, i - 1)];
-    const box = placeLabel({ x: p.x, y: p.y + side * (size.height / 2 + GAP + 6 + emotionalForm(edge.relationship.type).width / 2) }, size, paddedObstacles,
+    const anchor = { x: p.x, y: p.y + side * (size.height / 2 + GAP + 6 + emotionalForm(edge.relationship.type).width / 2) };
+    const reach = { x: anchor.x - size.width / 2 - LABEL_REACH, y: anchor.y - size.height / 2 - LABEL_REACH,
+      width: size.width + LABEL_REACH * 2, height: size.height + LABEL_REACH * 2 };
+    const box = placeLabel(anchor, size, paddedObstacles.filter(other => overlapsBox(reach, other)),
       { x: p.x - previous.x, y: p.y - previous.y });
     if (obstacles.some(other => labelOverlap(expand(box, GAP), other) > 0)) continue;
     const leader = labelLeader(box, points);
@@ -142,7 +155,7 @@ export function relationshipCaptions(layout: LayoutResult, fontSize: number): Re
   const labels = structuralCaptions(structural, layout.nodes, fontSize);
   const occupied = reservations(layout.nodes, structural, fontSize);
   const routes = [...structuralRouteBoxes(layout, structural),
-    ...layout.edges.filter(e => EMOTIONAL_REL_TYPES.has(e.relationship.type)).flatMap(paintedBoxes)];
+    ...layout.edges.filter(e => EMOTIONAL_REL_TYPES.has(e.relationship.type)).flatMap(e => paintedBoxes(e))];
   for (const edge of layout.edges.filter(e => EMOTIONAL_REL_TYPES.has(e.relationship.type))) {
     const label = emotionalCaption(edge, occupied, routes);
     if (label) { labels.push(label); occupied.push(...captionReservations(label)); }
@@ -204,9 +217,38 @@ function roundedPath(input: LabelPoint[]): string | undefined {
   return path + ` L ${p[p.length - 1].x} ${p[p.length - 1].y}`;
 }
 
+interface RouteCandidate {
+  /** Corner points of a gutter route, or a finished path. */
+  route: LabelPoint[] | string;
+  /** The drawn route is never shorter than this. */
+  minLength: number;
+  /** Generation order, which settles exact ties. */
+  order: number;
+}
+
+interface ScoredRoute {
+  edge: LayoutEdge;
+  order: number;
+  /** Symbols hit, then length plus caption penalty, then turning. Lower is better. */
+  score: [number, number, number];
+}
+
+function isBetterRoute(a: ScoredRoute, b: ScoredRoute): boolean {
+  const difference = a.score.findIndex((value, i) => value !== b.score[i]);
+  return difference < 0 ? a.order < b.order : a.score[difference] < b.score[difference];
+}
+
+/** `roundedPath` cuts each right-angle corner by at most 16 × (2 − √2) ≈ 9.38. */
+function gutterMinLength(route: LabelPoint[]): number {
+  let length = 0;
+  for (let i = 1; i < route.length; i++) length += Math.hypot(route[i].x - route[i - 1].x, route[i].y - route[i - 1].y);
+  return length - (route.length - 2) * 9.38;
+}
+
 export function routeEmotionalEdges(layout: LayoutResult, relationships: Relationship[], fontSize: number): void {
   const structural = [...layout.edges];
   const structuralSegments = structural.flatMap(e => segments(e.path));
+  const structuralBoxes = structuralSegments.map(([from, to]) => segmentBox(from, to));
   const emotionalSegments: Array<{ points: [LabelPoint, LabelPoint]; clearance: number }> = [];
   const occupied = reservations(layout.nodes, structural, fontSize);
   const routes = structuralRouteBoxes(layout, structural);
@@ -232,10 +274,22 @@ export function routeEmotionalEdges(layout: LayoutResult, relationships: Relatio
     const isCaption = (o: LabelBox) => personCaptions.some(c =>
       c.x === o.x && c.y === o.y && c.width === o.width && c.height === o.height);
     const hardNonCaption = hard.filter(o => !isCaption(o));
-    let best: { edge: LayoutEdge; score: number[] } | undefined;
-    let leastBad: typeof best;
-    const consider = (input: LabelPoint[] | string) => {
-      const path = typeof input === "string" ? input : roundedPath(input);
+    const insideA = expand(symbolA, -0.01), insideB = expand(symbolB, -0.01);
+    const entersEndpoint = (line: LabelPoint[]) => line.slice(1).some((p, i) =>
+      intersects(line[i], p, insideA) || intersects(line[i], p, insideB));
+    // Paint follows the centreline within GAP at every point, except in the middle of a
+    // broken line. A centreline through one of these boxes is therefore always blocked,
+    // which settles most candidates without working out their paint.
+    const centrelineIsPainted = form.pattern !== "broken";
+    const blockingCores = [...hardNonCaption, ...personCaptions.map(o => expand(o, -GAP))
+      .filter(core => core.width > 0 && core.height > 0)];
+    const footprint = form.width / 2 + Math.max(...form.offsets.map(Math.abs), form.pattern === "zigzag" ? 4 : 0);
+    // Farther than any paint or shared-run test below reaches from the centreline.
+    const runClearance = footprint * 2 + GAP * 2 + 10;
+    let best: ScoredRoute | undefined;
+    let leastBad: ScoredRoute | undefined;
+    const evaluate = ({ route, order }: RouteCandidate) => {
+      const path = typeof route === "string" ? route : roundedPath(route);
       if (!path) return;
       const points = relationshipPoints(path);
       let length = 0, turning = 0;
@@ -249,35 +303,65 @@ export function routeEmotionalEdges(layout: LayoutResult, relationships: Relatio
       }
       // Prefer a direct clear route; fewer turns break equal-length ties.
       const cost = length;
-      if (best && cost > best.score[2]) return;
-      if (points.slice(1).some((p, i) => intersects(points[i], p, expand(symbolA, -0.01)) || intersects(points[i], p, expand(symbolB, -0.01)))) return;
+      if (best && cost > best.score[1]) return;
+      if (entersEndpoint(points)) return;
+      const crosses = (box: LabelBox) => {
+        for (let i = 1; i < points.length; i++) if (intersects(points[i - 1], points[i], box)) return true;
+        return false;
+      };
+      // A blocked route only matters while it could still become the fallback.
+      const uselessIfBlocked = (symbolHits: number) => best !== undefined || (leastBad !== undefined &&
+        (symbolHits > leastBad.score[0] || (symbolHits === leastBad.score[0] && cost > leastBad.score[1])));
+      if (centrelineIsPainted && (best || leastBad) && blockingCores.some(crosses) &&
+        uselessIfBlocked(best ? 0 : unrelatedSymbols.filter(crosses).length)) return;
+      // Reject routes that run along another line, first by centreline and then as painted.
+      const reach = expand(boundsOf(points.map(p => ({ ...p, width: 0, height: 0 }))), runClearance);
+      const nearStructural = structuralSegments.filter((_, i) => overlapsBox(reach, structuralBoxes[i]));
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i];
+        if (nearStructural.some(([c, d]) => sharesRun(a, b, c, d, footprint + GAP + 1)) ||
+          emotionalSegments.some(other => sharesRun(a, b, ...other.points, footprint + GAP + other.clearance))) return;
+      }
       const edge: LayoutEdge = { from: rel.from, to: rel.to, relationship: rel, path };
+      const lines = emotionalLines(points, rel.type);
+      if (lines.some(entersEndpoint)) return;
       // Abuse is painted as a zigzag beyond its reserved centreline.
-      const boxes = paintedBoxes(edge).map(box => expand(box,
+      const boxes = paintedBoxes(edge, lines).map(box => expand(box,
         ["abuse", "physical-abuse", "emotional-abuse", "sexual-abuse"].includes(rel.type) ? 4 : 0));
-      const paint = emotionalPaths(path, rel.type).flatMap(segments);
-      if (paint.some(([from, to]) => intersects(from, to, expand(symbolA, -0.01)) || intersects(from, to, expand(symbolB, -0.01)))) return;
-      const captionHits = personCaptions.filter(o => boxes.some(box => labelOverlap(box, expand(o, GAP)) > 0)).length;
-      const symbolHits = unrelatedSymbols.filter(o => boxes.some(box => labelOverlap(box, expand(o, GAP)) > 0)).length;
-      const footprint = form.width / 2 + Math.max(...form.offsets.map(Math.abs), form.pattern === "zigzag" ? 4 : 0);
-      const sharedRuns = segments(path).filter(([a, b]) =>
-        structuralSegments.some(([c, d]) => sharesRun(a, b, c, d, footprint + GAP + 1)) ||
-        emotionalSegments.some(other => sharesRun(a, b, ...other.points, footprint + GAP + other.clearance))).length +
-        paint.filter(([a, b]) => structuralSegments.some(([c, d]) => sharesRun(a, b, c, d, GAP + form.width / 2 + 1))).length;
-      if (sharedRuns) return;
-      const score = [symbolHits, sharedRuns, cost + captionHits * clearance, turning];
-      // Retain the first candidate on an exact tie, for both clear and constrained routes.
-      const degradedDifference = leastBad ? score.findIndex((value, i) => value !== leastBad!.score[i]) : -1;
-      if (!leastBad || (degradedDifference >= 0 && score[degradedDifference] < leastBad.score[degradedDifference])) leastBad = { edge, score };
+      // Only obstacles near this route can touch it.
+      const area = expand(boundsOf(boxes), GAP);
+      const isNear = (o: LabelBox) => overlapsBox(area, o);
+      const nearCaptions = personCaptions.filter(isNear);
+      const touches = (o: LabelBox) => boxes.some(box => labelOverlap(box, o) > 0);
       // Text is protected; its surrounding padding is a modest length penalty,
       // so grazing empty space does not force a detour around the whole family.
-      const blocked = boxes.some(box =>
-        hardNonCaption.some(o => labelOverlap(box, expand(o, GAP)) > 0) ||
-        personCaptions.some(o => labelOverlap(box, o) > 0));
-      if (blocked) return;
-      const difference = best ? score.findIndex((value, i) => value !== best!.score[i]) : -1;
-      if (!best || (difference >= 0 && score[difference] < best.score[difference])) best = { edge, score };
+      const blocked = hardNonCaption.some(o => isNear(o) && touches(expand(o, GAP))) || nearCaptions.some(touches);
+      if (blocked && best) return;
+      const symbolHits = unrelatedSymbols.filter(o => isNear(o) && touches(expand(o, GAP))).length;
+      if (blocked && uselessIfBlocked(symbolHits)) return;
+      if (lines.some(line => line.slice(1).some((b, i) =>
+        nearStructural.some(([c, d]) => sharesRun(line[i], b, c, d, GAP + form.width / 2 + 1))))) return;
+      const captionHits = nearCaptions.filter(o => touches(expand(o, GAP))).length;
+      const scored: ScoredRoute = { edge, order, score: [symbolHits, cost + captionHits * clearance, turning] };
+      if (!leastBad || isBetterRoute(scored, leastBad)) leastBad = scored;
+      if (!blocked && (!best || isBetterRoute(scored, best))) best = scored;
     };
+    const candidates: RouteCandidate[] = [];
+    const consider = (route: LabelPoint[] | string, minLength: number) => {
+      candidates.push({ route, minLength, order: order++ });
+    };
+    const considerGutter = (route: LabelPoint[]) => consider(route, gutterMinLength(route));
+    /** Shortest first, so the first clear route rules out nearly all the others. */
+    const search = () => {
+      candidates.sort((a, b) => a.minLength - b.minLength || a.order - b.order);
+      for (const candidate of candidates) {
+        if (best && candidate.minLength > best.score[1]) break;
+        if ((best || leastBad) && !checkRenderBudget("genogram relationship routing")) break;
+        evaluate(candidate);
+      }
+      candidates.length = 0;
+    };
+    let order = 0;
     // Search from symbol clearance to the drawing's extent by doubling the
     // handle length. Both perpendicular directions are considered equally;
     // there is no case-tuned scale list or privileged upward bend.
@@ -295,7 +379,8 @@ export function routeEmotionalEdges(layout: LayoutResult, relationships: Relatio
           }));
         };
         for (const c of controls(s, start)) for (const d of controls(e, end)) {
-          consider(`M ${start.x} ${start.y} L ${s.x} ${s.y} C ${c.x} ${c.y} ${d.x} ${d.y} ${e.x} ${e.y} L ${end.x} ${end.y}`);
+          consider(`M ${start.x} ${start.y} L ${s.x} ${s.y} C ${c.x} ${c.y} ${d.x} ${d.y} ${e.x} ${e.y} L ${end.x} ${end.y}`,
+            GAP * 2 + Math.hypot(e.x - s.x, e.y - s.y) - 0.001);
         }
       }
     }
@@ -309,28 +394,31 @@ export function routeEmotionalEdges(layout: LayoutResult, relationships: Relatio
       // channels beside the pair itself as well, so a short local detour is on the menu and
       // the length term can prefer it.
       for (const x of [...near(s.x, e.x), ...xs]) {
-        consider([start, s, { x, y: s.y }, { x, y: e.y }, e, end]);
+        considerGutter([start, s, { x, y: s.y }, { x, y: e.y }, e, end]);
       }
       for (const y of [...near(s.y, e.y), ...ys]) {
-        consider([start, s, { x: s.x, y }, { x: e.x, y }, e, end]);
+        considerGutter([start, s, { x: s.x, y }, { x: e.x, y }, e, end]);
       }
     }
+    search();
     // A side gutter plus an inter-row gutter can bypass an obstructed endpoint approach.
     if (!best) {
       for (const start of starts) for (const end of ends) {
         const s = { x: start.x + start.dx * clearance * 2, y: start.y + start.dy * clearance * 2 };
         const e = { x: end.x + end.dx * clearance * 2, y: end.y + end.dy * clearance * 2 };
         for (const x of [xs[0], xs[xs.length - 1]]) for (const y of ys) {
-          consider([start, s, { x, y: s.y }, { x, y }, { x: e.x, y }, e, end]);
-          consider([start, s, { x: s.x, y }, { x, y }, { x, y: e.y }, e, end]);
+          considerGutter([start, s, { x, y: s.y }, { x, y }, { x: e.x, y }, e, end]);
+          considerGutter([start, s, { x: s.x, y }, { x, y }, { x, y: e.y }, e, end]);
         }
       }
+      search();
     }
-    // The same port/gutter search always emits its least-obstructed route when none is clear.
-    const selected = best ?? leastBad!;
+    // Emit the least-obstructed route when none is clear. When every candidate would run
+    // along another line, a straight connection still beats losing the relationship.
+    const selected: { edge: LayoutEdge } = best ?? leastBad ?? { edge: { from: rel.from, to: rel.to, relationship: rel,
+      path: `M ${starts[0].x} ${starts[0].y} L ${ends[0].x} ${ends[0].y}` } };
     layout.edges.push(selected.edge);
     routes.push(...paintedBoxes(selected.edge));
-    const footprint = form.width / 2 + Math.max(...form.offsets.map(Math.abs), form.pattern === "zigzag" ? 4 : 0);
     emotionalSegments.push(...segments(selected.edge.path).map(points => ({ points, clearance: footprint })));
   }
   if (layout.edges.length === structural.length) return;

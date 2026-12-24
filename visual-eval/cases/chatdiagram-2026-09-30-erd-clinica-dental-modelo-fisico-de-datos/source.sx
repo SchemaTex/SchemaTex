@@ -1,0 +1,130 @@
+erd
+title: "Base de Datos Clinica Dental - Diagrama Fisico"
+direction: LR
+
+table fichas {
+  id              uuid         PK
+  documento       varchar(20)  UK NN
+  telefono        varchar(20)
+  numero_historia varchar(20)  UK NN
+}
+
+table odontologos {
+  id             uuid         PK
+  cop            varchar(20)  UK NN
+  nombres        varchar(100) NN
+  apellidos      varchar(100) NN
+  ficha_id       uuid         UK FK -> fichas.id NN
+  activo         boolean      NN
+  creado_en      timestamptz
+  actualizado_en timestamptz
+}
+
+table usuarios {
+  id                       uuid         PK
+  correo                   varchar(150) UK NN
+  contrasena_hash          varchar(255) NN
+  rol                      varchar(50)  NN
+  activo                   boolean      NN
+  tokens_validos_desde     timestamptz  NN
+  creado_en                timestamptz  NN
+  ficha_id                 uuid         UK FK -> fichas.id
+  requiere_cambio_password boolean      NN
+}
+
+table consultorios {
+  id         uuid        PK
+  nombre     varchar(50) UK NN
+  inoperativo boolean     NN
+}
+
+table especialidades {
+  id           uuid         PK
+  nombre       varchar(100) UK NN
+  activo       boolean      NN
+  descripcion  text
+  creado_en    timestamptz
+  actualizado_en timestamptz
+}
+
+table odontologo_especialidad {
+  odontologo_id   uuid        PK FK -> odontologos.id
+  especialidad_id uuid        PK FK -> especialidades.id
+  creado_en       timestamptz
+}
+
+table tratamientos {
+  id               uuid         PK
+  codigo           varchar(20)  UK NN
+  nombre           varchar(150) NN
+  descripcion      text
+  duracion_minutos int          NN
+  especialidad_id  uuid         FK -> especialidades.id NN
+  activo           boolean      NN
+  creado_en        timestamptz
+  actualizado_en   timestamptz
+}
+
+table horarios_atencion {
+  id             uuid        PK
+  odontologo_id  uuid        FK -> odontologos.id NN
+  dia_semana     int         NN
+  hora_inicio    time        NN
+  hora_fin       time        NN
+  creado_en      timestamptz NN
+  actualizado_en timestamptz NN
+}
+
+table bloqueos {
+  id              uuid         PK
+  odontologo_id   uuid         FK -> odontologos.id
+  consultorio_id  uuid         FK -> consultorios.id
+  motivo          varchar(255) NN
+  fecha_inicio    timestamptz  NN
+  fecha_fin       timestamptz  NN
+  creado_en       timestamptz  NN
+  actualizado_en  timestamptz  NN
+}
+
+table consentimientos {
+  id            uuid        PK
+  usuario_id    uuid        FK -> usuarios.id NN
+  fecha         timestamptz NN
+  version_texto varchar(50) NN
+}
+
+table feriados {
+  id          uuid         PK
+  fecha       date         UK NN
+  descripcion varchar(150) NN
+}
+
+table recomendaciones {
+  id          uuid         PK
+  descripcion varchar(255) UK NN
+  activa      boolean      NN
+}
+
+ref odontologos.ficha_id one-mandatory -- one-optional fichas.id : "identifica con"
+ref usuarios.ficha_id one-optional -- one-optional fichas.id : "vincula a"
+ref consentimientos.usuario_id many-mandatory -- one-mandatory usuarios.id : "otorga"
+ref horarios_atencion.odontologo_id many-mandatory -- one-mandatory odontologos.id : "define horario"
+ref odontologo_especialidad.odontologo_id many-mandatory -- one-mandatory odontologos.id : "posee"
+ref odontologo_especialidad.especialidad_id many-mandatory -- one-mandatory especialidades.id : "se ejerce en"
+ref tratamientos.especialidad_id many-mandatory -- one-mandatory especialidades.id : "pertenece a"
+ref bloqueos.odontologo_id many-optional -- one-mandatory odontologos.id : "afecta a"
+ref bloqueos.consultorio_id many-optional -- one-mandatory consultorios.id : "afecta a"
+
+@overrides
+pin usuarios 120,100
+pin fichas 420,100
+pin odontologos 760,100
+pin odontologo_especialidad 1150,100
+pin especialidades 1500,100
+pin tratamientos 1850,100
+pin consentimientos 120,430
+pin horarios_atencion 760,430
+pin bloqueos 1150,430
+pin consultorios 1500,430
+pin feriados 120,760
+pin recomendaciones 420,760

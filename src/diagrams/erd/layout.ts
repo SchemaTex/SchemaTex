@@ -9,7 +9,7 @@ import type {
 } from "../../core/types";
 import { labelOverlap, edgeLabelObstacles, labelPathPoints, type LabelBox } from "../../core/label-placement";
 import { estimateTextWidth } from "../../core/text-metrics";
-import { compactRoute, intersectsBox, obstacleFreeRoute, orthogonalRoute, type RoutePoint } from "../logic/orthogonal-router";
+import { compactRoute, intersectsBox, obstacleFreeRoute, orthogonalRoute, routeBudget, type RouteBudget, type RoutePoint } from "../../core/layout/orthogonal-router";
 import { applyPins } from "../../core/editing";
 
 // ─── Layout constants ─────────────────────────────────────────
@@ -439,6 +439,8 @@ export function layoutErd(ast: ErdAst, pins?: Map<string, { x: number; y: number
   // Route around measured tables; terminal escapes reserve space for cardinality glyphs.
   const placedById = new Map(placed.map((p) => [p.entity.id, p] as const));
   const edges: ErdLayoutEdge[] = [];
+  const budget = routeBudget(700_000);
+  const tableBudget = routeBudget(100_000);
 
 
   for (const r of ast.refs) {
@@ -450,7 +452,7 @@ export function layoutErd(ast: ErdAst, pins?: Map<string, { x: number; y: number
 
     const fromCol = parseRefSide(r.from).column;
     const toCol = parseRefSide(r.to).column;
-    const route = routeOrthogonal(a, b, fromCol, toCol, placed, edges);
+    const route = routeOrthogonal(a, b, fromCol, toCol, placed, edges, budget, tableBudget);
     edges.push({
       ref: r,
       path: route.path,
@@ -528,6 +530,8 @@ function routeOrthogonal(
   toCol: string | undefined,
   entities: ErdLayoutEntity[],
   previous: ErdLayoutEdge[],
+  budget: RouteBudget,
+  tableBudget: RouteBudget,
 ): Pick<ErdLayoutEdge, "path" | "fromAnchor" | "toAnchor"> {
   const clearance = ERD_CONST.WIRE_CLEARANCE;
   const boxes = entities.map(e => ({ left: e.x - clearance, right: e.x + e.width + clearance,
@@ -558,7 +562,15 @@ function routeOrthogonal(
   };
   let best: ReturnType<typeof routeOrthogonal> | undefined;
   let bestCost = Infinity;
-  for (const source of ports(a, b, fromCol)) for (const target of ports(b, a, toCol)) {
+  const routes = previous.map((edge, i) => ({ net: String(i), points: labelPathPoints(edge.path) }));
+  const sources = ports(a, b, fromCol), targets = ports(b, a, toCol);
+  // Spend the remaining search on nearby port pairs first. A Manhattan
+  // lower bound also rules out pairs that cannot improve the current best.
+  const pairs = sources.flatMap(source => targets.map(target => ({ source, target,
+    distance: Math.abs(source.escape.x - target.escape.x) + Math.abs(source.escape.y - target.escape.y),
+  }))).sort((a, b) => a.distance - b.distance);
+  for (const { source, target, distance } of pairs) {
+    if (distance >= bestCost || budget.remaining <= 0) break;
     if (a === b && source.anchor.side === target.anchor.side) continue;
     const glyphs = previous.flatMap(edge => [edge.fromAnchor, edge.toAnchor])
       // An explicitly shared field may legitimately reuse its own endpoint.
@@ -569,7 +581,7 @@ function routeOrthogonal(
     // Unlike separate electrical nets, relationships may reach the same field.
     // Prefer separated routes, but do not make an occupied approach impassable.
     try { middle = obstacleFreeRoute(source.escape, target.escape, [...boxes, ...glyphs],
-      previous.map((edge, i) => ({ net: String(i), points: labelPathPoints(edge.path) })), "relationship", 4); }
+      routes, "relationship", 4, budget); }
     catch (error) {
       if (!(error instanceof Error) || !error.message.startsWith("No obstacle-free orthogonal route")) throw error;
       continue;
@@ -580,8 +592,7 @@ function routeOrthogonal(
       const p = points[i - 1]!, q = points[i]!;
       cost += Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
       // Relationships may cross, but shared-looking strokes are ambiguous in an ERD.
-      for (const edge of previous) {
-        const other = labelPathPoints(edge.path);
+      for (const { points: other } of routes) {
         for (let j = 1; j < other.length; j++) {
           const r = other[j - 1]!, t = other[j]!;
           const vertical = p.x === q.x;
@@ -612,7 +623,7 @@ function routeOrthogonal(
       return { x: anchor.x + d.x * (clearance + 8), y: anchor.y + d.y * (clearance + 8) };
     };
     best = { fromAnchor, toAnchor, path: pathString(compactRoute([
-      fromAnchor, ...orthogonalRoute(escape(fromAnchor), escape(toAnchor), boxes), toAnchor,
+      fromAnchor, ...orthogonalRoute(escape(fromAnchor), escape(toAnchor), boxes, [], "", Infinity, tableBudget), toAnchor,
     ])) };
   }
   return best;

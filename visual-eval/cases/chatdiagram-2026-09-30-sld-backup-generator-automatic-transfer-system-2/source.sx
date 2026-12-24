@@ -1,0 +1,34 @@
+sld "Backup Generator with Automatic Transfer Switch"
+UTIL = utility [voltage: "480V", label: "Utility Service 480V 3ph"]
+KWHM = watthour_meter [label: "Revenue Meter"]
+SVCB = breaker [rating: "1000A", label: "Service Breaker 1000A"]
+ATS1 = ats [rating: "1000A 3-pole", label: "ATS-1 Utility / Generator"]
+GEN = generator [rating: "500 kW / 625 kVA", voltage: "480V", label: "Diesel Gen-Set"]
+GENCB = breaker [rating: "800A", label: "Generator Output Breaker 800A"]
+BUS1 = bus [voltage: "480V", label: "Essential Bus 480V"]
+SA = surge_arrester [label: "Surge Arrester"]
+GFC = ground_fault [rating: "5A pickup", label: "Ground Fault Relay"]
+CB1 = breaker [rating: "250A", label: "CB-1 Life Safety"]
+CB2 = breaker [rating: "400A", label: "CB-2 UPS / IT"]
+CB3 = breaker [rating: "150A", label: "CB-3 Elevator"]
+CB4 = breaker [rating: "100A", label: "CB-4 Emergency Panel"]
+L1 = load [rating: "180A", label: "Egress Lighting & Fire Alarm"]
+L2 = load [rating: "300A", label: "UPS / Server Room"]
+M1 = motor [rating: "75 hp", label: "Elevator Hoist Motor"]
+L3 = load [rating: "60A", label: "Emergency Lighting Panel"]
+UTIL -> KWHM
+KWHM -> SVCB
+SVCB -> ATS1 [cable: "3 x 500 kcmil Cu", cable_insulation: "XLPE"]
+GEN -> GENCB [cable: "3 x 350 kcmil Cu", cable_insulation: "XLPE"]
+GENCB -> ATS1 [cable: "3 x 350 kcmil Cu", cable_insulation: "XLPE"]
+ATS1 -> BUS1 [cable: "3 x 500 kcmil Cu", cable_insulation: "XLPE"]
+BUS1 -> SA
+BUS1 -> GFC
+BUS1 -> CB1
+CB1 -> L1 [cable: "3 x 4/0 Cu"]
+BUS1 -> CB2
+CB2 -> L2 [cable: "3 x 250 kcmil Cu"]
+BUS1 -> CB3
+CB3 -> M1 [cable: "3 x 1/0 Cu"]
+BUS1 -> CB4
+CB4 -> L3 [cable: "3 x 2 Cu"]

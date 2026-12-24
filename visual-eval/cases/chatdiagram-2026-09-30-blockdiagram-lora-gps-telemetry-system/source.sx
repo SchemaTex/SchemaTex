@@ -1,0 +1,22 @@
+blockdiagram "LoRa GPS Telemetry System"
+bat = block("7.4V LiPo\nBattery") [role: reference]
+buck = block("DC-DC Buck\nConverter 3.3V") [role: generic]
+gps = block("GPS NEO-6M\nUART\nTX → GPIO 34\nRX → GPIO 12") [role: sensor]
+tx = block("ESP32\nTransmitter\nUART + SPI") [role: controller]
+loraTX = block("SX1278 LoRa\nTransmitter (SPI)\nMOSI 18 · MISO 19\nSCK 5 · NSS 15\nDIO0 27 · RST 14") [role: actuator]
+usb = block("5V USB\nPower Bank") [role: reference]
+buck2 = block("DC-DC Buck\nConverter 3.3V") [role: generic]
+loraRX = block("SX1278 LoRa\nReceiver (SPI)\nidentical pinout") [role: sensor]
+rx = block("ESP32 DevKit V1\nGround Station") [role: controller]
+oled = block("0.96\" OLED (I2C)\nVoltage · Current\nAltitude · Temp\nGPS coordinates") [role: generic]
+bat -> buck -> tx
+buck -> loraTX
+buck -> gps
+gps -> tx
+tx -> loraTX
+loraTX -> loraRX ["RF link\n433 / 868 MHz"]
+usb -> buck2 -> rx
+buck2 -> loraRX
+buck2 -> oled
+loraRX -> rx
+rx -> oled

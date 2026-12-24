@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-circuit-1965-acme-roadster-dual-relay-fuse-block-circuit",
+  "type": "circuit",
+  "title": "ChatDiagram 2026-09-30 — 1965 Acme Roadster dual-relay fuse-block circuit",
+  "goal": "Evaluate the rendered 1965 Acme Roadster automotive circuit, including its battery, generator and voltage regulator, starter and ignition controls, 12-way fuse block, lighting, horn, turn-signal, wiper, heater, radio, interior-light, fuel-gauge and ground-bus branches. This case guards the regression where Schematex 1.1.x rejects a pin without a declared role, although Schematex 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared component and connection is visibly drawn, including B1, V1, VR1, S1, K1, M1, F0-F12, K2, K3, U1, all switches, lamps, motors, loads, G1, R2 and the GND ground bus."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The BATT, GEN_BATT, GEN_FLD, IGN_RUN, MAIN_BUS, F1_OUT-F12_OUT and GND paths are visually traceable, with the always-hot Row A fuse feeds and switched Row B fuse feeds clearly distinguished."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Relay and control notation is professionally unambiguous: K1 starter control, K2 headlight low/high-beam selection, K3 horn control and U1 flasher branches show their intended contacts, coils or control paths without false junctions."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Labels for the 12 fuse positions, relay and switch names, lighting loads, wire colors, part numbers and the Brown chassis ground bus remain readable at a useful viewing scale."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: circuit-pinrole. In the replay 1.0.14 rendered this source in 14 ms; 1.1.1 failed after 4 ms with: Pin \"FLD:field\" needs a role: input, output, bidirectional, power, or return. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

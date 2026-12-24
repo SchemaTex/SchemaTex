@@ -17,6 +17,7 @@ import {
   type SchematexConfig,
 } from "./core/api";
 import type { SchematexRenderResult } from "./core/diagnostics";
+import { sanitizeSvgMarkup } from "./core/svg-guard";
 import type { SceneItem } from "./core/types";
 import {
   attachInteraction,
@@ -177,6 +178,7 @@ export function SchematexDiagram({
     () => renderResult(dsl, { type, theme, fontFamily, padding }),
     [dsl, type, theme, fontFamily, padding],
   );
+  const html = useMemo(() => sanitizeSvgMarkup(result.svg), [result.svg]);
   const viewportEnabled = useDiagramViewport({
     viewport,
     onViewportChange,
@@ -203,7 +205,7 @@ export function SchematexDiagram({
         <div
           ref={hostRef}
           data-schematex-viewport-host="true"
-          dangerouslySetInnerHTML={{ __html: result.svg }}
+          dangerouslySetInnerHTML={{ __html: html }}
         />
       </div>
     );
@@ -213,7 +215,7 @@ export function SchematexDiagram({
     <div
       className={className}
       style={style}
-      dangerouslySetInnerHTML={{ __html: result.svg }}
+      dangerouslySetInnerHTML={{ __html: html }}
     />
   );
 }
@@ -578,7 +580,7 @@ export function InteractiveSchematexDiagram({
       ref={hostRef}
       className={canvasClassName}
       data-schematex-viewport-host={viewportEnabled ? "true" : undefined}
-      dangerouslySetInnerHTML={{ __html: result.svg }}
+      dangerouslySetInnerHTML={{ __html: sanitizeSvgMarkup(result.svg) }}
     />
   ), [canvasClassName, result.svg, viewportEnabled]);
 

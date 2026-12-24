@@ -1,5 +1,5 @@
 import type { RenderConfig } from "../../core/types";
-import { svgRoot, group, rect, line, path, text as textEl, title as titleEl, desc as descEl, defs, circle, escapeXml } from "../../core/svg";
+import { svgRoot, el, group, rect, line, path, text as textEl, title as titleEl, desc as descEl, defs, circle, escapeXml } from "../../core/svg";
 import { resolveTimelineTheme, type ResolvedTheme, type TimelineTokens } from "../../core/theme";
 import { wrapTextToWidth } from "../../core/text-metrics";
 import { formatDate } from "./dates";
@@ -27,7 +27,7 @@ export function renderTimeline(src: string, config?: RenderConfig): string {
   const children: string[] = [
     titleEl(ast.title ? `Timeline — ${ast.title}` : "Timeline"),
     descEl("Schematex timeline diagram"),
-    defs([`<style>${styleBlock}</style>`]),
+    defs([el("style", {}, styleBlock)]),
   ];
 
   if (ast.title) {

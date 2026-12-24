@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-erd-customer-order-and-review-erd",
+  "type": "erd",
+  "title": "ChatDiagram 2026-09-30 — Customer order and review ERD",
+  "goal": "Evaluate the rendered customer-order ERD, including entities, attributes, cardinalities, and Arabic relationship labels. This case guards a Schematex 1.1.x regression, including the unreleased 1.1.1 ERD fix, where an ERD relationship fails to route even though 1.0.14 drew it.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared entity—CUSTOMER, ADDRESS, CATEGORY, PRODUCT, ORDER, ORDER_LINE, PAYMENT, and REVIEW—is visibly drawn, and every declared relationship between them is visibly connected to the correct entity boxes."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "All relationship lines show the declared cardinalities and remain visually traceable without ambiguous crossings or false junctions, including the CUSTOMER–REVIEW and PRODUCT–REVIEW connections."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Each relationship retains its declared label, including the Arabic labels for ownership, orders, reviews, categorization, order lines, payment, product lines, and received reviews, positioned clearly along the corresponding connector."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Entity names, attribute rows, PK/UK/FK markers, Arabic labels, and connector endpoints remain legible at a useful viewing scale without overlapping text or clipped table content."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: erd-route. In the replay 1.0.14 rendered this source in 8 ms; 1.1.1 failed after 16 ms with: ERD routing failed: CUSTOMER -> REVIEW; no clear terminal route. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

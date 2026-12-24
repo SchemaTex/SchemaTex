@@ -10,6 +10,9 @@ import { normalizeQuotePairs } from "./quotes";
 import { sourceRevision } from "./revision";
 import { TITLE_SCENE_ID } from "./title-scene";
 import { isInteractiveDiagramType } from "./interactive-capabilities";
+import { runWithRenderBudget, type RenderBudgetReport } from "./budget";
+import { sanitizeCssValue } from "./svg";
+import { validateRenderedSvg } from "./svg-guard";
 import {
   diagnosticFromError,
   renderDiagnosticSvg,
@@ -82,6 +85,12 @@ export interface SchematexConfig {
   mode?: "strict" | "preview";
   /** Opt in to derived geometry/source metadata and data-sx-* SVG hooks. */
   scene?: boolean;
+  /**
+   * Time allowed for one render, in milliseconds. Default 5000. Layout searches
+   * stop at the limit and keep their best result, and `renderResult` reports a
+   * `RENDER_BUDGET_EXCEEDED` warning. Pass `Infinity` for no limit.
+   */
+  renderBudgetMs?: number;
 }
 
 const plugins: DiagramPlugin[] = [
@@ -584,32 +593,27 @@ function blockingDiagnosticError(diagnostics: SchematexDiagnostic[]): Error {
   return error;
 }
 
-export function render(text: string, config?: SchematexConfig): string {
-  if (config?.mode === "preview") return renderResult(text, config).svg;
-
-  const prepared0 = preprocess(text);
-  const plugin = detectPlugin(prepared0.text, config);
-  const type = requestedType(plugin, config);
-  const forced = config?.type != null && servesType(plugin, config.type);
-  const prepared = prepareForPlugin(prepared0, plugin, forced, type);
-  const diagnostics = [
-    ...prepared.diagnostics,
-    ...runLint(plugin, prepared.text, config),
-  ];
-  if (hasBlockingDiagnostics(diagnostics)) {
-    throw blockingDiagnosticError(diagnostics);
-  }
-  return renderWithPlugin(prepared, plugin, type, config).svg;
+interface RenderOutcome {
+  type: DiagramType;
+  diagnostics: SchematexDiagnostic[];
+  /** Absent when the DSL was rejected or the output failed the exit check. */
+  output?: { svg: string; scene?: SceneItem[] };
 }
 
-export function renderResult(
+/**
+ * The only path from DSL to SVG. Both public entry points go through it, so no
+ * output can skip the budget or the exit check. Parse failures are thrown;
+ * `onPlugin` lets the caller name the diagram type when that happens.
+ */
+function runRender(
   text: string,
-  config?: SchematexConfig
-): SchematexRenderResult {
-  let plugin: DiagramPlugin | undefined;
-  try {
+  config: SchematexConfig | undefined,
+  onPlugin?: (plugin: DiagramPlugin) => void
+): RenderOutcome {
+  const report = runWithRenderBudget(config?.renderBudgetMs, (): RenderOutcome => {
     const prepared0 = preprocess(text);
-    plugin = detectPlugin(prepared0.text, config);
+    const plugin = detectPlugin(prepared0.text, config);
+    onPlugin?.(plugin);
     const type = requestedType(plugin, config);
     const forced = config?.type != null && servesType(plugin, config.type);
     const prepared = prepareForPlugin(prepared0, plugin, forced, type);
@@ -617,39 +621,81 @@ export function renderResult(
       ...prepared.diagnostics,
       ...runLint(plugin, prepared.text, config),
     ];
-    if (hasBlockingDiagnostics(diagnostics)) {
+    if (hasBlockingDiagnostics(diagnostics)) return { type: plugin.type, diagnostics };
+    const output = renderWithPlugin(prepared, plugin, type, config);
+    const violations = validateRenderedSvg(output.svg);
+    if (violations.length > 0) {
+      return { type: plugin.type, diagnostics: [...violations, ...diagnostics] };
+    }
+    return { type: plugin.type, diagnostics, output };
+  });
+  const outcome = report.value;
+  return report.exceeded
+    ? { ...outcome, diagnostics: [...outcome.diagnostics, budgetDiagnostic(report)] }
+    : outcome;
+}
+
+function budgetDiagnostic(report: RenderBudgetReport<unknown>): SchematexDiagnostic {
+  const time = `${Math.round(report.elapsedMs)} ms, over its ${report.budgetMs} ms budget`;
+  return {
+    severity: "warning",
+    code: "RENDER_BUDGET_EXCEEDED",
+    message: report.cutShort.length > 0
+      ? `Rendering took ${time}. The diagram is complete, but its layout is the best found in that time (stopped early: ${report.cutShort.join(", ")}).`
+      : `Rendering took ${time}.`,
+    hint: "Split the diagram into smaller ones, or raise renderBudgetMs.",
+    fatal: false,
+  };
+}
+
+/**
+ * Render DSL text to an SVG string. Throws when the DSL is invalid or the output
+ * fails the exit check. Warnings, including an exceeded render budget, are only
+ * available from `renderResult`.
+ */
+export function render(text: string, config?: SchematexConfig): string {
+  if (config?.mode === "preview") return renderResult(text, config).svg;
+  const { output, diagnostics } = runRender(text, config);
+  if (!output) throw blockingDiagnosticError(diagnostics);
+  return output.svg;
+}
+
+export function renderResult(
+  text: string,
+  config?: SchematexConfig
+): SchematexRenderResult {
+  let type: DiagramType | null = config?.type ?? null;
+  let diagnostics: SchematexDiagnostic[];
+  try {
+    const outcome = runRender(text, config, (plugin) => {
+      type = plugin.type;
+    });
+    diagnostics = outcome.diagnostics;
+    if (outcome.output) {
       return {
-        ok: false,
-        status: "invalid",
-        type: plugin.type,
-        svg: renderDiagnosticSvg(diagnostics, plugin.type, {
-          fontFamily: config?.fontFamily,
-        }),
+        ok: true,
+        status: diagnostics.length > 0 ? "partial" : "valid",
+        type: outcome.type,
+        svg: outcome.output.svg,
         diagnostics,
+        ...(outcome.output.scene ? { scene: outcome.output.scene } : {}),
       };
     }
-    const rendered = renderWithPlugin(prepared, plugin, type, config);
-    return {
-      ok: true,
-      status: diagnostics.length > 0 ? "partial" : "valid",
-      type: plugin.type,
-      svg: rendered.svg,
-      diagnostics,
-      ...(rendered.scene ? { scene: rendered.scene } : {}),
-    };
   } catch (err) {
-    const type = plugin?.type ?? config?.type ?? null;
-    const diagnostics = [diagnosticFromError(err)];
-    return {
-      ok: false,
-      status: "invalid",
-      type,
-      svg: renderDiagnosticSvg(diagnostics, type, {
-        fontFamily: config?.fontFamily,
-      }),
-      diagnostics,
-    };
+    diagnostics = [diagnosticFromError(err)];
   }
+  return {
+    ok: false,
+    status: "invalid",
+    type,
+    svg: renderDiagnosticSvg(diagnostics, type, { fontFamily: safeFontFamily(config) }),
+    diagnostics,
+  };
+}
+
+/** `fontFamily` ends up inside stylesheets, so an unsafe one is ignored. */
+function safeFontFamily(config?: SchematexConfig): string {
+  return sanitizeCssValue(config?.fontFamily ?? "") || "system-ui, -apple-system, sans-serif";
 }
 
 export function renderPreview(text: string, config?: SchematexConfig): string {
@@ -671,7 +717,7 @@ function renderWithPlugin(
     scene = [];
   }
   const renderConfig: RenderConfig = {
-    fontFamily: config?.fontFamily ?? "system-ui, -apple-system, sans-serif",
+    fontFamily: safeFontFamily(config),
     fontSize: 12,
     theme: config?.theme ?? "default",
     padding: config?.padding ?? 20,

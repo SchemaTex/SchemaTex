@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-circuit-npn-common-emitter-amplifier-2",
+  "type": "circuit",
+  "title": "ChatDiagram 2026-09-30 — NPN common-emitter amplifier",
+  "goal": "Evaluate the rendered NPN Common-Emitter Amplifier circuit, including its Vcc and Vin sources, bias divider, transistor gain stage, coupling capacitors and output load. This case guards a regression written against the 1.1 grammar and still rejected by 1.1.x: the engine should draw it or report a clear, fixable error.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element—Vcc, Vin, C1, R1, R2, Q1, R3, R4, C3, C2 and R5—is visibly drawn, and every declared connection between its labeled nets is represented, including the 0 reference connections and the input-to-output signal path."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The circuit visibly reads as an NPN common-emitter amplifier: R1 and R2 form the base bias divider from Vcc to 0, Q1 connects base to collector and emitter, R3 loads the collector from Vcc, R4 and C3 connect the emitter to 0, and C1/C2 provide input and output coupling."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The four declared functional flows are visually distinguishable and ordered as Input coupling, DC bias divider, Gain stage, and Output coupling, without misleading junctions between power, signal, and ground paths."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Labels for Vcc, Vin, the 0 reference, component identifiers and values—including 10mV, 12V, 10u, 47k, 10k, 4.7k, 1k and 100u—remain readable at a useful viewing scale."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: circuit-current. In the replay 1.0.14 also rejected this source in 2 ms; 1.1.1 failed after 3 ms with: Expected group id: components, flow a -> b, or bus nets: components in order. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

@@ -1,8 +1,10 @@
+import { routedPlugin } from "../../core/layout/routed-plugin";
+import { layoutLogic } from "./layout";
 import { firstContentLine } from "../../core/dsl-preprocess";
 import type { DiagramPlugin } from "../../core/types";
 import { parseLogic } from "./parser";
 import { renderLogic } from "./renderer";
-import { lintLogic } from "./lint";
+import { lintLogicAst } from "./lint";
 
 export const logic: DiagramPlugin = {
   type: "logic",
@@ -11,12 +13,10 @@ export const logic: DiagramPlugin = {
     return first.startsWith("logic");
   },
   parse: parseLogic,
-  lint: lintLogic,
-
-  render(text: string, config): string {
-    const ast = parseLogic(text);
-    return renderLogic(ast, config);
-  },
+  ...routedPlugin(
+    "LOGIC_ROUTING_DEGRADED", parseLogic, lintLogicAst,
+    layoutLogic, renderLogic,
+  ),
 };
 
 export { parseLogic } from "./parser";

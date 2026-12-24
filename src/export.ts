@@ -15,6 +15,8 @@
  * ```
  */
 
+import { escapeXml } from "./core/svg";
+
 export interface PngExportOptions {
   /** Pixel ratio multiplier. Default: 2 (retina/2×). */
   scale?: number;
@@ -114,7 +116,7 @@ export function printSvgAsPdf(svgString: string, title = "Schematex Diagram"): v
 <html>
 <head>
 <meta charset="UTF-8">
-<title>${title}</title>
+<title>${escapeXml(title)}</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { background: #fff; color: #111; }

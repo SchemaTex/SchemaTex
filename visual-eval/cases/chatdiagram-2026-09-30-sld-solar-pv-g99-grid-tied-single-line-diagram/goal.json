@@ -1,0 +1,36 @@
+{
+  "id": "chatdiagram-2026-09-30-sld-solar-pv-g99-grid-tied-single-line-diagram",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "ChatDiagram 2026-09-30 — Solar PV G99 grid-tied single-line diagram",
+  "goal": "Evaluate the rendered Solar PV 4.86 kWp G99 grid-tied single-line diagram and guard the regression in which Schematex 1.1.x fails on bus-tie feeder constraints that Schematex 1.0.14 drew correctly. Visual grading covers topology, notation, and legibility only.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly present, including PV Array → DC Isolator → AcmeSolar SE5000H Inverter → G99 Protection and Anti-Islanding → AC Isolator → MCB Solar Generation → Consumer Unit, DNO Supply → Bi-Directional Export Meter → Main Switch → Main RCD → Consumer Unit, and Consumer Unit → Bi-Directional Export Meter."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The PV DC generation path, protected AC generation path, DNO supply path, and Consumer Unit return/tie to the Bi-Directional Export Meter are visually distinguishable and connected in the declared sequence without false junctions or ambiguous crossings."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The protective and switching devices appear in a professionally understandable order: DC Isolator before the inverter, G99 Protection and Anti-Islanding after the inverter, AC Isolator and MCB before the Consumer Unit, and Main Switch before Main RCD on the utility feeder."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Component labels, cable annotations, ratings, units, and the diagram title remain readable at a useful viewing scale, including 6 mm² DC PV1-F, 4 mm² Cu XLPE, 25 mm² Cu XLPE, and the stated device ratings."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: sld-bustie. In the replay 1.0.14 rendered this source in 4 ms; 1.1.1 failed after 3 ms with: SLD layout failed: cyclic feeder constraints between bus-tie groups. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

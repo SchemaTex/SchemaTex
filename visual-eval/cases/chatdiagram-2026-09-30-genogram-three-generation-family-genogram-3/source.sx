@@ -1,0 +1,105 @@
+genogram "Familia Navarro Molina"
+  ricardo [male, label: "Ricardo Navarro"]
+  beatriz [female, label: "Beatriz Salas"]
+  ricardo -- beatriz
+    marcos [male, label: "Marcos Ernesto Navarro"]
+
+  teresa [female, label: "Teresa"]
+  nn_teresa [male, label: "Padre N.N."]
+  teresa -- nn_teresa
+    adriana [female, label: "Adriana Pineda Castaño", note: "Sus 3 hijos (Sergio, Mateo y Elena) crecieron juntos en el mismo hogar"]
+    mercedes [female, label: "Mercedes (Meri)"]
+
+  ramiro [male, label: "Ramiro Molina"]
+  clara_ines [female, label: "Clara Inés Vega"]
+  ramiro -- clara_ines
+    miguel [male, deceased, label: "Miguel Molina", conditions: cancer-gastrico(full, #9c27b0), note: "Fallecido por cáncer gástrico"]
+
+  salcedo_miguel [male, label: "Miguel Salcedo"]
+  elvira [female, label: "Elvira Pardo"]
+  salcedo_miguel -- elvira
+    ines [female, label: "Inés Salcedo Pardo"]
+    lucia_helena [female, label: "Lucía Helena Pardo"]
+
+  miguel -- ines
+    karen [female, deceased, age: 42, label: "Karen Juliana Molina Salcedo"]
+    diego_alfonso [male, age: 41, label: "Diego Alfonso Molina Salcedo"]
+    natalia [female, age: 40, label: "Natalia Carolina Molina Salcedo"]
+
+  hernan [male, label: "Hernán Cárdenas"]
+  lucia_helena -- hernan
+
+  sonia [female, label: "Sonia"]
+  marcos -- sonia
+    alexander [male, label: "Alexander"]
+
+  marcos ~/~ adriana
+    sergio [male, age: 38, label: "Sergio Alejandro Navarro Pineda"]
+
+  nn_fabian [male, label: "Padre N.N."]
+  adriana ~/~ nn_fabian
+    fabian [male, age: 44, label: "Fabián Mauricio Herrera"]
+
+  oscar [male, label: "Óscar Rojas Manrique"]
+  adriana ~ oscar
+    elena [female, age: 32, label: "Elena Marcela Rojas"]
+
+  natalia -- sergio "Hogar: Verónica, Gabriela y la mascota Estrella (6 años)"
+    veronica [female, index, label: "Verónica Alejandra Navarro Molina"]
+    gabriela [female, age: 9, label: "Gabriela Valentina Navarro Molina"]
+
+  patricia [female, label: "Patricia"]
+  fabian -/- patricia
+    sebastian [male, age: 23, label: "Sebastián"]
+
+  nn_madre_fabian [female, label: "Madre N.N. (nombre no recordado)"]
+  fabian ~/~ nn_madre_fabian
+    hija_desconocida [female, label: "Hija (nombre desconocido)"]
+
+  lorena [female, label: "Lorena"]
+  diego_alfonso -- lorena
+    valeria [female, age: 15, label: "Valeria Alexandra Molina"]
+
+  cristian [male, label: "Cristian"]
+  karen -- cristian
+
+  roberto [male, label: "Roberto"]
+  elena -- roberto
+    mateo_d [male, age: 6, label: "Mateo"]
+    bruno [male, age: 2, label: "Bruno"]
+
+  nn_pareja_anterior [male, label: "Pareja anterior N.N."]
+  mercedes ~/~ nn_pareja_anterior
+    julieta [female, label: "Julieta"]
+
+  eduardo [male, label: "Eduardo"]
+  mercedes ~ eduardo
+
+  felipe [male, label: "Felipe"]
+  julieta -- felipe
+    tomas_r [male, label: "Tomás (hijo de Julieta y Felipe)"]
+
+  marcos -abuse-> adriana "Conflicto severo / violencia intrafamiliar"
+  veronica -close- karen "Vínculo muy fuerte"
+  veronica -distant-> diego_alfonso "Vínculo distante"
+  karen -hostile- cristian "Relación conflictiva"
+  diego_alfonso -distant-> lorena "Distante, solo apoyo económico"
+  fabian -distant-> hija_desconocida "Distante, solo apoyo económico"
+
+@overrides
+pin gabriela 1264.02,617
+pin valeria 1449.98,617
+pin veronica 1078.71,617
+pin hija_desconocida 910.19,617
+pin patricia 304.04,438
+pin nn_madre_fabian 433.77,438
+pin fabian 613.89,438
+pin karen 2070.71,438
+pin diego_alfonso 1948.31,438
+pin natalia 1673.92,438
+pin cristian 990.4,438
+pin felipe 898.24,438
+pin tomas_r 705.04,617
+pin adriana 668.75,259
+pin marcos 360.01,259
+pin lorena 2231.92,438

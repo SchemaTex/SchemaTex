@@ -8,6 +8,7 @@
  * straight into the page.
  */
 import type { DiagramType, SLDNodeType, LogicGateType } from "./core/types";
+import { el } from "./core/svg";
 import { resolveBaseTheme, resolveIndustrialTheme, resolveFloorplanTheme } from "./core/theme";
 import { circuitStylesheet } from "./diagrams/circuit/renderer";
 import { pidStylesheet } from "./diagrams/pid/renderer";
@@ -55,7 +56,7 @@ function humanize(id: string): string {
 
 function svgDoc(viewBox: string, css: string, inner: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" class="lt-symbol">` +
-    `<style>${css}</style>${inner}</svg>`;
+    `${el("style", {}, css)}${inner}</svg>`;
 }
 
 // ── Circuit (IEEE 315) ─────────────────────────────────────────────

@@ -11,7 +11,7 @@ import type { EntityAST, EntityNode, EntityEdge, EntityType } from "../../core/t
 
 import { wrapTextToWidth, estimateMaxLineWidth } from "../../core/text-metrics";
 
-import { orthogonalRoute, compactRoute, intersectsBox, type RoutePoint, type RoutedNet } from "../logic/orthogonal-router";
+import { orthogonalRoute, compactRoute, intersectsBox, type RoutePoint, type RoutedNet } from "../../core/layout/orthogonal-router";
 import { labelPathPoints, labelOverlap, edgeLabelObstacles } from "../../core/label-placement";
 
 export interface EntityLayoutNode {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { parseLogic } from "../../src/diagrams/logic/parser";
 import { layoutLogic } from "../../src/diagrams/logic/layout";
-import { intersectsBox, orthogonalRoute } from "../../src/diagrams/logic/orthogonal-router";
+import { intersectsBox, orthogonalRoute } from "../../src/core/layout/orthogonal-router";
 
 const source = (id: string) =>
   readFileSync(

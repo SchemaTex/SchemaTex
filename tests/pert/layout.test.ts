@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { segmentEntersBox } from "../../src/diagrams/logic/orthogonal-router";
+import { segmentEntersBox } from "../../src/core/layout/orthogonal-router";
 import { renderPert } from "../../src/diagrams/pert/renderer";
 import { describe, expect, it } from "vitest";
 import { parsePert } from "../../src/diagrams/pert/parser";

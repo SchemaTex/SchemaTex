@@ -272,6 +272,11 @@ function assignGenerations(graph: LayoutGraph): void {
         const childGen = partnerGen + 1;
         const existing = generations.get(childId);
         if (existing === undefined || existing < childGen) {
+          // More generations than people means the family has no consistent order.
+          if (childGen >= allIds.length) {
+            const name = individuals.get(childId)?.label ?? childId;
+            throw new Error(`Genogram generations are circular around "${name}": someone is their own ancestor, or the partner of their own ancestor. Check the parent-child and partner relationships.`);
+          }
           generations.set(childId, childGen);
           changed = true;
         }

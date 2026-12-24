@@ -1,0 +1,38 @@
+sld "Backup Generator with Automatic Transfer Switch"
+UTIL = utility [voltage: "13.8kV", label: "Utility supply 13.8 kV"]
+WHM = watthour_meter [label: "Utility kWh meter"]
+SW1 = switch_load [rating: "1200A", label: "Service disconnect"]
+XFMR = transformer_dy [rating: "1000 kVA", label: "Main transformer 13.8kV / 480V"]
+CT1 = ct [label: "CT 800/5A"]
+ATS1 = ats [rating: "800A", label: "ATS-1 (3-pole, delayed transfer)"]
+GEN = generator [rating: "625 kVA / 500 kW", voltage: "480V", label: "Emergency generator, diesel"]
+CB_G = breaker [rating: "800A", label: "Generator output breaker (52G)"]
+BUS1 = bus [voltage: "480V", label: "Emergency distribution bus"]
+CB1 = breaker [rating: "200A", label: "Fire pump feeder"]
+CB2 = breaker [rating: "150A", label: "Elevator feeder"]
+CB3 = breaker [rating: "100A", label: "Life-safety lighting"]
+CB4 = breaker [rating: "125A", label: "UPS / data-room feeder"]
+CB5 = breaker [rating: "63A", label: "Generator auxiliaries"]
+L1 = load [label: "Fire pump 75 hp"]
+L2 = load [label: "Elevators 2 x 30 hp"]
+L3 = load [label: "Egress lighting"]
+L4 = load [label: "UPS 80 kVA"]
+L5 = motor [label: "Block heater / fuel pump"]
+UTIL -> WHM
+WHM -> SW1
+SW1 -> XFMR
+XFMR -> CT1
+CT1 -> ATS1 [label: "Normal source"]
+GEN -> CB_G
+CB_G -> ATS1 [label: "Emergency source"]
+ATS1 -> BUS1
+BUS1 -> CB1
+CB1 -> L1
+BUS1 -> CB2
+CB2 -> L2
+BUS1 -> CB3
+CB3 -> L3
+BUS1 -> CB4
+CB4 -> L4
+BUS1 -> CB5
+CB5 -> L5

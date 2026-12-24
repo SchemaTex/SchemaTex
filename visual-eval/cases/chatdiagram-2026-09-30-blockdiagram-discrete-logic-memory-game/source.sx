@@ -1,0 +1,41 @@
+blockdiagram "Memory Memory Game — Discrete Logic (no MCU)"
+por = block("Power-On Reset\n(system clear)") [role: reference]
+clk1k = block("1 kHz Fast Clock\n(555 + RC)") [role: reference]
+clk1hz = block("1 Hz Slow Clock\n(divide-by-1000)") [role: reference]
+rng = block("2-bit Free-Running Counter\nRNG: 00-01-10-11") [role: generic]
+btn = block("4 Push Buttons\nS1 S2 S3 S4") [role: sensor]
+enc = block("4-to-2 Encoder\n+ 4-input OR = BTN_PRESSED") [role: controller]
+ram = block("16 x 2 RAM\nsequence store, 16 steps max") [role: plant]
+amux = block("4-bit 2:1 MUX\nRAM address select") [role: actuator]
+lvl = block("4-bit Level Counter\ncurrent sequence length") [role: generic]
+stp = block("4-bit Step Counter\nplayback / listen pointer") [role: generic]
+cmp = block("2-bit Comparator\nRAM data vs input code") [role: controller]
+len = block("4-bit Comparator\nStep equals Level") [role: sensor]
+fsm = block("FSM Control Unit\nD-FF: PLAY / LISTEN / WRITE") [role: controller]
+dec = block("2-to-4 Decoder\n+ LED enable AND") [role: actuator]
+leds = block("4 Colour LEDs\nG R Y B") [role: generic]
+fail = block("Game-Over D-FF\n+ Fail LED + lockout") [role: generic]
+clk1k -> rng
+clk1hz -> fsm
+por -> fsm
+btn -> enc
+enc -> cmp ["2-bit input code"]
+enc -> dec ["live button echo"]
+enc -> fsm ["BTN_PRESSED"]
+ram -> cmp ["2-bit data out"]
+ram -> dec ["2-bit colour code"]
+rng -> ram ["2-bit random data"]
+lvl -> amux
+stp -> amux
+amux -> ram ["A3..A0"]
+cmp -> fsm ["correct / wrong"]
+len -> fsm ["end of sequence"]
+lvl -> len
+stp -> len
+fsm -> amux ["addr select"]
+fsm -> ram ["WE"]
+fsm -> lvl ["INC"]
+fsm -> stp ["INC / CLR"]
+fsm -> dec ["LED enable"]
+fsm -> cmp ["verify enable"]
+fsm -> fail ["game over"]

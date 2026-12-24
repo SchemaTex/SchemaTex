@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-genogram-three-generation-family-genogram-3",
+  "type": "genogram",
+  "title": "ChatDiagram 2026-09-30 — Three-generation family genogram (3)",
+  "goal": "Evaluate the rendered genogram “Familia Navarro Molina,” including its family structures, descendants, relationship types, annotations, ages, deceased markers and health condition. This case guards the Schematex 1.1.x regression where rendering this genogram takes seconds (up to ~10 s) instead of milliseconds, freezing the page.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared person node and every declared family or relationship connection is visibly present, including the Ricardo–Beatriz, Teresa–Padre N.N., Ramiro–Clara Inés, Miguel–Inés, Marcos–Sonia, Adriana’s partnerships, and all descendant links."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "Parent-child, couple, separated-couple, conflict, close, hostile and distant relationships are visually distinguishable and attached to the correct people, including Marcos–Adriana conflict, Verónica–Karen close, Karen–Cristian hostile, and the three distant relationships."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "Genogram notation correctly communicates sex, deceased status, index status, ages, Miguel Molina’s gastric-cancer condition, and the household annotation connecting Natalia and Sergio with Verónica, Gabriela and Estrella."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Names, ages, relationship labels, notes and special markers remain legible at a useful viewing scale without overlapping nodes or obscuring family connections."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: genogram-timeout. In the replay 1.0.14 rendered this source in 10 ms; 1.1.1 rendered after 3118 ms. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

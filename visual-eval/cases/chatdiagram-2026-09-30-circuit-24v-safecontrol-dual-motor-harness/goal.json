@@ -1,0 +1,35 @@
+{
+  "id": "chatdiagram-2026-09-30-circuit-24v-safecontrol-dual-motor-harness",
+  "type": "circuit",
+  "title": "ChatDiagram 2026-09-30 — 24V SafeControl dual-motor harness",
+  "goal": "Evaluate the rendered circuit showing the 24V DC Control Harness with the SafeControl Controller, Y-splitter harness, dual pressuriser motors, fuses, terminal blocks and supply. This case guards a regression written against the 1.1 grammar and still rejected by 1.1.x: the engine should draw it or report a clear, fixable error.",
+  "split": "holdout",
+  "rubric": [
+    {
+      "id": "requirement-1",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly represented, including the 24V DC PSU V1, fuses F1/F2/F3, terminal blocks T1/T2/T3/T4, SafeControl Controller U1, Pressuriser Motors M1/M2, supply/control/splitter/motor groups, and the declared flow from supply to control to splitter to motors."
+    },
+    {
+      "id": "requirement-2",
+      "severity": "major",
+      "must": "The 24V power paths visibly trace from V1 through F1 to U1 and through F2/F3 to M1/M2, while the PWM/control path visibly traces from U1 through T2 and T4 to the input of both motors without falsely joining power and signal nets."
+    },
+    {
+      "id": "requirement-3",
+      "severity": "major",
+      "must": "The terminal-block roles and motor/controller pin relationships are shown with professional circuit notation: T1 power and return, U1 VCC/GND/PWM, T2 C output with A/B bidirectional pins, T3 disconnected taped-off A/B pins, T4 IN/OUT1/OUT2, and M1/M2 power, return and input connections."
+    },
+    {
+      "id": "requirement-4",
+      "severity": "minor",
+      "must": "Labels including “24V DC PSU 31.2A,” fuse ratings, “AirGuard SafeControl Controller,” “Y-splitter harness yellow PWM,” “Pins A and B disconnected taped off,” and both motor names remain readable at a useful viewing scale."
+    }
+  ],
+  "provenance": {
+    "kind": "production-output-replay",
+    "product": "ChatDiagram",
+    "window": "2026-09-07 through 2026-09-30 PT",
+    "notes": "Selected from a 7,599-drawing replay of real ChatDiagram output rendered with schematex 1.0.14, 1.1.0 and 1.1.1. Regression class: circuit-current. In the replay 1.0.14 also rejected this source in 3 ms; 1.1.1 failed after 27 ms with: No clear branch junction. Personal, company and project names are replaced with neutral placeholders; no customer IDs or prompt text are included. These are evaluation inputs, not approved professional reference designs."
+  }
+}

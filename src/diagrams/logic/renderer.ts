@@ -72,7 +72,7 @@ function renderGateBody(
       }
     }
 
-    if (n.gateType === "TRISTATE_BUF" || n.gateType === "TRISTATE_INV") {
+    if (n.gateType === "TRISTATE_BUF" || n.gateType === "TRISTATE_INV" || n.gateType === "OPEN_DRAIN") {
       const enable = g.inputPins.find(pin => pin.id === "en");
       if (enable) {
         out.push(el("line", {
@@ -152,7 +152,7 @@ function renderGateBody(
         text(
           {
             x: pin.x + 5,
-            y: pin.id === "S" ? pin.y - 18 : pin.y + 3,
+            y: n.gateType === "MUX" && pin.id === "S" ? pin.y - 18 : pin.y + 3,
             class: "schematex-logic-pin-label",
           },
           pin.label
@@ -166,7 +166,7 @@ function renderGateBody(
         text(
           {
             x: pin.x - 6,
-            y: pin.id === "S" ? pin.y - 18 : pin.y + 3,
+            y: pin.y + 3,
             class: "schematex-logic-pin-label",
             "text-anchor": "end",
           },
@@ -196,9 +196,8 @@ function renderGateBody(
   return out;
 }
 
-export function renderLogic(ast: LogicGateAST, config?: RenderConfig): string {
+export function renderLogic(ast: LogicGateAST, config?: RenderConfig, layout = layoutLogic(ast)): string {
   const style: LogicGateStyle = ast.style ?? "ansi";
-  const layout = layoutLogic(ast);
   const { width, height } = layout;
   const t = resolveIndustrialTheme(config?.theme ?? "default");
 

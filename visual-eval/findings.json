@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "description": "Git-tracked visual & structural findings from the AI-native eval flywheel (replaces browser-only localStorage review notes).",
+  "findings": [
+    {
+      "id": "finding-circuit-ground-vcc-orientation",
+      "type": "circuit",
+      "severity": "blocker",
+      "category": "symbol-geometry",
+      "status": "fixed-verified",
+      "verifiedBy": ["hard-gate", "gemini-4-neon-blind", "opus-5.6-blind"],
+      "summary": "Fixed Day-1 X/Y coordinate swap on default ground and vcc symbols; added symbol geometry contract test.",
+      "cases": [
+        "chatdiagram-2026-09-30-circuit-npn-common-emitter-amplifier",
+        "circuit-weekly-2026-09-20-sensor-pump"
+      ]
+    },
+    {
+      "id": "finding-circuit-group-terminal-block-nan",
+      "type": "circuit",
+      "severity": "blocker",
+      "category": "geometry-nan",
+      "status": "fixed-verified",
+      "verifiedBy": ["hard-gate", "gemini-4-neon-blind", "opus-5.6-blind"],
+      "summary": "Fixed group bounding-box NaN when containing terminal_block; dual-motor harness dropped from 22 NaNs to 0.",
+      "cases": [
+        "chatdiagram-2026-09-30-circuit-24v-safecontrol-dual-motor-harness"
+      ]
+    },
+    {
+      "id": "finding-logic-dff-reset-crash-and-drop",
+      "type": "logic",
+      "severity": "blocker",
+      "category": "routing-and-pins",
+      "status": "fixed-verified",
+      "verifiedBy": ["hard-gate", "gemini-4-neon-blind", "opus-5.6-blind"],
+      "summary": "Fixed 3-arg DFF(D, CLK, RST) TypeError crash and shared RST wire drop with ID-rename/reorder invariance tests.",
+      "cases": [
+        "chatdiagram-2026-09-30-logic-four-way-traffic-light-controller-logic"
+      ]
+    },
+    {
+      "id": "finding-core-render-budget-and-xss",
+      "type": "core",
+      "severity": "blocker",
+      "category": "security-and-budget",
+      "status": "fixed-verified",
+      "verifiedBy": ["hard-gate", "security-xss-test", "render-budget-test"],
+      "summary": "Patched all 4 XSS vectors (mindmap/flowchart/phylo/circuit), added core output honesty gate and global render budget; 48/48 real cases now pass <5s.",
+      "cases": [
+        "chatdiagram-2026-09-30-genogram-three-generation-family-genogram-1",
+        "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring"
+      ]
+    },
+    {
+      "id": "finding-r2-circuit-collinear-fallback-shorts",
+      "type": "circuit",
+      "severity": "blocker",
+      "category": "routing-separation",
+      "status": "open",
+      "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
+      "summary": "When routing falls back on dense circuits, separate nets can still share a collinear vertical/horizontal trunk and read like electrical shorts (e.g. ESP32 right-hand bus, ATS X1 terminals, pump T1).",
+      "cases": [
+        "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring",
+        "circuit-weekly-2026-09-20-ats-wiring",
+        "circuit-professional-2026-09-20-remote-pump-control"
+      ]
+    },
+    {
+      "id": "finding-r2-circuit-terminal-pin-strike-and-polarity",
+      "type": "circuit",
+      "severity": "major",
+      "category": "symbol-and-labels",
+      "status": "open",
+      "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
+      "summary": "Terminal-block pin labels are struck through by pin wires/circles (T1-T4, X1); vertical DC voltage sources render +/- polarity marks sideways; U1 controller label overflows box.",
+      "cases": [
+        "chatdiagram-2026-09-30-circuit-24v-safecontrol-dual-motor-harness",
+        "chatdiagram-2026-09-30-circuit-npn-common-emitter-amplifier",
+        "circuit-weekly-2026-09-20-ats-wiring"
+      ]
+    },
+    {
+      "id": "finding-r2-circuit-long-label-leaders",
+      "type": "circuit",
+      "severity": "major",
+      "category": "label-placement",
+      "status": "open",
+      "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
+      "summary": "Label placement pushes callouts far away with long diagonal dashed leaders cutting across schematics (e.g. C5 in ESP32 PI, K2/L2 in pump control, T1 crossing H3 in ATS).",
+      "cases": [
+        "chatdiagram-2026-09-30-circuit-dual-analog-pi-control-with-esp32-monitoring",
+        "circuit-professional-2026-09-20-remote-pump-control",
+        "circuit-weekly-2026-09-20-ats-wiring"
+      ]
+    },
+    {
+      "id": "finding-r2-logic-single-column-aspect-and-group-titles",
+      "type": "logic",
+      "severity": "major",
+      "category": "layout-and-groups",
+      "status": "open",
+      "discoveredBy": ["opus-5.6-blind", "gemini-4-neon-blind"],
+      "summary": "Sequential logic with feedback stacks gates into a single very tall column (~1400x7852) and wires/halos clip group titles.",
+      "cases": [
+        "chatdiagram-2026-09-30-logic-four-way-traffic-light-controller-logic"
+      ]
+    }
+  ]
+}
