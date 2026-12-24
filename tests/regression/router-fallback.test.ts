@@ -28,8 +28,11 @@ it("renders a circuit whose vertical supply connection exhausts clean routes", (
 });
 
 it("renders logic whose fan-out exhausts obstacle-free routes", () => {
-  const gates = Array.from({ length: 12 }, (_, i) => `G${i}`);
-  const { svg, status, diagnostics } = renderResult(`logic\ninput A,B,C\noutput Z\n${gates.map(id => `${id} = AND(A,B,C)`).join("\n")}\nZ = OR(${gates.join(",")})`);
+  const inputs = Array.from({ length: 8 }, (_, i) => `I${i}`);
+  const gates = Array.from({ length: 30 }, (_, i) => `G${i}`);
+  const { svg, status, diagnostics } = renderResult(
+    `logic\ninput ${inputs.join(",")}\noutput Z\n${gates.map(id => `${id} = AND(${inputs.join(",")})`).join("\n")}\nZ = OR(${gates.join(",")})`,
+  );
   expect(svg).toContain("<svg");
   expect(svg).toContain('data-to="Z"');
   expect(status).toBe("partial");

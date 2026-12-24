@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="schematex-logic" viewBox="0 0 770 361" width="770" height="361" role="img" data-diagram-type="logic"><title>1-bit Full Adder</title>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="schematex-logic" viewBox="0 0 710 356" width="710" height="356" role="img" data-diagram-type="logic"><title>1-bit Full Adder</title>
 <desc>Logic gate diagram with 5 gates, 3 inputs, 2 outputs</desc>
 <defs><style>.schematex-logic { font-family: system-ui, -apple-system, sans-serif; }
 .schematex-logic-gate-body { fill: #ffffff; stroke: #111111; stroke-width: 1.75; stroke-linejoin: round; }
@@ -12,6 +12,7 @@
 .schematex-logic-junction { fill: #111111; }
 .schematex-logic-port-label { font: 13px system-ui, sans-serif; fill: #111111; }
 .schematex-logic-pin-label { font: 9px sans-serif; fill: #222222; }
+.schematex-logic-pin-overline { stroke: #222222; stroke-width: 1; }
 .schematex-logic-gate-type { font: 10px sans-serif; fill: #555555; }
 .schematex-logic-gate-iec-label { font: bold 13px sans-serif; fill: #111111; }
 .schematex-logic-title { font: 700 16px sans-serif; fill: #111111; }
@@ -19,49 +20,49 @@
 .schematex-logic-module-label { font: 11px sans-serif; fill: #555555; font-style: italic; }
 [data-gate-type="unknown"] .schematex-logic-gate-body { stroke: #1d4e89; stroke-dasharray: 5 3; }
 [data-gate-type="unknown"] .schematex-logic-gate-iec-label { fill: #1d4e89; }</style></defs>
-<g transform="translate(0, 20)"><g class="schematex-logic-modules"></g>
-<g class="schematex-logic-wires"><path d="M 60,39 L 172,39" class="schematex-logic-wire-clearance"/><path d="M 60,39 L 172,39" class="schematex-logic-wire" data-from="A" data-to="s1"/>
-<path d="M 60,69 L 172,69" class="schematex-logic-wire-clearance"/><path d="M 60,69 L 172,69" class="schematex-logic-wire" data-from="B" data-to="s1"/>
-<path d="M 230,54 L 302,54 L 302,39 L 332,39" class="schematex-logic-wire-clearance"/><path d="M 230,54 L 302,54 L 302,39 L 332,39" class="schematex-logic-wire" data-from="s1" data-to="Sum"/>
-<path d="M 60,296 L 290,296 L 290,69 L 332,69" class="schematex-logic-wire-clearance"/><path d="M 60,296 L 290,296 L 290,69 L 332,69" class="schematex-logic-wire" data-from="Cin" data-to="Sum"/>
-<path d="M 60,39 L 78,39 L 78,179 L 180,179" class="schematex-logic-wire-clearance"/><path d="M 60,39 L 78,39 L 78,179 L 180,179" class="schematex-logic-wire" data-from="A" data-to="c1"/>
-<path d="M 60,69 L 70,69 L 70,209 L 180,209" class="schematex-logic-wire-clearance"/><path d="M 60,69 L 70,69 L 70,209 L 180,209" class="schematex-logic-wire" data-from="B" data-to="c1"/>
-<path d="M 230,54 L 298,54 L 298,179 L 340,179" class="schematex-logic-wire-clearance"/><path d="M 230,54 L 298,54 L 298,179 L 340,179" class="schematex-logic-wire" data-from="s1" data-to="c2"/>
-<path d="M 60,296 L 290,296 L 290,209 L 340,209" class="schematex-logic-wire-clearance"/><path d="M 60,296 L 290,296 L 290,209 L 340,209" class="schematex-logic-wire" data-from="Cin" data-to="c2"/>
-<path d="M 240,194 L 258,194 L 258,150 L 462,150 L 462,179 L 498,179" class="schematex-logic-wire-clearance"/><path d="M 240,194 L 258,194 L 258,150 L 462,150 L 462,179 L 498,179" class="schematex-logic-wire" data-from="c1" data-to="Cout"/>
-<path d="M 400,194 L 462,194 L 462,209 L 498,209" class="schematex-logic-wire-clearance"/><path d="M 400,194 L 462,194 L 462,209 L 498,209" class="schematex-logic-wire" data-from="c2" data-to="Cout"/>
+<g transform="translate(0, 20)"><g class="schematex-logic-wires"><path d="M 60,261 L 110,261 L 110,97 L 172,97" class="schematex-logic-wire-clearance"/><path d="M 60,261 L 110,261 L 110,97 L 172,97" class="schematex-logic-wire" data-from="A" data-to="s1"/>
+<path d="M 60,291 L 130,291 L 130,127 L 172,127" class="schematex-logic-wire-clearance"/><path d="M 60,291 L 130,291 L 130,127 L 172,127" class="schematex-logic-wire" data-from="B" data-to="s1"/>
+<path d="M 230,112 L 248,112 L 248,39 L 332,39" class="schematex-logic-wire-clearance"/><path d="M 230,112 L 248,112 L 248,39 L 332,39" class="schematex-logic-wire" data-from="s1" data-to="Sum"/>
+<path d="M 60,194 L 78,194 L 78,69 L 332,69" class="schematex-logic-wire-clearance"/><path d="M 60,194 L 78,194 L 78,69 L 332,69" class="schematex-logic-wire" data-from="Cin" data-to="Sum"/>
+<path d="M 60,261 L 180,261" class="schematex-logic-wire-clearance"/><path d="M 60,261 L 180,261" class="schematex-logic-wire" data-from="A" data-to="c1"/>
+<path d="M 60,291 L 180,291" class="schematex-logic-wire-clearance"/><path d="M 60,291 L 180,291" class="schematex-logic-wire" data-from="B" data-to="c1"/>
+<path d="M 230,112 L 248,112 L 248,179 L 340,179" class="schematex-logic-wire-clearance"/><path d="M 230,112 L 248,112 L 248,179 L 340,179" class="schematex-logic-wire" data-from="s1" data-to="c2"/>
+<path d="M 60,194 L 78,194 L 78,69 L 284,69 L 284,209 L 340,209" class="schematex-logic-wire-clearance"/><path d="M 60,194 L 78,194 L 78,69 L 284,69 L 284,209 L 340,209" class="schematex-logic-wire" data-from="Cin" data-to="c2"/>
+<path d="M 240,276 L 450,276 L 450,215 L 498,215" class="schematex-logic-wire-clearance"/><path d="M 240,276 L 450,276 L 450,215 L 498,215" class="schematex-logic-wire" data-from="c1" data-to="Cout"/>
+<path d="M 400,194 L 418,194 L 418,245 L 498,245" class="schematex-logic-wire-clearance"/><path d="M 400,194 L 418,194 L 418,245 L 498,245" class="schematex-logic-wire" data-from="c2" data-to="Cout"/>
 <path d="M 390,54 L 630,54" class="schematex-logic-wire-clearance"/><path d="M 390,54 L 630,54" class="schematex-logic-wire" data-from="Sum" data-to="$out$Sum"/>
-<path d="M 550,194 L 630,194" class="schematex-logic-wire-clearance"/><path d="M 550,194 L 630,194" class="schematex-logic-wire" data-from="Cout" data-to="$out$Cout"/></g>
-<g class="schematex-logic-junctions"><circle cx="78" cy="39" r="2.5" class="schematex-logic-junction" data-net="A"/>
-<circle cx="70" cy="69" r="2.5" class="schematex-logic-junction" data-net="B"/>
-<circle cx="298" cy="54" r="2.5" class="schematex-logic-junction" data-net="s1"/>
-<circle cx="290" cy="209" r="2.5" class="schematex-logic-junction" data-net="Cin"/></g>
-<g class="schematex-logic-gates"><g transform="translate(160, 24)" data-gate-id="s1" data-gate-type="XOR"><path d="M 6,0 Q 22,30 6,60 L 12,60 Q 28,30 12,0 Z" class="schematex-logic-xor-gap"/>
+<path d="M 550,230 L 630,230" class="schematex-logic-wire-clearance"/><path d="M 550,230 L 630,230" class="schematex-logic-wire" data-from="Cout" data-to="$out$Cout"/></g>
+<g class="schematex-logic-modules"></g>
+<g class="schematex-logic-junctions"><circle cx="110" cy="261" r="2.5" class="schematex-logic-junction" data-net="A"/>
+<circle cx="130" cy="291" r="2.5" class="schematex-logic-junction" data-net="B"/>
+<circle cx="248" cy="112" r="2.5" class="schematex-logic-junction" data-net="s1"/>
+<circle cx="284" cy="69" r="2.5" class="schematex-logic-junction" data-net="Cin"/></g>
+<g class="schematex-logic-gates"><g transform="translate(160, 82)" data-gate-id="s1" data-gate-type="XOR"><path d="M 6,0 Q 22,30 6,60 L 12,60 Q 28,30 12,0 Z" class="schematex-logic-xor-gap"/>
 <path d="M 12,0 Q 28,30 12,60 C 37.13333333333333,57.5 56.46666666666667,47.5 70,30 C 56.46666666666667,12.5 37.13333333333333,2.5 12,0 Z" class="schematex-logic-gate-body"/>
 <path d="M 6,0 Q 22,30 6,60" class="schematex-logic-xor-arc"/>
 <text x="35" y="74" class="schematex-logic-gate-type" text-anchor="middle">XOR</text></g>
-<g transform="translate(160, 164)" data-gate-id="c1" data-gate-type="AND"><path d="M 20,0 H 50 A 30 30 0 0 1 50,60 H 20 Z" class="schematex-logic-gate-body"/>
-<text x="40" y="74" class="schematex-logic-gate-type" text-anchor="middle">AND</text></g>
 <g transform="translate(320, 24)" data-gate-id="Sum" data-gate-type="XOR"><path d="M 6,0 Q 22,30 6,60 L 12,60 Q 28,30 12,0 Z" class="schematex-logic-xor-gap"/>
 <path d="M 12,0 Q 28,30 12,60 C 37.13333333333333,57.5 56.46666666666667,47.5 70,30 C 56.46666666666667,12.5 37.13333333333333,2.5 12,0 Z" class="schematex-logic-gate-body"/>
 <path d="M 6,0 Q 22,30 6,60" class="schematex-logic-xor-arc"/>
 <text x="35" y="74" class="schematex-logic-gate-type" text-anchor="middle">XOR</text></g>
+<g transform="translate(160, 246)" data-gate-id="c1" data-gate-type="AND"><path d="M 20,0 H 50 A 30 30 0 0 1 50,60 H 20 Z" class="schematex-logic-gate-body"/>
+<text x="40" y="74" class="schematex-logic-gate-type" text-anchor="middle">AND</text></g>
 <g transform="translate(320, 164)" data-gate-id="c2" data-gate-type="AND"><path d="M 20,0 H 50 A 30 30 0 0 1 50,60 H 20 Z" class="schematex-logic-gate-body"/>
 <text x="40" y="74" class="schematex-logic-gate-type" text-anchor="middle">AND</text></g>
-<g transform="translate(480, 164)" data-gate-id="Cout" data-gate-type="OR"><path d="M 12,0 Q 28,30 12,60 C 37.13333333333333,57.5 56.46666666666667,47.5 70,30 C 56.46666666666667,12.5 37.13333333333333,2.5 12,0 Z" class="schematex-logic-gate-body"/>
+<g transform="translate(480, 200)" data-gate-id="Cout" data-gate-type="OR"><path d="M 12,0 Q 28,30 12,60 C 37.13333333333333,57.5 56.46666666666667,47.5 70,30 C 56.46666666666667,12.5 37.13333333333333,2.5 12,0 Z" class="schematex-logic-gate-body"/>
 <text x="35" y="74" class="schematex-logic-gate-type" text-anchor="middle">OR</text></g></g>
 <g class="schematex-logic-input-bubbles"></g>
-<g class="schematex-logic-ports"><g transform="translate(20, 24)" data-port="input"><text x="0" y="19" text-anchor="start" class="schematex-logic-port-label">A</text>
+<g class="schematex-logic-ports"><g transform="translate(20, 246)" data-port="input"><text x="0" y="19" text-anchor="start" class="schematex-logic-port-label">A</text>
 <line x1="28" y1="15" x2="40" y2="15" class="schematex-logic-wire"/>
 </g>
-<g transform="translate(20, 54)" data-port="input"><text x="0" y="19" text-anchor="start" class="schematex-logic-port-label">B</text>
+<g transform="translate(20, 276)" data-port="input"><text x="0" y="19" text-anchor="start" class="schematex-logic-port-label">B</text>
 <line x1="28" y1="15" x2="40" y2="15" class="schematex-logic-wire"/>
 </g>
-<g transform="translate(20, 281)" data-port="input"><text x="0" y="19" text-anchor="start" class="schematex-logic-port-label">Cin</text>
+<g transform="translate(20, 179)" data-port="input"><text x="0" y="19" text-anchor="start" class="schematex-logic-port-label">Cin</text>
 <line x1="28" y1="15" x2="40" y2="15" class="schematex-logic-wire"/>
 </g>
 <g transform="translate(630, 39)" data-port="output"><line x1="0" y1="15" x2="12" y2="15" class="schematex-logic-wire"/>
 <text x="16" y="19" text-anchor="start" class="schematex-logic-port-label">Sum</text></g>
-<g transform="translate(630, 179)" data-port="output"><line x1="0" y1="15" x2="12" y2="15" class="schematex-logic-wire"/>
+<g transform="translate(630, 215)" data-port="output"><line x1="0" y1="15" x2="12" y2="15" class="schematex-logic-wire"/>
 <text x="16" y="19" text-anchor="start" class="schematex-logic-port-label">Cout</text></g></g></g>
-<text x="385" y="18" text-anchor="middle" class="schematex-logic-title">1-bit Full Adder</text></svg>
+<text x="355" y="18" text-anchor="middle" class="schematex-logic-title">1-bit Full Adder</text></svg>
