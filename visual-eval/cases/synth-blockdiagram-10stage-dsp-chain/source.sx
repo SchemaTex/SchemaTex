@@ -1,0 +1,32 @@
+blockdiagram "10-Stage SDR Receiver DSP Pipeline"
+rf = block("RF Front-End
+LNA + Bandpass") [role: input]
+mix = block("Quadrature Mixer
+LO 2.4 GHz") [role: generic]
+lpf = block("Anti-Aliasing
+Low-Pass Filter") [role: generic]
+adc = block("16-bit ADC
+100 MSPS") [role: sensor]
+ddc = block("Digital Down-
+Converter (NCO)") [role: generic]
+cic = block("CIC Decimation
+Filter (÷16)") [role: generic]
+fir = block("Polyphase FIR
+Channel Filter") [role: generic]
+agc = block("Automatic Gain
+Control (AGC)") [role: controller]
+demod = block("OFDM Demodulator
+& FFT 1024-pt") [role: plant]
+fec = block("LDPC Decoder
+& MAC Framing") [role: output]
+in -> rf ["Antenna RF"]
+rf -> mix ["+20 dB RF"]
+mix -> lpf ["I/Q Baseband"]
+lpf -> adc ["40 MHz BW"]
+adc -> ddc ["16-bit I/Q"]
+ddc -> cic ["Baseband"]
+cic -> fir ["6.25 MSPS"]
+fir -> agc ["Channelized"]
+agc -> demod ["Normalized"]
+demod -> fec ["Soft Bits"]
+fec -> out ["Ethernet Frames"]

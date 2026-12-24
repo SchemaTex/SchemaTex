@@ -1,0 +1,31 @@
+blockdiagram "EV Battery Management System (Reversed Order)"
+can = block("CAN-FD Vehicle
+Telemetry") [role: output]
+cont = block("HV Contactor
+Precharge Driver") [role: actuator]
+cool = block("Thermal Pump
+& Fan PWM") [role: actuator]
+bal = block("Active Cell
+Balancing Stage") [role: actuator]
+iso = block("Isolation
+Monitor (IMD)") [role: sensor]
+mcu = block("ASIL-D Safety
+MCU (SOC/SOH)") [role: controller]
+afe = block("16-Cell AFE
+Voltage/Temp ADC") [role: sensor]
+shunt = block("HV Current Shunt
+±500 A Hall") [role: sensor]
+pack = block("400V Li-Ion
+Cell Stack") [role: input]
+pack -> afe ["Cell V1..V16"]
+pack -> shunt ["Pack I_dc"]
+pack -> iso ["HV+/HV-"]
+afe -> mcu ["isoSPI"]
+shunt -> mcu ["ADC / SPI"]
+iso -> mcu ["Fault Flag"]
+mcu -> cont ["Contactor Cmd"]
+mcu -> cool ["Cooling PWM"]
+mcu -> bal ["Balance Cmd"]
+mcu -> can ["SOC / Limits"]
+bal -> pack ["Charge Transfer"]
+can -> out ["VCU Bus"]

@@ -1,0 +1,59 @@
+blockdiagram "Smart Microgrid EMS — 18-Block System Architecture"
+pv = block("PV Array
+500 kWp") [role: input]
+wind = block("Wind Turbine
+300 kW") [role: input]
+grid = block("Utility Grid
+11 kV PCC") [role: input]
+mppt = block("PV MPPT
+DC-DC Boost") [role: actuator]
+rect = block("Active Front-End
+Rectifier") [role: actuator]
+bess = block("LFP BESS
+1 MWh Pack") [role: plant]
+bms = block("BESS BMS
+Protection") [role: sensor]
+bidir = block("Bi-Directional
+DC-DC Converter") [role: actuator]
+dcbus = block("750 V DC
+Common Bus") [role: generic]
+inv = block("Grid-Forming
+Inverter (GFM)") [role: actuator]
+sts = block("Static Transfer
+Switch (STS)") [role: actuator]
+acbus = block("400 V AC
+Microgrid Bus") [role: generic]
+crit = block("Critical Loads
+Hospital / IT") [role: output]
+flex = block("Flexible Loads
+HVAC / EV") [role: output]
+pmu = block("Synchrophasor
+PMU / Meter") [role: sensor]
+ems = block("Supervisory EMS
+MPC Optimizer") [role: controller]
+scada = block("Cloud SCADA
+& Forecasting") [role: reference]
+prot = block("Protection Relay
+ANSI 27/59/81") [role: controller]
+pv -> mppt ["DC"]
+mppt -> dcbus ["750V"]
+wind -> rect ["3φ AC"]
+rect -> dcbus ["750V"]
+bess -> bidir ["DC"]
+bidir -> dcbus ["±400 kW"]
+bess -> bms ["Cell Data"]
+bms -> ems ["SOC/SOH"]
+dcbus -> inv ["DC Link"]
+inv -> acbus ["3φ 400V"]
+grid -> sts ["PCC"]
+sts -> acbus ["Grid Tie"]
+acbus -> crit ["Essential"]
+acbus -> flex ["Sheddable"]
+acbus -> pmu ["V, f, P, Q"]
+pmu -> ems ["Telemetry"]
+pmu -> prot ["Trip Check"]
+scada -> ems ["Price / Weather"]
+ems -> bidir ["P_bess*"]
+ems -> inv ["Droop Ref"]
+ems -> flex ["DR Shed"]
+prot -> sts ["Island Trip"]

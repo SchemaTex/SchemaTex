@@ -14,6 +14,17 @@ import {
 } from "../../core/logical-lines";
 import { extractQuotedString } from "../../core/quotes";
 
+/** A named signal drawn in its own right rather than as the label of one wire. */
+export interface SignalNode {
+  id: string;
+  label: string;
+  discrete: boolean;
+}
+
+export interface BlockDiagramAST extends BlockAST {
+  signals?: SignalNode[];
+}
+
 const QUOTED_CONTENT = String.raw`((?:[^"\\]|\\.)*)`;
 const BLOCK_DECL_RE = new RegExp(
   `^(${IDENTIFIER_SOURCE})\\s*=\\s*block\\s*\\(\\s*"${QUOTED_CONTENT}"\\s*\\)\\s*(?:\\[([^\\]]*)\\])?\\s*$`,
@@ -61,10 +72,8 @@ const ROLE_VALUES = new Set<BlockRole>([
   "generic",
 ]);
 
-interface SignalDecl {
-  id: string;
-  label: string;
-  discrete: boolean;
+interface SignalDecl extends SignalNode {
+  line: number;
 }
 
 interface ParsedAttrs {
@@ -263,7 +272,7 @@ function parseBlockHeader(line: string, lineNo: number): string | undefined {
   return decodeDslString(quoted.value);
 }
 
-export function parseBlockDiagram(text: string): BlockAST {
+export function parseBlockDiagram(text: string): BlockDiagramAST {
   let statements: ReturnType<typeof readLogicalLines>;
   try {
     statements = readLogicalLines(text, {
@@ -402,6 +411,7 @@ export function parseBlockDiagram(text: string): BlockAST {
         id,
         label: decodeDslString(signalMatch[2]!),
         discrete: !!attrs.discrete,
+        line: lineNo,
       });
       continue;
     }
@@ -514,72 +524,32 @@ export function parseBlockDiagram(text: string): BlockAST {
     );
   }
 
-  if (signals.size > 0) {
-    const merged: BlockEdge[] = [];
-    const bySource = new Map<string, BlockEdge[]>();
-    const byTarget = new Map<string, BlockEdge[]>();
-    for (const edge of connections) {
-      const outgoing = bySource.get(edge.from) ?? [];
-      outgoing.push(edge);
-      bySource.set(edge.from, outgoing);
-      const incoming = byTarget.get(edge.to) ?? [];
-      incoming.push(edge);
-      byTarget.set(edge.to, incoming);
-    }
+  const drawnSignals = inlineSignals(signals, connections);
 
-    const connectionOrder = new Map(connections.map((edge, index) => [edge, index]));
-    const mergedOrder = new Map<BlockEdge, number>();
-    const consumed = new Set<BlockEdge>();
-    for (const signal of signals.values()) {
-      const incoming = byTarget.get(signal.id) ?? [];
-      const outgoing = bySource.get(signal.id) ?? [];
-      if (incoming.length > 0 && outgoing.length > 0) {
-        for (const source of incoming) {
-          for (const target of outgoing) {
-            consumed.add(source);
-            consumed.add(target);
-            merged.push({
-              from: source.from,
-              to: target.to,
-              label: source.label ?? target.label ?? signal.label,
-              discrete:
-                signal.discrete || !!source.discrete || !!target.discrete,
-            });
-            mergedOrder.set(merged[merged.length - 1]!, connectionOrder.get(target)!);
-          }
-        }
-      } else if (incoming.length > 0) {
-        for (const source of incoming) {
-          consumed.add(source);
-          merged.push({
-            from: source.from,
-            to: signal.id,
-            label: source.label ?? signal.label,
-            discrete: signal.discrete || !!source.discrete,
-          });
-          mergedOrder.set(merged[merged.length - 1]!, connectionOrder.get(source)!);
-        }
-      } else if (outgoing.length > 0) {
-        for (const target of outgoing) {
-          consumed.add(target);
-          merged.push({
-            from: signal.id,
-            to: target.to,
-            label: target.label ?? signal.label,
-            discrete: signal.discrete || !!target.discrete,
-          });
-          mergedOrder.set(merged[merged.length - 1]!, connectionOrder.get(target)!);
-        }
-      }
+  // A lone block is a complete drawing; in a wired one, a loose part is most
+  // likely a forgotten connection.
+  if (connections.length > 0) {
+    const wired = new Set(connections.flatMap((edge) => [edge.from, edge.to]));
+    const loose = [
+      ...blocks.map((block) => ({ id: block.id, kind: "block", line: block.sourceLine })),
+      ...sums.map((sum) => ({ id: sum.id, kind: "sum", line: undefined })),
+      ...drawnSignals.map((signal) => ({
+        id: signal.id,
+        kind: "signal",
+        line: signals.get(signal.id)!.line,
+      })),
+    ];
+    for (const { id, kind, line } of loose) {
+      if (wired.has(id)) continue;
+      warnings.push({
+        severity: "warning",
+        code: "blockdiagram/unconnected-element",
+        message: `${kind} "${id}" is declared but not connected; drawn below the diagram. Add a connection such as \`source -> ${id}\`, or remove it`,
+        token: id,
+        ...(line === undefined ? {} : { line }),
+        fatal: false,
+      });
     }
-    for (const edge of connections) {
-      if (!consumed.has(edge)) merged.push(edge);
-    }
-    merged.sort((a, b) =>
-      (mergedOrder.get(a) ?? connectionOrder.get(a)!) -
-      (mergedOrder.get(b) ?? connectionOrder.get(b)!)
-    );
-    connections.splice(0, connections.length, ...merged);
   }
 
   return {
@@ -588,6 +558,60 @@ export function parseBlockDiagram(text: string): BlockAST {
     blocks,
     sums,
     connections,
+    signals: drawnSignals.length > 0 ? drawnSignals : undefined,
     warnings: warnings.length > 0 ? warnings : undefined,
   };
+}
+
+/** Every distinct name on a wire, dropping one that another already contains. */
+function joinLabels(...labels: (string | undefined)[]): string | undefined {
+  const names = [...new Set(labels.filter((label): label is string => !!label))];
+  const kept = names.filter(
+    (name) => !names.some((other) => other !== name && other.includes(name))
+  );
+  return kept.length ? kept.join("\n") : undefined;
+}
+
+/**
+ * A signal that only names a wire becomes that wire's label. It stays a node
+ * when it ends the diagram, or when it joins several wires that carry labels of
+ * their own: folding those together would lose names the author wrote.
+ *
+ * Rewrites `connections` in place and returns the signals still to be drawn.
+ */
+function inlineSignals(
+  signals: Map<string, SignalDecl>,
+  connections: BlockEdge[]
+): SignalNode[] {
+  const kept: SignalNode[] = [];
+  for (const { id, label, discrete } of signals.values()) {
+    const incoming = connections.filter((edge) => edge.to === id);
+    const outgoing = connections.filter((edge) => edge.from === id);
+    const attached = [...incoming, ...outgoing];
+    if (discrete) for (const edge of attached) edge.discrete = true;
+    const plain = attached.every((edge) => !edge.label);
+    const names =
+      incoming.length > 0 &&
+      outgoing.length > 0 &&
+      !incoming.some((edge) => edge.from === id) &&
+      (plain || attached.length === 2);
+    if (!names) {
+      kept.push({ id, label, discrete });
+      continue;
+    }
+    // Order follows the outgoing statements: summing junctions read their
+    // signs from it.
+    const merged = connections.flatMap((edge) => {
+      if (edge.to === id) return [];
+      if (edge.from !== id) return [edge];
+      return incoming.map((source): BlockEdge => ({
+        from: source.from,
+        to: edge.to,
+        label: joinLabels(label, source.label, edge.label),
+        discrete: discrete || !!source.discrete || !!edge.discrete,
+      }));
+    });
+    connections.splice(0, connections.length, ...merged);
+  }
+  return kept;
 }
