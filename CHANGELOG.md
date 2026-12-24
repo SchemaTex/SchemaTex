@@ -7,19 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [1.2.0] — 2026-12-23
 
 ### Security
 
 - Diagram text can no longer inject script or styles into the SVG. Mindmap
   links with an unsafe target such as `javascript:` keep their text and lose the
-  link (#135). Flowchart `classDef` / `style` / `linkStyle` and phylo clade
-  colours ignore values that are not plain CSS values. The rules live in the
-  shared SVG builder, so they cover every diagram type.
+  link (#135). Flowchart `classDef` / `style` / `linkStyle`, phylo clade
+  colours, and circuit SVG attributes ignore values that are not plain CSS or
+  safe URL values. The rules live in the shared SVG builder, so they cover every
+  diagram type.
 - Every render is checked before it is returned. Output containing active markup
   is blocked with a `SECURITY_VIOLATION` error.
 - New `sanitizeSvgMarkup(svg)` export for SVG from elsewhere. The React
   components apply it before writing to the page.
+
+### Added
+
+- Unified core DSL preprocessing across all 52 diagram types: YAML frontmatter
+  `title:` extraction (including brace-headed diagrams, #137) and full-line `//`
+  and `# ` comment stripping that preserves `#hex` colours, `#id` selectors,
+  mindmap `#` headings, and UML `#` protected members.
+- Shared core orthogonal router (`src/core/layout/orthogonal-router.ts`) with
+  explicit architectural boundary tests preventing cross-diagram direct imports.
+- AI-native two-layer visual evaluation pipeline (`npm run eval:gate`,
+  `npm run eval:vision-diff`, and git-tracked `visual-eval/findings.json`) with
+  27 anonymized real-world cases.
 
 ### Changed
 
@@ -28,15 +41,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showed up blank. `render()` throws in this case.
 - Renders have a time budget, 5 seconds by default (`renderBudgetMs`). A render
   that exceeds it is `partial` with a `RENDER_BUDGET_EXCEEDED` warning.
-- Releases run the whole CI workflow before publishing to npm.
+- Circuit and logic routing degradation now returns `partial` with explicit
+  warning diagnostics instead of failing silently.
+- Sequential logic layouts break flip-flop and latch feedback cycles into
+  left-to-right multi-column stages instead of stacking gates in a single tall
+  column.
+- Releases run the whole CI workflow before publishing to npm, and `npm run lint`
+  now checks `tests/` alongside `src/` (#138).
 
 ### Fixed
 
-- Genograms with many emotional relationships render about 25 to 60 times faster,
-  with the same drawing. Real three-generation families went from about 30
-  seconds to about 1.
-- A genogram whose generations are circular reports an error instead of hanging.
-- Flowchart styles accept `;` between properties and commas inside `rgb(…)`.
+- **Circuit routing & legibility**: Fallback orthogonal routing now allocates
+  distinct obstacle-free tracks across separate nets (eliminating collinear
+  fake shorts and wire-through-component paths on dense schematics) and reuses
+  the same router after `@overrides`. Fixed `ground` / `vcc` symbol orientation,
+  `terminal_block` group bounding-box `NaN`s, terminal pin text strike-through,
+  vertical DC voltage source `+/-` polarity orientation, duplicate/overflowing
+  PLC/IC box labels, and long cross-canvas label leaders.
+- **Logic gates**: Fixed 3-argument `DFF(D, CLK, RST)` crashes and dropped
+  shared reset wires, protected group title areas as routing obstacles, and
+  centred the complement bar over `Q`.
+- **Genogram performance**: Genograms with many emotional relationships render
+  about 25 to 60 times faster, with the same drawing. Real three-generation
+  families went from about 30 seconds to about 1. Circular generations report an
+  error instead of hanging.
+- **Flowchart**: Styles accept `;` between properties and commas inside `rgb(…)`.
+- **Tooling**: `scripts/validate-gallery.mjs` now validates all 236
+  `website/content/examples/*.mdx` files instead of reading the removed
+  `website/lib/gallery-data.ts` (#136).
 
 ## [1.1.9] — 2026-11-29
 
