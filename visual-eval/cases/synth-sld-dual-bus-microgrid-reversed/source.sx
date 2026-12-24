@@ -1,0 +1,41 @@
+sld "Campus Microgrid — Dual Bus + BESS + Solar (Reversed Declarations)"
+LD_LAB = load [rating: "180 kW", label: "Research Lab"]
+LD_DC = load [rating: "220 kW", label: "Server Room"]
+LD_HVAC = motor [rating: "150 kW", label: "Chiller Plant"]
+LD_EV = load [rating: "120 kW", label: "EV Fleet Chargers"]
+CB_LAB = breaker [rating: "400A", label: "CB Lab"]
+CB_DC = breaker [rating: "400A", label: "CB Data"]
+CB_HVAC = breaker [rating: "315A", label: "CB Chiller"]
+CB_EV = breaker [rating: "250A", label: "CB EV"]
+BUS_CRIT = bus [voltage: "400V", label: "Critical Bus B"]
+BUS_NORM = bus [voltage: "400V", label: "Normal Bus A"]
+TIE = bus_tie [rating: "1600A", label: "Bus Tie"]
+ATS1 = ats [rating: "800A", label: "Essential ATS"]
+UPS1 = ups [rating: "250 kVA", label: "Online UPS"]
+CB_PV = breaker [rating: "400A", label: "PV CB"]
+CB_GEN = breaker [rating: "800A", label: "Gen CB"]
+CB_UT = breaker [rating: "1600A", label: "Utility CB"]
+TX1 = transformer_dy [rating: "1250 kVA", voltage: "11/0.4 kV", label: "Main TX"]
+PV1 = solar [rating: "250 kWp", label: "Roof PV Array"]
+GEN1 = generator [rating: "500 kVA", label: "Standby Diesel"]
+UT1 = utility [voltage: "11 kV", label: "Municipal Grid"]
+BUS_NORM -> CB_HVAC
+CB_HVAC -> LD_HVAC
+BUS_NORM -> CB_EV
+CB_EV -> LD_EV
+BUS_CRIT -> CB_LAB
+CB_LAB -> LD_LAB
+BUS_CRIT -> UPS1
+UPS1 -> CB_DC
+CB_DC -> LD_DC
+BUS_NORM -> TIE
+TIE -> BUS_CRIT
+UT1 -> TX1
+TX1 -> CB_UT
+CB_UT -> BUS_NORM
+PV1 -> CB_PV
+CB_PV -> BUS_NORM
+GEN1 -> CB_GEN
+CB_GEN -> ATS1
+BUS_NORM -> ATS1
+ATS1 -> BUS_CRIT

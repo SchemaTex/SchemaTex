@@ -5,13 +5,17 @@ import type {
   SLDNodeType,
 } from "../../core/types";
 import { estimateTextWidth, wrapTextToWidth } from "../../core/text-metrics";
-import { geometryFor } from "./symbols";
+import { footprintFor, geometryFor } from "./symbols";
 import { annotation, equipmentText, type SLDAnnotation } from "./annotations";
+import { rankSLD } from "./ranks";
+import { BAR_OVERHANG, placeColumns, planColumns, type ColumnInput, type Extent } from "./columns";
 import {
   compactRoute,
+  intersectsBox,
   orthogonalRoute,
   routeBudget,
   type RouteBox,
+  type RouteDegradation,
   type RoutePoint,
   type RoutedNet,
 } from "../../core/layout/orthogonal-router";
@@ -28,6 +32,10 @@ export interface SLDLayoutNode {
   busLeft?: number;
   busRight?: number;
   labelSide?: "right";
+  /** Degrees applied to the symbol when it is not drawn in its usual direction. */
+  rotation?: number;
+  /** A changeover whose normal supply enters on the right. */
+  mirrored?: boolean;
   labels: SLDAnnotation[];
 }
 export interface SLDLayoutEdge {
@@ -51,672 +59,537 @@ export interface SLDLayoutResult {
   nodes: SLDLayoutNode[];
   edges: SLDLayoutEdge[];
   nodeById: Map<string, SLDLayoutNode>;
+  /** Set when a conductor could not be kept clear of other equipment. */
+  degradation?: RouteDegradation;
+}
+type PlacedEdge = Omit<SLDLayoutEdge, "path"> & { points: RoutePoint[] };
+interface Drawing {
+  width: number;
+  height: number;
+  nodes: SLDLayoutNode[];
+  edges: PlacedEdge[];
+  degraded: boolean;
 }
 
-const GAP = 44;
 const PAD = 32;
+const COMPONENT_GAP = 44;
+/** Spacings tried in turn; closer columns and captions pull a wide sheet together. */
+const DENSITIES = [
+  { caption: 160, gap: 56 },
+  { caption: 160, gap: 26 },
+  { caption: 118, gap: 26 },
+  { caption: 92, gap: 24 },
+];
+const WIDEST_RATIO = 1.8;
+const WIDEST_SHEET = 1500;
+const LEAD = 14;
+const TRACK = 10;
+const TIE_GAP = 24;
+/** Air between a passing conductor and a device it does not serve. */
+const CLEARANCE = 5;
+const TITLE_LINE = 14;
+const DETAIL_LINE = 12;
+
 const labelBox = (l: SLDAnnotation): RouteBox => ({
   left: l.x - 4,
   right: l.x + l.width + 4,
   top: l.y - l.fontSize - 3,
   bottom: l.y + 5,
 });
+const grow = (b: RouteBox, by: number): RouteBox => ({
+  left: b.left - by,
+  right: b.right + by,
+  top: b.top - by,
+  bottom: b.bottom + by,
+});
+const overlaps = (a: RouteBox, b: RouteBox) =>
+  a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-function computeLevels(ast: SLDAST): Map<string, number> {
-  // A tie imposes equality, while a feeder imposes a downstream rank.
-  // Solve equality groups first so every descendant participates in the same
-  // ordering pass, regardless of declaration/connection order.
-  const group = new Map(ast.nodes.map(n => [n.id, n.id]));
-  const root = (id: string): string => {
-    const parent = group.get(id)!;
-    if (parent === id) return id;
-    const result = root(parent);
-    group.set(id, result);
-    return result;
+/** Lay out every independent power system, then arrange the systems on a sheet. */
+export function layoutSLD(ast: SLDAST): SLDLayoutResult {
+  const budget = routeBudget();
+  const drawings = components(ast).map((part) => layoutSystem(part, budget));
+  // One row of systems unless that would make an unreadably wide strip.
+  const arrange = (limit: number) => {
+    let x = 0, y = 0, rowHeight = 0, width = 0;
+    const spots = drawings.map((d) => {
+      if (x > 0 && x + d.width > limit) {
+        x = 0;
+        y += rowHeight + COMPONENT_GAP;
+        rowHeight = 0;
+      }
+      const spot = { x, y };
+      x += d.width + COMPONENT_GAP;
+      width = Math.max(width, x - COMPONENT_GAP);
+      rowHeight = Math.max(rowHeight, d.height);
+      return spot;
+    });
+    return { spots, width, height: y + rowHeight };
   };
-  const types = new Map(ast.nodes.map(n => [n.id, n.nodeType]));
-  for (const edge of ast.connections) {
-    if (types.get(edge.from) === "bus_tie" || types.get(edge.to) === "bus_tie")
-      group.set(root(edge.to), root(edge.from));
+  let sheet = arrange(Infinity);
+  if (sheet.width > sheet.height * 2.2 && drawings.length > 1) {
+    const area = drawings.reduce((s, d) => s + (d.width + COMPONENT_GAP) * (d.height + COMPONENT_GAP), 0);
+    sheet = arrange(Math.max(...drawings.map((d) => d.width), Math.sqrt(area * 1.5)));
   }
-  const ranks = new Map(ast.nodes.map(n => [root(n.id), 0]));
-  const edges = ast.connections.filter(e => root(e.from) !== root(e.to));
-  for (let pass = 0; pass < ranks.size; pass++) {
-    let changed = false;
-    for (const edge of edges) {
-      const from = root(edge.from), to = root(edge.to);
-      const rank = ranks.get(from)! + 1;
-      if (rank > ranks.get(to)!) { ranks.set(to, rank); changed = true; }
-    }
-    if (!changed) return new Map(ast.nodes.map(n => [n.id, ranks.get(root(n.id))!]));
-  }
-  throw new Error("SLD layout failed: cyclic feeder constraints between bus-tie groups");
+  drawings.forEach((d, i) => translate(d, sheet.spots[i]!.x + PAD, sheet.spots[i]!.y + PAD));
+  const nodes = drawings.flatMap((d) => d.nodes);
+  return {
+    width: Math.max(320, sheet.width + PAD * 2),
+    height: Math.max(120, sheet.height + PAD * 2),
+    nodes,
+    edges: drawings.flatMap((d, i) =>
+      d.edges.map(({ points, ...e }) => ({
+        ...e,
+        net: drawings.length > 1 ? `${i}:${e.net}` : e.net,
+        path: points.map((p, k) => `${k ? "L" : "M"} ${p.x} ${p.y}`).join(" "),
+      })),
+    ),
+    nodeById: new Map(nodes.map((n) => [n.node.id, n])),
+    ...(drawings.some((d) => d.degraded)
+      ? { degradation: budget.limited ? ("budget" as const) : ("blocked" as const) }
+      : {}),
+  };
 }
 
-/** Power ranks, measured feeder columns and explicit terminal attachments. */
-export function layoutSLD(ast: SLDAST, budget = routeBudget()): SLDLayoutResult {
-  const remaining = new Set(ast.nodes.map((n) => n.id)),
-    components: string[][] = [];
-  while (remaining.size) {
-    const first = remaining.values().next().value;
-    if (first === undefined) break;
-    const component = [first];
-    remaining.delete(first);
-    for (let i = 0; i < component.length; i++)
-      for (const e of ast.connections) {
-        const other =
-          e.from === component[i]
-            ? e.to
-            : e.to === component[i]
-              ? e.from
-              : undefined;
-        if (other && remaining.delete(other)) component.push(other);
-      }
-    components.push(component);
+function components(ast: SLDAST): SLDAST[] {
+  const near = new Map(ast.nodes.map((n) => [n.id, [] as string[]]));
+  for (const e of ast.connections) {
+    near.get(e.from)!.push(e.to);
+    near.get(e.to)!.push(e.from);
   }
-  if (components.length > 1) {
-    const layouts = components.map((ids) =>
-      layoutSLD({
-        ...ast,
-        nodes: ast.nodes.filter((n) => ids.includes(n.id)),
-        connections: ast.connections.filter(
-          (e) => ids.includes(e.from) && ids.includes(e.to),
-        ),
-      }, budget),
-    );
-    let offset = 0;
-    for (const [componentIndex, layout] of layouts.entries()) {
-      for (const n of layout.nodes) {
-        n.x += offset;
-        if (n.busLeft !== undefined) n.busLeft += offset;
-        if (n.busRight !== undefined) n.busRight += offset;
-        for (const l of n.labels) l.x += offset;
-      }
-      for (const e of layout.edges) {
-        e.net = `${componentIndex}:${e.net}`;
-        e.midX += offset;
-        for (const l of e.labels) l.x += offset;
-        e.path = e.path.replace(
-          /([ML])\s+(-?[\d.]+)\s+(-?[\d.]+)/g,
-          (_m, cmd, x, y) => `${cmd} ${Number(x) + offset} ${y}`,
-        );
-      }
-      offset += layout.width + GAP;
-    }
-    const nodes = layouts.flatMap((l) => l.nodes);
-    return {
-      width: offset - GAP,
-      height: Math.max(...layouts.map((l) => l.height)),
-      nodes,
-      edges: layouts.flatMap((l) => l.edges),
-      nodeById: new Map(nodes.map((n) => [n.node.id, n])),
-    };
+  const owner = new Map<string, number>();
+  let count = 0;
+  for (const { id } of ast.nodes) {
+    if (owner.has(id)) continue;
+    const queue = [id];
+    owner.set(id, count);
+    for (const current of queue)
+      for (const other of near.get(current)!)
+        if (!owner.has(other)) {
+          owner.set(other, count);
+          queue.push(other);
+        }
+    count++;
   }
+  return Array.from({ length: count }, (_, i) => ({
+    ...ast,
+    nodes: ast.nodes.filter((n) => owner.get(n.id) === i),
+    connections: ast.connections.filter((e) => owner.get(e.from) === i),
+  }));
+}
+
+function translate(d: Drawing, dx: number, dy: number): void {
+  for (const n of d.nodes) {
+    n.x += dx;
+    n.y += dy;
+    n.topY += dy;
+    n.bottomY += dy;
+    if (n.busLeft !== undefined) n.busLeft += dx;
+    if (n.busRight !== undefined) n.busRight += dx;
+  }
+  for (const e of d.edges) {
+    e.midX += dx;
+    e.midY += dy;
+    e.points = e.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+  }
+  for (const l of [...d.nodes, ...d.edges].flatMap((o) => o.labels)) {
+    l.x += dx;
+    l.y += dy;
+  }
+}
+
+/** Rank, order, place and wire one connected power system. */
+function layoutSystem(ast: SLDAST, budget: ReturnType<typeof routeBudget>): Drawing {
   const model = new Map(ast.nodes.map((n) => [n.id, n]));
+  const typeOf = (id: string) => model.get(id)!.nodeType;
+  const isBus = (id: string) => typeOf(id) === "bus";
   // An inline overload relay remains in its feeder. A relay terminating at a
   // switching device is a control connection, not a second source of power.
+  const driven = new Set(ast.connections.map((e) => e.to));
   const isControl = (e: SLDConnection) =>
-    model.get(e.from)?.nodeType === "relay" &&
-    !ast.connections.some((c) => c.to === e.from) &&
-    [
-      "breaker",
-      "breaker_vacuum",
-      "switch",
-      "switch_load",
-      "contactor",
-    ].includes(model.get(e.to)?.nodeType ?? "");
+    typeOf(e.from) === "relay" && !driven.has(e.from) &&
+    ["breaker", "breaker_vacuum", "switch", "switch_load", "contactor"].includes(typeOf(e.to));
+  const control = ast.connections.filter(isControl);
   const power = ast.connections.filter((e) => !isControl(e));
-  const levels = computeLevels({ ...ast, connections: power });
-  const upstreamDepth = new Map(levels);
-  const parents = (id: string) =>
-    power.filter((e) => e.to === id).map((e) => e.from);
-  const children = (id: string) =>
-    power.filter((e) => e.from === id).map((e) => e.to);
-  for (const n of ast.nodes) {
-    const outgoing = children(n.id);
-    // A short independent source need not occupy every unused upstream rank.
-    if (!parents(n.id).length && outgoing.length) {
-      levels.set(
-        n.id,
-        Math.max(0, Math.min(...outgoing.map((id) => levels.get(id) ?? 0)) - 1),
-      );
-    }
-  }
-  for (const e of ast.connections.filter(isControl))
-    levels.set(e.from, levels.get(e.to) ?? 0);
+  const ranking = rankSLD(ast, power);
+  const { levels, links, lateral, upright, inverted } = ranking;
+  const relays = new Set(control.map((e) => e.from));
+  for (const e of control)
+    if (!power.some((p) => p.from === e.from)) levels.set(e.from, levels.get(e.to)!);
 
-  const nodes: SLDLayoutNode[] = ast.nodes.map((node) => {
-    const geom = geometryFor(node.nodeType);
-    return {
-      node,
-      nodeType: node.nodeType,
-      x: 0,
-      y: 0,
-      topY: 0,
-      bottomY: 0,
-      level: levels.get(node.id) ?? 0,
-      halfWidth: geom.halfWidth,
-      labels: [],
-      labelSide:
-        children(node.id).length && !["bus", "bus_tie"].includes(node.nodeType)
-          ? "right"
-          : undefined,
-    };
+  const parents = (id: string) => power.filter((e) => e.to === id).map((e) => e.from);
+  const upstream = (id: string) => {
+    const found = new Set([id]);
+    for (const current of found) for (const p of parents(current)) found.add(p);
+    return found;
+  };
+  const changeovers = ast.nodes.filter((n) => n.nodeType === "ats").flatMap((n) => {
+    const supplies = [...new Set(parents(n.id))];
+    const fromUtility = (id: string) => [...upstream(id)].some((u) => typeOf(u) === "utility");
+    const normal = supplies.find(fromUtility);
+    const standby = supplies.find((id) => !fromUtility(id));
+    return normal && standby ? [{ ats: n.id, normal, standby }] : [];
   });
-  const byId = new Map(nodes.map((n) => [n.node.id, n]));
-  const textWidth = (n: SLDLayoutNode) => {
-    const t = equipmentText(n.node);
-    return Math.max(
-      0,
-      ...t.title.map((s) => estimateTextWidth(s, 11, { fontWeight: 700 })),
-      ...t.details.map((s) => estimateTextWidth(s, 9)),
-    );
+  const portsOf = (id: string): readonly number[] => {
+    if (typeOf(id) === "ats") return geometryFor("ats").inputXs!;
+    const count = typeOf(id) === "load" ? parents(id).length : 1;
+    return count > 1 ? Array.from({ length: count }, (_, i) => -12 + (24 * i) / (count - 1)) : [0];
   };
-  const rawLeft = (n: SLDLayoutNode) =>
-    n.nodeType === "bus"
-      ? 60 + textWidth(n)
-      : n.labelSide
-        ? n.halfWidth
-        : Math.max(n.halfWidth, textWidth(n) / 2);
-  const rawRight = (n: SLDLayoutNode) =>
-    n.nodeType === "bus"
-      ? 50
-      : n.labelSide
-        ? n.halfWidth + 14 + textWidth(n)
-        : Math.max(n.halfWidth, textWidth(n) / 2);
-  const chain = new Map(nodes.map((n) => [n.node.id, n.node.id]));
-  const chainRoot = (id: string): string =>
-    chain.get(id) === id ? id : chainRoot(chain.get(id)!);
-  const isSeriesDevice = (id: string) => {
-    const type = model.get(id)!.nodeType;
-    return type !== "bus_tie" &&
-      (type !== "bus" || (parents(id).length === 1 && children(id).length === 1));
+  const input: ColumnInput = {
+    ids: ast.nodes.map((n) => n.id),
+    ranking,
+    isBus,
+    laterals: [...lateral].map((id) => ({
+      id,
+      ends: [...new Set(power.flatMap((e) => (e.from === id ? [e.to] : e.to === id ? [e.from] : [])))]
+        .filter((o) => o !== id),
+    })),
+    control,
+    supplies: parents,
+    ports: portsOf,
+    changeovers: changeovers.map((c) => [c.normal, c.standby]),
   };
-  for (const e of power)
-    if (
-      children(e.from).length === 1 &&
-      parents(e.to).length === 1 &&
-      isSeriesDevice(e.from) &&
-      isSeriesDevice(e.to)
-    )
-      chain.set(chainRoot(e.to), chainRoot(e.from));
-  const chainMembers = (n: SLDLayoutNode) =>
-    nodes.filter((other) => chainRoot(other.node.id) === chainRoot(n.node.id));
-  const leftExtent = (n: SLDLayoutNode) =>
-    Math.max(...chainMembers(n).map(rawLeft));
-  const rightExtent = (n: SLDLayoutNode) =>
-    Math.max(...chainMembers(n).map(rawRight));
-  const rankValues = [...new Set(nodes.map((n) => n.level))].sort(
-    (a, b) => a - b,
-  );
-  // Start every row locally. A single global cursor used to leave enormous
-  // empty bus spans as a feeder acquired more series protection devices.
-  for (const rank of rankValues) {
-    let cursor = 0;
-    for (const n of nodes.filter((n) => n.level === rank)) {
-      n.x = cursor + leftExtent(n);
-      cursor = n.x + rightExtent(n) + GAP;
-    }
-  }
-  // Bottom-up column alignment. Fixed leaf order comes from declarations;
-  // intermediate devices follow their descendants, with caption-aware packing.
-  for (const rank of [...rankValues].reverse()) {
-    const row = nodes.filter((n) => n.level === rank);
-    const targets = new Map<string, number>();
-    for (const n of row) {
-      const lower = children(n.node.id)
-        .map((id) => byId.get(id))
-        .filter((c): c is SLDLayoutNode => !!c && c.level > rank);
-      targets.set(
-        n.node.id,
-        lower.length
-          ? (Math.min(...lower.map((c) => c.x)) +
-              Math.max(...lower.map((c) => c.x))) /
-              2
-          : n.x,
-      );
-    }
-    // Equal-depth peers feeding one junction form a source bank centered on it.
-    for (const child of nodes) {
-      const peers = row.filter(
-        (n) =>
-          children(n.node.id).length === 1 &&
-          children(n.node.id)[0] === child.node.id,
-      );
-      if (
-        peers.length < 2 ||
-        new Set(peers.map((n) => upstreamDepth.get(n.node.id))).size !== 1
-      )
-        continue;
-      const centers: number[] = [0];
-      for (let i = 1; i < peers.length; i++) centers.push(centers[i-1] + rightExtent(peers[i-1]) + GAP + leftExtent(peers[i]));
-      const shift = child.x - (centers[0] + centers[centers.length-1]) / 2;
-      for (const [i, n] of peers.entries()) targets.set(n.node.id, centers[i] + shift);
-    }
-    row.sort(
-      (a, b) =>
-        targets.get(a.node.id)! - targets.get(b.node.id)! ||
-        (upstreamDepth.get(b.node.id) ?? 0) -
-          (upstreamDepth.get(a.node.id) ?? 0),
-    );
-    let right = -Infinity;
-    for (const n of row) {
-      n.x = Math.max(targets.get(n.node.id)!, right + leftExtent(n));
-      right = n.x + rightExtent(n) + GAP;
-    }
-  }
-  // Propagate the column as a unit, so different caption widths never add
-  // arbitrary elbows inside a series feeder.
-  for (const n of nodes) {
-    const members = chainMembers(n);
-    const lowest = members.reduce((a, b) => (a.level > b.level ? a : b));
-    n.x = lowest.x;
-  }
-  // Packing sibling buses may move a bar away from its feeder bank. Move
-  // exclusively owned descendants with it; shared downstream equipment keeps
-  // its independent slot. Lateral ties are not part of a feeder bank.
-  for (const bus of nodes.filter((n) => n.nodeType === "bus")) {
-    const feeders = children(bus.node.id)
-      .map((id) => byId.get(id)!)
-      .filter((n) => n.nodeType !== "bus_tie");
-    if (!feeders.length) continue;
-    const center =
-      (Math.min(...feeders.map((n) => n.x)) +
-        Math.max(...feeders.map((n) => n.x))) /
-      2;
-    const owned = new Set([bus.node.id]);
-    for (let pass = 0; pass < nodes.length; pass++) {
-      let added = false;
-      for (const n of nodes) {
-        const incoming = parents(n.node.id);
-        if (
-          !owned.has(n.node.id) &&
-          n.nodeType !== "bus_tie" &&
-          incoming.length &&
-          incoming.every((id) => owned.has(id))
-        ) {
-          owned.add(n.node.id);
-          added = true;
-        }
-      }
-      if (!added) break;
-    }
-    for (const n of nodes)
-      if (n !== bus && owned.has(n.node.id)) n.x += bus.x - center;
-  }
-  // Column alignment can bring upstream captions together. Pack complete
-  // series columns against every occupied row, preserving conductor continuity.
-  const columns = [...new Set(nodes.map((n) => chainRoot(n.node.id)))]
-    .map((id) => nodes.filter((n) => chainRoot(n.node.id) === id))
-    .sort((a, b) => a[0].x - b[0].x);
-  const packed: SLDLayoutNode[] = [];
-  for (const column of columns) {
-    let shift = 0;
-    for (const n of column)
-      for (const previous of packed)
-        if (previous.level === n.level)
-          shift = Math.max(shift, previous.x + rawRight(previous) + GAP + rawLeft(n) - n.x);
-    for (const n of column) n.x += shift;
-    packed.push(...column);
-  }
-  // Control devices occupy a separate lateral annotation column.
-  for (const e of ast.connections.filter(isControl)) {
-    const relay = byId.get(e.from)!,
-      target = byId.get(e.to)!;
-    relay.labelSide = undefined;
-    relay.x =
-      Math.min(
-        ...nodes
-          .filter((n) => n !== relay && n.level === target.level)
-          .map((n) => n.x - leftExtent(n)),
-      ) -
-      textWidth(relay) / 2 -
-      GAP;
-  }
+  const plan = planColumns(input);
 
-  let y = PAD;
-  for (const rank of rankValues) {
-    const row = nodes.filter((n) => n.level === rank);
-    const above = Math.max(
-      24,
-      ...row.map((n) => -geometryFor(n.nodeType).topY),
-    );
-    y += above;
-    for (const n of row) {
-      n.y = y;
-      const g = geometryFor(n.nodeType);
-      n.topY = y + g.topY;
-      n.bottomY = y + g.bottomY;
-    }
-    const below = Math.max(
-      ...row.map((n) => {
-        const t = equipmentText(n.node),
-          lines = t.title.length + t.details.length;
-        return n.labelSide
-          ? Math.max(geometryFor(n.nodeType).bottomY, lines * 12)
-          : geometryFor(n.nodeType).bottomY + 16 + lines * 12;
-      }),
-    );
-    y += below + 44;
-  }
-  const busBounds = (n: SLDLayoutNode) => {
-    // The bar spans outgoing taps. Incoming feeders route to the bar; their
-    // distant columns must not stretch it across unrelated equipment.
-    const taps = children(n.node.id)
-      .map(id => byId.get(id))
-      .filter((p): p is SLDLayoutNode => !!p && p.nodeType !== "bus_tie");
-    const xs = children(n.node.id).length ? taps.map(p => p.x) : [n.x];
-    return { busLeft: Math.min(...xs, n.x) - 48, busRight: Math.max(...xs, n.x) + 48 };
+  // A bar's caption sits off its free end; a bar tied on both sides has none.
+  const captionSide = (id: string): "left" | "right" | "above" => {
+    const sides = [...plan.bridges.values()].flatMap(([a, b]) => (a === id ? ["right"] : b === id ? ["left"] : []));
+    return !sides.includes("left") ? "left" : !sides.includes("right") ? "right" : "above";
   };
-  // Moving a feeder column can widen another bus. Settle both constraints
-  // together rather than deriving bars from an intermediate placement.
-  for (let pass = 0; pass <= nodes.length; pass++) {
-    let moved = false;
-    const settled: SLDLayoutNode[] = [];
-    for (const column of [...columns].sort((a, b) => a[0].x - b[0].x)) {
-      let shift = 0;
-      for (const n of column) for (const other of settled) {
-        if (n.level === other.level)
-          shift = Math.max(shift, other.x + rawRight(other) + GAP + rawLeft(n) - n.x);
-      }
-      if (shift > 0.001) { for (const n of column) n.x += shift; moved = true; }
-      settled.push(...column);
-    }
-    for (const bus of nodes.filter(n => n.nodeType === "bus")) {
-      for (const other of nodes.filter(n => n !== bus && n.level === bus.level &&
-        n.nodeType !== "bus" && n.nodeType !== "bus_tie")) {
-        const bounds = busBounds(bus);
-        if (other.x - rawLeft(other) < bounds.busRight + GAP &&
-          other.x + rawRight(other) > bounds.busLeft - textWidth(bus) - GAP) {
-          const shift = bounds.busRight + GAP + rawLeft(other) - other.x;
-          if (Math.abs(shift) > 0.001) { for (const member of chainMembers(other)) member.x += shift; moved = true; }
-        }
-      }
-    }
-    if (!moved) break;
-    if (pass === nodes.length) throw new Error("SLD layout failed: could not separate bus and feeder columns");
-  }
-  // All x positions are final before bars and terminal geometry are derived.
-  for (const bus of nodes.filter(n => n.nodeType === "bus")) Object.assign(bus, busBounds(bus));
-  // Bus ties occupy the gap, and the bus artwork stops at their terminals.
-  for (const n of nodes.filter((n) => n.nodeType === "bus_tie")) {
-    const a = parents(n.node.id)
-      .map((id) => byId.get(id))
-      .find((p) => p?.nodeType === "bus");
-    const b = children(n.node.id)
-      .map((id) => byId.get(id))
-      .find((p) => p?.nodeType === "bus");
-    if (a && b) {
-      n.x = (a.x + b.x) / 2;
-      n.y = a.y;
-      n.topY = n.y + geometryFor("bus_tie").topY;
-      n.bottomY = n.y + geometryFor("bus_tie").bottomY;
-      if (a.x < b.x) {
-        a.busRight = n.x - 24;
-        b.busLeft = n.x + 24;
-      } else {
-        a.busLeft = n.x + 24;
-        b.busRight = n.x - 24;
-      }
-    }
-  }
-  for (const n of nodes) {
-    const t = equipmentText(n.node);
-    if (n.nodeType === "bus") {
-      // An above-bar caption has its own reserved rank space.
-      const lines = [...t.title, ...t.details];
-      const w = Math.max(
-        ...lines.map((text) =>
-          estimateTextWidth(text, 11, { fontWeight: 700 }),
-        ),
-      );
-      const tied = [...parents(n.node.id), ...children(n.node.id)].some(
-        (id) => model.get(id)?.nodeType === "bus_tie",
-      );
-      n.labels = lines.map((text, i) =>
-        annotation(
-          text,
-          tied ? n.x + 14 : n.busLeft! - w - 12,
-          tied
-            ? n.y - 18 - (lines.length - 1 - i) * 14
-            : n.y + 4 - (lines.length - 1) * 7 + i * 14,
-          true,
-        ),
-      );
-      continue;
-    }
-    const title = n.nodeType === "hub" ? [] : t.title;
-    const lines = [
-      ...title.map((s) => ({ s, title: true })),
-      ...t.details.map((s) => ({ s, title: false })),
-    ];
-    let baseline = n.labelSide ? n.y - 3 : n.bottomY + 16;
-    n.labels = lines.map((l) => {
-      const width = estimateTextWidth(l.s, l.title ? 11 : 9, {
-        fontWeight: l.title ? 700 : 400,
-      });
-      const x = n.labelSide ? n.x + n.halfWidth + 14 : n.x - width / 2;
-      const result = annotation(l.s, x, baseline, l.title);
-      baseline += l.title ? 14 : 12;
-      return result;
-    });
-  }
-  const obstacles: RouteBox[] = nodes.flatMap((n) => [
-    {
-      left: n.nodeType === "bus" ? n.busLeft! : n.x - n.halfWidth,
-      right: n.nodeType === "bus" ? n.busRight! : n.x + n.halfWidth,
-      top: n.nodeType === "bus" ? n.y - 3 : n.topY,
-      bottom: n.nodeType === "bus" ? n.y + 3 : n.bottomY,
-    },
-    ...n.labels.map(labelBox),
+  const hasLowerLead = new Set([
+    ...links.map((l) => l.hi).filter((id) => !lateral.has(id)),
+    ...ranking.feedback.flatMap((e) => [e.from]),
   ]);
+  const shape = (id: string) => {
+    const device = model.get(id)!;
+    const g = footprintFor(device.nodeType, device.nodeType === "unknown" ? device.rawType : device.deviceNumber, ast.standard);
+    if (upright.has(id)) return { halfWidth: 16, topY: -18, bottomY: 18 };
+    if (lateral.has(id) && typeOf(id) !== "bus_tie") return { halfWidth: 18, topY: -14, bottomY: 6 };
+    return g;
+  };
+  const cableText = (e: SLDConnection, width: number) =>
+    [e.cable, e.cableCsa, e.cableInsulation, e.cableLengthM ? `${e.cableLengthM} m` : undefined, e.label]
+      .filter((s): s is string => !!s)
+      .flatMap((s) => wrapTextToWidth(s, 9, Math.min(130, width)));
+
+  const place = ({ caption: captionWidth, gap }: (typeof DENSITIES)[number]) => {
+    const text = new Map(ast.nodes.map((n) => {
+      const t = equipmentText(n, lateral.has(n.id) ? Math.min(110, captionWidth) : captionWidth);
+      const title = n.nodeType === "hub" ? [] : t.title;
+      const lines = n.nodeType === "bus"
+        ? [...t.title, ...t.details].map((s) => ({ s, bold: true }))
+        : [...title.map((s) => ({ s, bold: true })), ...t.details.map((s) => ({ s, bold: false }))];
+      const width = Math.max(0, ...lines.map((l) =>
+        estimateTextWidth(l.s, l.bold ? 11 : 9, { fontWeight: l.bold ? 700 : 400 })));
+      const height = lines.reduce((h, l) => h + (l.bold ? TITLE_LINE : DETAIL_LINE), 0);
+      return [n.id, { lines, width, height }] as const;
+    }));
+    const cables = new Map(ast.connections.map((e) => [e, cableText(e, captionWidth)]));
+    // A cable note hangs beside the vertical part of its conductor.
+    const noteWidth = new Map<string, number>();
+    for (const l of links) {
+      const lines = cables.get(l.edge)!;
+      if (!lines.length) continue;
+      const host = isBus(l.hi) ? l.lo : l.hi;
+      noteWidth.set(host, Math.max(noteWidth.get(host) ?? 0, ...lines.map((s) => estimateTextWidth(s, 9) + 12)));
+    }
+    const side = (id: string) => hasLowerLead.has(id) && !isBus(id) && !lateral.has(id) && !relays.has(id);
+    const extent = (id: string): Extent => {
+      const g = shape(id), t = text.get(id)!;
+      if (isBus(id)) {
+        const where = captionSide(id);
+        return {
+          left: BAR_OVERHANG + (where === "left" ? t.width + 12 : 0),
+          right: BAR_OVERHANG + (where === "right" ? t.width + 12 : 0),
+        };
+      }
+      if (lateral.has(id)) {
+        const notes = power.filter((e) => e.from === id || e.to === id).flatMap((e) => cables.get(e)!);
+        const half = Math.max(TIE_GAP + 12, t.width / 2 + 9, ...notes.map((s) => estimateTextWidth(s, 9) / 2 + 8));
+        return { left: half, right: half };
+      }
+      const right = side(id) ? g.halfWidth + 14 + t.width : Math.max(g.halfWidth, t.width / 2);
+      return {
+        left: side(id) ? g.halfWidth : Math.max(g.halfWidth, t.width / 2),
+        right: Math.max(right, noteWidth.get(id) ?? 0),
+      };
+    };
+    const xs = placeColumns(plan, input, extent, gap).map(Math.round);
+
+    const nodes: SLDLayoutNode[] = ast.nodes.map((node) => {
+      const id = node.id, turned = upright.has(id) ? 90 : lateral.has(id) && node.nodeType !== "bus_tie" ? -90 : undefined;
+      return {
+        node, nodeType: node.nodeType, x: xs[plan.columnOf.get(id)!]!, y: 0, topY: 0, bottomY: 0,
+        level: levels.get(id)!, halfWidth: shape(id).halfWidth, labels: [],
+        ...(side(id) ? { labelSide: "right" as const } : {}),
+        ...(turned !== undefined ? { rotation: turned } : {}),
+      };
+    });
+    const byId = new Map(nodes.map((n) => [n.node.id, n]));
+    const rows = Math.max(...levels.values()) + 1;
+    // A tie between bars that are not neighbours arches over the row.
+    const raised = new Set(input.laterals
+      .filter((l) => !plan.bridges.has(l.id) && l.ends.length > 1 && l.ends.every(isBus)).map((l) => l.id));
+    const straight = (hi: string, lo: string) =>
+      isBus(hi) || isBus(lo) || plan.columnOf.get(hi) === plan.columnOf.get(lo);
+    let y = 0;
+    for (let r = 0; r < rows; r++) {
+      const row = nodes.filter((n) => n.level === r);
+      y += Math.max(...row.map((n) => {
+        const id = n.node.id;
+        if (raised.has(id)) return 60;
+        if (isBus(id)) return captionSide(id) === "above" ? text.get(id)!.height + 22 : 10;
+        return -shape(id).topY;
+      }));
+      for (const n of row) {
+        const g = shape(n.node.id);
+        n.y = raised.has(n.node.id) ? y - 40 : y;
+        n.topY = n.y + g.topY;
+        n.bottomY = n.y + g.bottomY;
+      }
+      const below = Math.max(...row.map((n) => {
+        const id = n.node.id, t = text.get(id)!;
+        if (isBus(id)) return captionSide(id) === "above" ? 6 : Math.max(6, t.height / 2);
+        return n.labelSide ? Math.max(shape(id).bottomY, t.height - 10) : shape(id).bottomY + 6 + t.height;
+      }));
+      const crossing = links.filter((l) => levels.get(l.hi)! <= r && levels.get(l.lo)! > r);
+      const bends = crossing.filter((l) => !straight(l.hi, l.lo)).length;
+      const notes = crossing.filter((l) =>
+        isBus(l.hi) ? levels.get(l.hi) === r : isBus(l.lo) || !straight(l.hi, l.lo) || levels.get(l.hi) === r);
+      const noteRoom = Math.max(0, ...notes.map((l) => {
+        const lines = cables.get(l.edge)!.length;
+        return lines ? lines * DETAIL_LINE + 18 + (straight(l.hi, l.lo) ? 0 : 26) : 0;
+      }));
+      y += below + Math.max(38, noteRoom, bends ? 34 + Math.min(6, bends) * 6 : 0);
+    }
+    for (const n of nodes) {
+      if (n.nodeType !== "bus") continue;
+      const tapped = plan.taps.get(n.node.id)!.map((c) => xs[c]!);
+      n.busLeft = Math.min(n.x, ...tapped) - BAR_OVERHANG;
+      n.busRight = Math.max(n.x, ...tapped) + BAR_OVERHANG;
+    }
+    for (const [tie, [a, b]] of plan.bridges) {
+      byId.get(a)!.busRight = byId.get(tie)!.x - TIE_GAP;
+      byId.get(b)!.busLeft = byId.get(tie)!.x + TIE_GAP;
+    }
+    for (const n of nodes) {
+      const { lines, width, height } = text.get(n.node.id)!;
+      const where = n.nodeType === "bus" ? captionSide(n.node.id) : undefined;
+      let baseline = where === "above" ? n.y - height
+        : where ? n.y + 4 - ((lines.length - 1) * TITLE_LINE) / 2
+        : n.labelSide ? n.y - 3 : n.bottomY + 16;
+      let x = n.x;
+      if (where === "left") x = n.busLeft! - width - 12;
+      else if (where === "right") x = n.busRight! + 12;
+      else if (where === "above") {
+        // Take the first stretch of bar that no incoming conductor crosses.
+        const stops = [n.busLeft!, ...links.filter((l) => l.lo === n.node.id).map((l) => byId.get(l.hi)!.x).sort((a, b) => a - b), n.busRight!];
+        const free = stops.findIndex((s, i) => i > 0 && s - stops[i - 1]! > width + 20);
+        x = stops[Math.max(0, free - 1)]! + 10;
+      } else if (n.labelSide) x = n.x + n.halfWidth + 14;
+      n.labels = lines.map((l) => {
+        const w = estimateTextWidth(l.s, l.bold ? 11 : 9, { fontWeight: l.bold ? 700 : 400 });
+        const label = annotation(l.s, where || n.labelSide ? x : n.x - w / 2, baseline, l.bold);
+        baseline += l.bold ? TITLE_LINE : DETAIL_LINE;
+        return label;
+      });
+    }
+    const boxes = nodes.flatMap((n) => [bodyBox(n), ...n.labels.map(labelBox)]);
+    return {
+      nodes, byId, cables,
+      width: Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left)),
+      height: Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top)),
+    };
+  };
+  let placed = place(DENSITIES[0]!);
+  for (const density of DENSITIES.slice(1)) {
+    if (placed.width <= Math.min(WIDEST_SHEET, placed.height * WIDEST_RATIO)) break;
+    placed = place(density);
+  }
+  const { nodes, byId, cables } = placed;
+
+  const linkOf = new Map(links.map((l) => [l.edge, l]));
+  // ── Terminals ────────────────────────────────────────────────
+  const barX = (bus: SLDLayoutNode, x: number) => Math.max(bus.busLeft!, Math.min(bus.busRight!, x));
+  const ports = new Map<SLDConnection, number>();
+  for (const n of nodes) {
+    const inputs = power.filter((e) => e.to === n.node.id && e.from !== e.to);
+    const xs = portsOf(n.node.id);
+    if (xs.length < 2) continue;
+    const approach = (e: SLDConnection) => (isBus(e.from) ? barX(byId.get(e.from)!, n.x) : byId.get(e.from)!.x);
+    const sorted = [...inputs].sort((a, b) => approach(a) - approach(b));
+    const change = changeovers.find((c) => c.ats === n.node.id);
+    // Lone supplies take the normal contact.
+    sorted.forEach((e, i) => ports.set(e, xs[Math.min(i, xs.length - 1)]!));
+    if (change && sorted.findIndex((e) => e.from === change.standby) < sorted.findIndex((e) => e.from === change.normal))
+      n.mirrored = true;
+  }
+  interface Terminal extends RoutePoint {
+    dx: number;
+    dy: number;
+  }
+  const terminal = (e: SLDConnection, id: string): Terminal => {
+    const n = byId.get(id)!, output = e.from === id, other = byId.get(output ? e.to : e.from)!;
+    if (lateral.has(id)) {
+      const ends = power.filter((o) => o.from === id || o.to === id)
+        .map((o) => ({ o, x: byId.get(o.from === id ? o.to : o.from)!.x })).sort((a, b) => a.x - b.x);
+      const right = ends.length > 1 ? ends.findIndex((k) => k.o === e) >= ends.length / 2 : other.x > n.x;
+      return { x: n.x + (right ? 1 : -1) * n.halfWidth, y: n.y, dx: right ? 1 : -1, dy: 0 };
+    }
+    if (isBus(id)) {
+      if (lateral.has(other.node.id)) {
+        const right = other.x > n.x;
+        if (other.y === n.y) return { x: right ? n.busRight! : n.busLeft!, y: n.y, dx: right ? 1 : -1, dy: 0 };
+        return { x: barX(n, other.x + (right ? -1 : 1) * (other.halfWidth + 20)), y: n.y, dx: 0, dy: -1 };
+      }
+      const x = other.nodeType === "bus" ? (n.busRight! - n.busLeft! < other.busRight! - other.busLeft! ? n.x : barX(n, other.x))
+        : linkOf.has(e) && !output && plan.splits.has(e.from) ? n.x
+        : other.x + (output ? (ports.get(e) ?? 0) : 0);
+      return { x: barX(n, x), y: n.y, dx: 0, dy: other.y < n.y ? -1 : 1 };
+    }
+    const top = output === inverted.has(id);
+    return { x: n.x + (output ? 0 : (ports.get(e) ?? 0)), y: top ? n.topY : n.bottomY, dx: 0, dy: top ? -1 : 1 };
+  };
+
+  // ── Conductors ───────────────────────────────────────────────
   // Wire identity belongs to terminals, not to device bodies. Inputs to an
   // ordinary junction may merge; the two ATS inputs must remain independent.
   const nets = ast.connections.map((_, i) => i);
-  const root = (i: number): number =>
-    nets[i] === i ? i : (nets[i] = root(nets[i]));
+  const root = (i: number): number => (nets[i] === i ? i : (nets[i] = root(nets[i]!)));
   ast.connections.forEach((a, i) =>
     ast.connections.forEach((b, j) => {
       if (
         a.from === b.from ||
-        (a.to === b.to &&
-          !["ats", "load"].includes(model.get(a.to)?.nodeType ?? "")) ||
-        (a.to === b.from && model.get(a.to)?.nodeType === "bus") ||
-        (a.from === b.to && model.get(a.from)?.nodeType === "bus")
+        (a.to === b.to && !["ats", "load"].includes(typeOf(a.to))) ||
+        (a.to === b.from && isBus(a.to)) ||
+        (a.from === b.to && isBus(a.from))
       )
         nets[root(j)] = root(i);
     }),
   );
+  const bodies = nodes.map((n) => ({ id: n.node.id, box: bodyBox(n) }));
+  const obstacles: RouteBox[] = [...bodies.map((b) => b.box), ...nodes.flatMap((n) => n.labels.map(labelBox))];
   const routes: RoutedNet[] = [];
-  const edges: SLDLayoutEdge[] = [];
-  for (const e of ast.connections) {
-    const from = byId.get(e.from),
-      to = byId.get(e.to);
-    if (!from || !to) continue;
-    const control = isControl(e),
-      tie = from.nodeType === "bus_tie" || to.nodeType === "bus_tie";
-    let fx = from.x,
-      tx = to.x;
-    if (to.nodeType === "ats") {
-      const ins = parents(e.to)
-        .map((id) => byId.get(id)!)
-        .sort((a, b) => a.x - b.x);
-      const ports = geometryFor(to.nodeType).inputXs!;
-      tx = to.x + ports[Math.min(ins.indexOf(from), ports.length - 1)];
-    }
-    if (to.nodeType === "load" && parents(e.to).length > 1) {
-      const ins = parents(e.to)
-        .map((id) => byId.get(id)!)
-        .sort((a, b) => a.x - b.x);
-      tx = to.x - 12 + (24 * ins.indexOf(from)) / (ins.length - 1);
-    }
-    if (from.nodeType === "bus" && !tie)
-      fx = Math.max(from.busLeft!, Math.min(from.busRight!, tx));
-    if (to.nodeType === "bus" && !tie)
-      tx = children(to.node.id).length ? Math.max(to.busLeft!, Math.min(to.busRight!, fx)) : to.x;
-    let start: RoutePoint = {
-      x: fx,
-      y: from.nodeType === "bus" ? from.y : from.bottomY,
-    };
-    let end: RoutePoint = { x: tx, y: to.nodeType === "bus" ? to.y : to.topY };
-    if (control) {
-      start = { x: from.x + from.halfWidth, y: from.y };
-      end = { x: to.x - to.halfWidth, y: to.y };
-    }
-    if (tie) {
-      const direction = to.x > from.x ? 1 : -1;
-      start = {
-        x:
-          from.nodeType === "bus"
-            ? direction > 0
-              ? from.busRight!
-              : from.busLeft!
-            : from.x + direction * from.halfWidth,
-        y: from.y,
-      };
-      end = {
-        x:
-          to.nodeType === "bus"
-            ? direction > 0
-              ? to.busLeft!
-              : to.busRight!
-            : to.x - direction * to.halfWidth,
-        y: to.y,
-      };
-    }
-    const hasCable = !!(
-      e.cable ||
-      e.cableCsa ||
-      e.cableInsulation ||
-      e.cableLengthM ||
-      e.label
-    );
-    const escape = control || tie ? Math.min(10, Math.abs(end.x - start.x) / 2) : hasCable ? 40 : 12;
-    const a =
-      control || tie
-        ? { x: start.x + Math.sign(end.x - start.x) * escape, y: start.y }
-        : { x: start.x, y: start.y + escape };
-    const b =
-      control || tie
-        ? { x: end.x - Math.sign(end.x - start.x) * escape, y: end.y }
-        : { x: end.x, y: end.y - 12 };
-    // Owned symbol boxes do not obstruct the terminal leads; captions do.
-    const blocked = obstacles.filter(
-      (o) =>
-        !(
-          o.left <= start.x &&
-          o.right >= start.x &&
-          o.top <= start.y &&
-          o.bottom >= start.y
-        ) &&
-        !(
-          o.left <= end.x &&
-          o.right >= end.x &&
-          o.top <= end.y &&
-          o.bottom >= end.y
-        ),
-    );
-    const net = String(root(ast.connections.indexOf(e)));
-    const points = compactRoute([
-      start,
-      ...orthogonalRoute(a, b, blocked, routes, net, Infinity, budget),
-      end,
-    ]);
-    routes.push({ net, points });
-    const cable = [
-      e.cable,
-      e.cableCsa,
-      e.cableInsulation,
-      e.cableLengthM ? `${e.cableLengthM} m` : undefined,
-      e.label,
-    ].filter((s): s is string => !!s);
-    const lines = cable.flatMap((s) => wrapTextToWidth(s, 9, 130));
-    let mid = points[Math.floor(points.length / 2)];
-    let labels: SLDAnnotation[] = [];
+  const jobs = ast.connections.map((e, index) => {
+    const byControl = isControl(e), from = byId.get(e.from)!, to = byId.get(e.to)!;
+    const start: Terminal = byControl ? { x: from.x + from.halfWidth, y: from.y, dx: 1, dy: 0 } : terminal(e, e.from);
+    const end: Terminal = byControl ? { x: to.x - to.halfWidth, y: to.y, dx: -1, dy: 0 } : terminal(e, e.to);
+    const facing = (start.x === end.x && start.dx === 0 && end.dx === 0 && Math.sign(end.y - start.y) === start.dy && end.dy === -start.dy) ||
+      (start.y === end.y && start.dy === 0 && end.dy === 0 && Math.sign(end.x - start.x) === start.dx && end.dx === -start.dx);
+    const clear = facing && !obstacles.some((o) => intersectsBox(start, end, o) &&
+      !bodies.some((b) => b.box === o && (b.id === e.from || b.id === e.to)));
+    const stage = clear ? 0 : linkOf.has(e) ? 1 : 2;
+    return { e, index, start, end, stage, byControl, reach: Math.abs(start.x - end.x) + Math.abs(start.y - end.y) };
+  });
+  const placedEdges: PlacedEdge[] = [];
+  const annotate = (job: (typeof jobs)[number], points: RoutePoint[]) => {
+    const lines = cables.get(job.e)!;
+    const middle = points[Math.floor(points.length / 2)]!;
+    let labels: SLDAnnotation[] = [], mid = middle;
     if (lines.length) {
-      const candidates = points
-        .slice(1)
-        .map((p, i) => ({ a: points[i], b: p }))
-        .filter((s) => s.a.x === s.b.x)
-        .sort(
-          (a, b) =>
-            Number(b.a.x === from.x) - Number(a.a.x === from.x) ||
-            Math.abs(b.b.y - b.a.y) - Math.abs(a.b.y - a.a.y),
-        );
-      for (const segment of candidates) {
-        for (const fraction of [0.5, 0.3, 0.7])
-          for (const side of [1, -1]) {
-            const cy = segment.a.y + (segment.b.y - segment.a.y) * fraction;
-            const ls = lines.map((s, i) =>
-              annotation(
-                s,
-                segment.a.x + (side === 1 ? 7 : -estimateTextWidth(s, 9) - 7),
-                cy + i * 12,
-              ),
-            );
-            if (
-              ls.every(
-                (l) =>
-                  !blocked.some((o) => {
-                    const box = labelBox(l);
-                    return (
-                      box.left < o.right &&
-                      box.right > o.left &&
-                      box.top < o.bottom &&
-                      box.bottom > o.top
-                    );
-                  }),
-              )
-            ) {
-              labels = ls;
-              mid = { x: segment.a.x, y: cy };
-              break;
-            }
-          }
-        if (labels.length) break;
+      const wires = routes.flatMap((r) => r.points.slice(1).map((b, i) => ({ a: r.points[i]!, b })));
+      const free = (ls: SLDAnnotation[]) => ls.every((l) => {
+        const box = labelBox(l);
+        const tight = { left: l.x - 2, right: l.x + l.width + 2, top: l.y - l.fontSize, bottom: l.y + 3 };
+        return !obstacles.some((o) => overlaps(box, o)) && !wires.some((w) => intersectsBox(w.a, w.b, tight));
+      });
+      const at = (x: number, y: number, side: number): SLDAnnotation[] => lines.map((s, i) => ({
+        ...annotation(s, side > 0 ? x + 7 : x - estimateTextWidth(s, 9) - 7, y + (i - (lines.length - 1) / 2) * DETAIL_LINE + 3),
+        ...(side > 0 ? {} : { anchor: "end" as const }),
+      }));
+      const uprights = points.slice(1).map((b, i) => ({ a: points[i]!, b })).filter((s) => s.a.x === s.b.x)
+        .sort((p, q) => Math.abs(q.b.y - q.a.y) - Math.abs(p.b.y - p.a.y));
+      const beside = [job.e.from, job.e.to].find((id) => lateral.has(id));
+      if (beside) {
+        // Over the sideways device, whose own caption hangs below it.
+        const n = byId.get(beside)!;
+        const over = lines.map((s, i) =>
+          annotation(s, n.x - estimateTextWidth(s, 9) / 2, n.y - 22 - (lines.length - 1 - i) * DETAIL_LINE));
+        if (free(over)) labels = over;
       }
-      if (!labels.length)
-        labels = lines.map((s, i) => annotation(s, mid.x + 7, mid.y + i * 12));
+      search: for (const s of labels.length ? [] : uprights)
+        for (const fraction of [0.5, 0.35, 0.65, 0.2, 0.8])
+          for (const side of [1, -1]) {
+            const y = s.a.y + (s.b.y - s.a.y) * fraction, trial = at(s.a.x, y, side);
+            if (!free(trial)) continue;
+            labels = trial;
+            mid = { x: s.a.x, y };
+            break search;
+          }
+      if (!labels.length) labels = at(mid.x, mid.y, 1);
       obstacles.push(...labels.map(labelBox));
     }
-    edges.push({
-      ...e,
-      path: points.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" "),
-      midX: mid.x,
-      midY: mid.y,
-      control,
-      net,
-      labels,
-    });
-  }
-  const allBoxes = [
-    ...obstacles,
-    ...routes.flatMap((r) =>
-      r.points.map((p) => ({ left: p.x, right: p.x, top: p.y, bottom: p.y })),
-    ),
-  ];
-  const minX = Math.min(0, ...allBoxes.map((b) => b.left)),
-    maxX = Math.max(0, ...allBoxes.map((b) => b.right));
-  const shift = PAD - minX;
-  for (const n of nodes) {
-    n.x += shift;
-    if (n.busLeft !== undefined) n.busLeft += shift;
-    if (n.busRight !== undefined) n.busRight += shift;
-    for (const l of n.labels) l.x += shift;
-  }
-  for (const e of edges) {
-    e.midX += shift;
-    for (const l of e.labels) l.x += shift;
-    e.path = e.path.replace(
-      /([ML])\s+(-?[\d.]+)\s+(-?[\d.]+)/g,
-      (_m, cmd, x, y) => `${cmd} ${Number(x) + shift} ${y}`,
-    );
-  }
-  return {
-    width: Math.max(320, maxX - minX + PAD * 2),
-    height: Math.max(120, ...allBoxes.map((b) => b.bottom)) + PAD,
-    nodes,
-    edges,
-    nodeById: byId,
+    placedEdges[job.index] = {
+      ...job.e, points, midX: mid.x, midY: mid.y, control: job.byControl, net: String(root(job.index)), labels,
+    };
   };
+  // Straight conductors go first, so their notes are known before any detour.
+  const direct = jobs.filter((j) => j.stage === 0)
+    .map((job) => ({ job, points: [job.start, job.end].map(({ x, y }) => ({ x, y })) }));
+  for (const { job, points } of direct) routes.push({ net: String(root(job.index)), points });
+  for (const { job, points } of direct) annotate(job, points);
+  // Bends of different nets in the same gap each get a track of their own.
+  const turns = new Map<string, { net: string; from: number; to: number; track: number }[]>();
+  const turn = (gap: string, net: string, x1: number, x2: number): number => {
+    const used = turns.get(gap) ?? [];
+    const from = Math.min(x1, x2) - TRACK, to = Math.max(x1, x2) + TRACK;
+    let track = used.find((u) => u.net === net)?.track ?? 0;
+    while (used.some((u) => u.net !== net && u.track === track && u.from < to && u.to > from)) track++;
+    turns.set(gap, [...used, { net, from, to, track }]);
+    return track;
+  };
+  // Supplies to separate terminals nest: the furthest one runs lowest.
+  const nested = (j: (typeof jobs)[number]) => Number(j.stage === 1 && portsOf(j.e.to).length > 1);
+  for (const job of jobs.filter((j) => j.stage > 0).sort((a, b) =>
+    a.stage - b.stage || nested(a) - nested(b) || (nested(a) ? b.reach - a.reach : a.reach - b.reach))) {
+    const { e, start, end } = job, net = String(root(job.index));
+    const lead = (t: Terminal, length: number) => ({ x: t.x + t.dx * length, y: t.y + t.dy * length });
+    let a = lead(start, LEAD), b = lead(end, LEAD);
+    const link = linkOf.get(e);
+    if (link && start.dy === 1 && end.dy === -1 && end.y - start.y > 2 * LEAD) {
+      // Drop in the reserved column first, so a merge turns just above the
+      // load and a branch turns just below its supply.
+      const merges = !isBus(link.hi) && (isBus(link.lo) || links.filter((l) => l.lo === link.lo).length > 1);
+      const track = turn(merges ? `above ${end.y}` : `below ${start.y}`, net, start.x, end.x);
+      // Turn clear of whatever the row carries between the two columns.
+      const mates = links.filter((l) => (merges ? l.lo === link.lo : l.hi === link.hi))
+        .map((l) => byId.get(merges ? l.hi : l.lo)!.x);
+      const spanLeft = Math.min(start.x, end.x, ...mates), spanRight = Math.max(start.x, end.x, ...mates);
+      const row = byId.get(merges ? link.lo : link.hi)!.level;
+      const passed = nodes.filter((n) => n.level === row && n.nodeType !== "bus").flatMap((n) => [bodyBox(n), ...n.labels.map(labelBox)])
+        .filter((o) => o.left < spanRight && o.right > spanLeft);
+      const bend = merges
+        ? Math.max(start.y + LEAD, Math.min(end.y - LEAD, ...passed.map((o) => o.top - 6)) - track * TRACK)
+        : Math.min(end.y - LEAD, Math.max(start.y + LEAD, ...passed.map((o) => o.bottom + 4)) + track * TRACK);
+      a = { x: start.x, y: bend };
+      b = { x: end.x, y: bend };
+    }
+    const keepOut = obstacles.map((o, i) => (i < bodies.length ? grow(o, CLEARANCE) : o));
+    const holds = (o: RouteBox) => [a, b].some((p) => p.x > o.left && p.x < o.right && p.y > o.top && p.y < o.bottom);
+    const points = compactRoute([
+      { x: start.x, y: start.y },
+      ...orthogonalRoute(a, b, keepOut.filter((o) => !holds(o)), routes, net, Infinity, budget),
+      { x: end.x, y: end.y },
+    ]);
+    routes.push({ net, points });
+    annotate(job, points);
+  }
+  const degraded = placedEdges.some((e) => e.points.slice(1).some((b, i) =>
+    bodies.some((o) => o.id !== e.from && o.id !== e.to && intersectsBox(e.points[i]!, b, grow(o.box, 1)))));
+
+  const boxes = [...obstacles, ...routes.flatMap((r) => r.points.map((p) => ({ left: p.x, right: p.x, top: p.y, bottom: p.y })))];
+  const left = Math.min(...boxes.map((b) => b.left)), top = Math.min(...boxes.map((b) => b.top));
+  const drawing: Drawing = {
+    nodes, edges: placedEdges, degraded,
+    width: Math.max(...boxes.map((b) => b.right)) - left,
+    height: Math.max(...boxes.map((b) => b.bottom)) - top,
+  };
+  translate(drawing, -left, -top);
+  return drawing;
+}
+
+function bodyBox(n: SLDLayoutNode): RouteBox {
+  return n.nodeType === "bus"
+    ? { left: n.busLeft!, right: n.busRight!, top: n.y - 3, bottom: n.y + 3 }
+    : { left: n.x - n.halfWidth, right: n.x + n.halfWidth, top: n.topY, bottom: n.bottomY };
 }

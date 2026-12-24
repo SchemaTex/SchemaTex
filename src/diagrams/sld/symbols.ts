@@ -659,9 +659,23 @@ function ansiFuseSymbol(): string {
   ])]);
 }
 
+/** ANSI relay circles grow with their device number, beyond the fixed terminals. */
+function ansiRelayRadius(type: "relay" | "ground_fault", detail = "50/51"): number {
+  const [least, size] = type === "relay" ? [16, 10] : [14, 9];
+  return Math.max(least, estimateTextWidth(detail, size, { fontWeight: 700 }) / 2 + 2);
+}
+
+/** Space the painted symbol really takes, so wires and captions stay outside it. */
+export function footprintFor(type: SLDNodeType, detail?: string, standard?: SLDStandard): SymbolGeometry {
+  if (type === "unknown")
+    return { halfWidth: placeholderHalfWidth(detail), topY: -PLACEHOLDER_HEIGHT / 2, bottomY: PLACEHOLDER_HEIGHT / 2 };
+  if ((type !== "relay" && type !== "ground_fault") || isIecFamily(standard)) return geometryFor(type);
+  const radius = Math.ceil(ansiRelayRadius(type, detail));
+  return { halfWidth: radius, topY: -radius, bottomY: radius };
+}
+
 function ansiRelaySymbol(detail?: string): string {
-  // Full-size lettering can exceed the routing footprint; keep that footprint fixed.
-  const radius = Math.max(16, estimateTextWidth(detail ?? "50/51", 10, { fontWeight: 700 }) / 2 + 2);
+  const radius = ansiRelayRadius("relay", detail);
   return ansiArtwork([
     line({ x1: 0, y1: -12, x2: 0, y2: -6.84, class: "lt-sld-stroke lt-sld-ansi-core", "stroke-dasharray": "1.8 1.44" }),
     lineEl(0, 6.84, 0, 12),
@@ -696,7 +710,7 @@ function ansiBreakerVacuumSymbol(): string {
 }
 
 function ansiGroundFaultSymbol(detail?: string): string {
-  const radius = Math.max(14, estimateTextWidth(detail ?? "50/51", 9, { fontWeight: 700 }) / 2 + 2);
+  const radius = ansiRelayRadius("ground_fault", detail);
   return ansiArtwork([
     line({ x1: 0, y1: -14, x2: 0, y2: -7.6, class: "lt-sld-stroke lt-sld-ansi-core", "stroke-dasharray": "2 1.6" }),
     lineEl(0, 12.92, 0, 14),
@@ -882,16 +896,18 @@ function ansiSectionalizerSymbol(): string {
   ]);
 }
 
-function ansiAtsSymbol(): string {
+/** `mirrored` rests the blade on the right input, for a normal supply on that side. */
+function ansiAtsSymbol(mirrored = false): string {
   const g = geometryFor("ats");
+  const side = mirrored ? -1 : 1;
   return ansiArtwork([
     ...g.inputXs!.flatMap(x => [lineEl(x, g.topY, x, -8), contactDot(x, -8, 2.6)]),
     lineEl(0, 20, 0, g.bottomY),
-    contactBlade(0, 20, -22, -8),
-    line({ x1: 0, y1: 20, x2: 22, y2: -8, class: "lt-sld-stroke lt-sld-ansi-fine", "stroke-dasharray": "3 3" }),
+    contactBlade(0, 20, -22 * side, -8),
+    line({ x1: 0, y1: 20, x2: 22 * side, y2: -8, class: "lt-sld-stroke lt-sld-ansi-fine", "stroke-dasharray": "3 3" }),
     contactDot(0, 20, 3),
-    textEl({ x: -18, y: -12, class: "lt-sld-symbol-text", "font-size": 9, "font-weight": 700 }, "N"),
-    textEl({ x: 18, y: -12, class: "lt-sld-symbol-text", "text-anchor": "end", "font-size": 9, "font-weight": 700 }, "E"),
+    textEl({ x: -18, y: -12, class: "lt-sld-symbol-text", "font-size": 9, "font-weight": 700 }, mirrored ? "E" : "N"),
+    textEl({ x: 18, y: -12, class: "lt-sld-symbol-text", "text-anchor": "end", "font-size": 9, "font-weight": 700 }, mirrored ? "N" : "E"),
   ]);
 }
 
@@ -899,7 +915,8 @@ function ansiAtsSymbol(): string {
 export function renderSymbol(
   type: SLDNodeType,
   detail?: string,
-  standard?: SLDStandard
+  standard?: SLDStandard,
+  mirrored = false,
 ): string {
   if (!isIecFamily(standard)) {
     switch (type) {
@@ -937,7 +954,7 @@ export function renderSymbol(
       case "harmonic_filter": return ansiHarmonicFilterSymbol();
       case "autotransformer": return ansiAutotransformerSymbol();
       case "sectionalizer": return ansiSectionalizerSymbol();
-      case "ats": return ansiAtsSymbol();
+      case "ats": return ansiAtsSymbol(mirrored);
     }
   }
   if (isIecFamily(standard)) {
@@ -1003,32 +1020,30 @@ export function renderSymbol(
   }
 }
 
+const PLACEHOLDER_HEIGHT = 34;
+const placeholderText = (rawType?: string): string =>
+  !rawType ? "" : rawType.length > 14 ? rawType.slice(0, 13) + "…" : rawType;
+/** The frame encloses the raw type, set in 9px monospace, so wires stop clear of it. */
+const placeholderHalfWidth = (rawType?: string): number =>
+  Math.max(20, Math.ceil(placeholderText(rawType).length * 2.75) + 6);
+
 /**
  * Visibly-flagged placeholder for an unrecognised device type. A dashed box
  * with a "?" mark — deliberately NOT a real symbol — so an engineer can never
  * mistake it for a recognised glyph. `detail` carries the raw type token.
  */
 function placeholderSymbol(detail?: string): string {
-  const w = 40;
-  const h = 30;
-  const parts = [
+  const half = placeholderHalfWidth(detail), text = placeholderText(detail);
+  return group({ class: "lt-sld-unknown" }, [
     el("rect", {
-      x: -w / 2,
-      y: -h / 2,
-      width: w,
-      height: h,
+      x: -half,
+      y: -PLACEHOLDER_HEIGHT / 2,
+      width: half * 2,
+      height: PLACEHOLDER_HEIGHT,
       rx: 3,
       class: "lt-sld-unknown-box",
     }),
-    textEl({ x: 0, y: 6, "text-anchor": "middle", class: "lt-sld-unknown-mark" }, "?"),
-  ];
-  if (detail) {
-    parts.push(
-      textEl(
-        { x: 0, y: h / 2 + 11, "text-anchor": "middle", class: "lt-sld-unknown-type" },
-        detail.length > 14 ? detail.slice(0, 13) + "…" : detail
-      )
-    );
-  }
-  return group({ class: "lt-sld-unknown" }, parts);
+    textEl({ x: 0, y: text ? -4 : 1, "text-anchor": "middle", class: "lt-sld-unknown-mark" }, "?"),
+    ...(text ? [textEl({ x: 0, y: 12, "text-anchor": "middle", class: "lt-sld-unknown-type" }, text)] : []),
+  ]);
 }

@@ -1,0 +1,20 @@
+{
+  "id": "synth-sld-ring-main-4sub",
+  "type": "sld",
+  "variant": "ansi",
+  "title": "11 kV 4-Substation Ring Main Distribution",
+  "goal": "Shows dual utility infeeds into a closed 11 kV ring connecting four substation RMU buses with local step-down transformers and outgoing loads without throwing cyclic layout errors.",
+  "split": "train",
+  "rubric": [
+    {
+      "id": "completeness",
+      "severity": "blocker",
+      "must": "Every declared element and connection is visibly rendered with zero silent drops."
+    },
+    {
+      "id": "legibility",
+      "severity": "major",
+      "must": "No overlapping symbols, labels, or wire/pipe crossings through equipment; balanced aspect ratio."
+    }
+  ]
+}

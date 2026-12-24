@@ -8,14 +8,16 @@ export interface SLDAnnotation {
   width: number;
   fontSize: number;
   className: string;
+  /** Lines right-aligned against a conductor. `x` is still the left edge. */
+  anchor?: "end";
 }
 
 /** Device annotations are measured once, then used by placement and painting. */
-export function equipmentText(node: SLDNode): {
+export function equipmentText(node: SLDNode, maxWidth = 160): {
   title: string[];
   details: string[];
 } {
-  const title = wrapTextToWidth(node.label ?? node.id, 11, 160, {
+  const title = wrapTextToWidth(node.label ?? node.id, 11, maxWidth, {
     fontWeight: 700,
   });
   const details = [node.rating, node.voltage].filter((s): s is string => !!s);
@@ -28,7 +30,7 @@ export function equipmentText(node: SLDNode): {
     const value = node.nameplate?.[key] ?? node.nameplate?.[key.toUpperCase()];
     if (value) details.push(`${key}: ${value}`);
   }
-  return { title, details: details.flatMap((s) => wrapTextToWidth(s, 9, 160)) };
+  return { title, details: details.flatMap((s) => wrapTextToWidth(s, 9, maxWidth)) };
 }
 
 export function annotation(
