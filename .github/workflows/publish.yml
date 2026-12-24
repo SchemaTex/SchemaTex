@@ -74,6 +74,8 @@ jobs:
       # `prepublishOnly` builds, typechecks and tests once more on this runner,
       # because the package that ships is built here rather than in `verify`.
       - name: Publish to npm
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npm publish --access public
 
       # Tag + GitHub Release so every published version is anchored in git too.
