@@ -11,29 +11,17 @@ on:
   push:
     branches: [main]
 
-# id-token: authenticate to npm through Trusted Publishing (OIDC). npm also
-# generates provenance automatically for public packages published this way.
-# contents: create the git tag and GitHub Release.
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
-  publish:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      should_publish: ${{ steps.check.outputs.should_publish }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # full history so release-note generation can diff tags
-
-      - uses: actions/setup-node@v4
-        with:
-          # Trusted Publishing requires npm 11.5.1+ and Node 22.14+. Node 24
-          # supplies a compatible npm CLI without a separately managed token.
-          node-version: 24.x
-          registry-url: https://registry.npmjs.org
-
-      - run: npm ci
 
       # Is this exact version already on npm? If so, nothing to do.
       - name: Check whether this version is already published
@@ -51,20 +39,50 @@ jobs:
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # `prepublishOnly` (build + typecheck + test) runs automatically inside
-      # `npm publish`, so it is the gate — a build/type/test error can't ship.
+  # The whole CI workflow on this commit: typecheck, test, lint, build, the MCP
+  # package, every example and the gallery. Reused rather than copied, so a check
+  # added to CI also guards releases. Publishing starts only if all of it passes.
+  verify:
+    needs: check
+    if: needs.check.outputs.should_publish == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [check, verify]
+    if: needs.check.outputs.should_publish == 'true'
+    runs-on: ubuntu-latest
+    # id-token: authenticate to npm through Trusted Publishing (OIDC). npm also
+    # generates provenance automatically for public packages published this way.
+    # contents: create the git tag and GitHub Release.
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history so release-note generation can diff tags
+
+      - uses: actions/setup-node@v4
+        with:
+          # Trusted Publishing requires npm 11.5.1+ and Node 22.14+. Node 24
+          # supplies a compatible npm CLI without a separately managed token.
+          node-version: 24.x
+          registry-url: https://registry.npmjs.org
+
+      - run: npm ci
+
+      # `prepublishOnly` builds, typechecks and tests once more on this runner,
+      # because the package that ships is built here rather than in `verify`.
       - name: Publish to npm
-        if: steps.check.outputs.should_publish == 'true'
         run: npm publish --access public
 
       # Tag + GitHub Release so every published version is anchored in git too.
       # Release body comes from this version's CHANGELOG.md section; if that
       # heading isn't found, fall back to GitHub's commit-based auto-notes.
       - name: Tag and create GitHub Release
-        if: steps.check.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.check.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
           TAG="v$VERSION"

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { getInteractiveCapabilities, renderResult, setPosition, type SceneItem, type SchematexRenderResult } from 'schematex';
+import { getInteractiveCapabilities, renderResult, sanitizeSvgMarkup, setPosition, type SceneItem, type SchematexRenderResult } from 'schematex';
 import { InteractiveSchematexDiagram } from 'schematex/react';
 import type { ViewportController, ViewportOptions } from 'schematex/interactive';
 import { svgToPngBlob, downloadBlob, printSvgAsPdf, withWhiteSvgBackground } from 'schematex/export';
@@ -509,7 +509,9 @@ export function Playground({
 
   const getExportSvg = useCallback(() => {
     const exported = renderResult(text, { theme: 'default' });
-    return exported.ok ? withWhiteSvgBackground(exported.svg) : null;
+    // The live preview is sanitized by InteractiveSchematexDiagram where it enters
+    // the DOM. Downloads and the print window are opened as documents of their own.
+    return exported.ok ? withWhiteSvgBackground(sanitizeSvgMarkup(exported.svg)) : null;
   }, [text]);
 
   const handleDownloadSvg = useCallback(() => {

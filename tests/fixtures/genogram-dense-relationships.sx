@@ -1,0 +1,54 @@
+genogram "Dense relationship genogram"
+  p1 [male, deceased, label: "Paternal grandfather — not recorded"]
+  p2 [female, deceased, label: "Paternal grandmother — not recorded"]
+  p3 [male, deceased, label: "Maternal grandfather — not recorded"]
+  p4 [female, deceased, label: "Maternal grandmother — not recorded"]
+  p5 [male, 1930, 1959, deceased, label: "Person Five — first parent"]
+  p6 [female, 1935, label: "Person Six — second parent (moved away before the birth)"]
+  p7 [male, 1959, index, birth:out-of-wedlock, conditions: alpha(quad-tl, #9c27b0) + beta(quad-tr, #e74c3c), note: "Person Seven — index person with a long descriptive note here"]
+  p8 [female, label: "Person Eight — aunt"]
+  p9 [male, label: "Person Nine"]
+  p10 [female, label: "Person Ten — aunt"]
+  p11 [male, label: "Person Eleven — other relative"]
+  p12 [female, label: "Person Twelve — household one"]
+  p13 [male, label: "Person Thirteen — household one"]
+  p14 [female, label: "Person Fourteen — neighbour and friend"]
+  p15 [male, label: "Person Fifteen — household"]
+  p16 [male, label: "Person Sixteen — household"]
+  p17 [male, external: true, label: "Person Seventeen — professional contact at a clinic"]
+  p18 [female, external: true, label: "Person Eighteen — colleague"]
+  p19 [female, external: true, label: "Person Nineteen"]
+  p20 [male, 1959, 1974, deceased, external: true, label: "Person Twenty — childhood friend"]
+  p21 [male, external: true, label: "Person Twenty-One — colleague"]
+
+  p3 -- p4
+    p6
+  p1 -- p2
+    p5
+    p8
+    p9
+    p10
+  p6 -- p5 "partners for a short time, never married"
+    p7
+  p12 -- p13 "shared household"
+    p7 [foster]
+    p15 [foster]
+    p16 [foster]
+  p17 -- p19 "distant partnership"
+
+  p7 -close-> p17 "a long label about a trusted contact"
+  p7 -love- p18 "a long label about support on a journey"
+  p17 -conflict- p19 "a label about distance at home"
+  p7 -close-> p20 "a longer label about a childhood friendship that ended early"
+  p7 -conflict- p21 "a longer label about an argument that led to a referral"
+  p14 -abuse-> p7 "a label of the usual clinical length here"
+  p12 -abuse-> p7 "another label of the usual clinical length"
+  p13 -neglect-> p7 "a third label of the usual clinical length"
+  p7 -conflict- p12 "a label about a later conversation"
+  p7 -nevermet- p5 "a label about never having met"
+  p6 -neglect-> p7 "a label about an early absence"
+  p7 -close-> p6 "a label about a later reunion"
+  p7 -close-> p8 "a label about being welcomed by relatives"
+  p7 -close-> p10 "a label about a family celebration"
+  p7 -close-> p9
+  p7 -close-> p11

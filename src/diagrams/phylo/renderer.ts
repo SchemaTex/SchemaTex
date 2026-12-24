@@ -1,4 +1,4 @@
-import type { PhyloTreeAST } from "../../core/types";
+import type { CladeDef, PhyloTreeAST } from "../../core/types";
 import { cladeLabelPositions, estimateLabelWidth, type PhyloLayoutResult } from "./layout";
 import {
   svgRoot,
@@ -11,6 +11,8 @@ import {
   desc,
   rect,
   el,
+  cssEscape,
+  sanitizeCssValue,
 } from "../../core/svg";
 import { cssCustomProperties, resolveBiologyTheme, FONT_SIZE, STROKE_WIDTH, type ResolvedTheme, type BiologyTokens } from "../../core/theme";
 
@@ -18,6 +20,11 @@ import { cssCustomProperties, resolveBiologyTheme, FONT_SIZE, STROKE_WIDTH, type
 
 const TIP_LABEL_GAP = 6;
 const SUPPORT_THRESHOLD = 50;
+
+/** The authored colour, or the palette's when none (or an unsafe one) was given. */
+function cladeColor(clade: CladeDef, index: number, t: ResolvedTheme<BiologyTokens>): string {
+  return sanitizeCssValue(clade.color ?? "") || t.cladeColors[index % t.cladeColors.length]!;
+}
 
 function getSupportColor(value: number, t: ResolvedTheme<BiologyTokens>): string {
   if (value >= 95) return t.supportGood;
@@ -36,10 +43,11 @@ function isSpeciesBinomial(label: string): boolean {
 
 function buildCSS(ast: PhyloTreeAST, t: ResolvedTheme<BiologyTokens>): string {
   const cladeColors = ast.clades.map((c, i) => {
-    const color = c.color ?? t.cladeColors[i % t.cladeColors.length];
-    return `.schematex-phylo-clade-${c.id} { stroke: ${color}; }
-.schematex-phylo-clade-bg-${c.id} { fill: ${color}; fill-opacity: 0.12; }
-.schematex-phylo-clade-label-${c.id} { fill: ${color}; }`;
+    const color = cladeColor(c, i, t);
+    const id = cssEscape(c.id);
+    return `.schematex-phylo-clade-${id} { stroke: ${color}; }
+.schematex-phylo-clade-bg-${id} { fill: ${color}; fill-opacity: 0.12; }
+.schematex-phylo-clade-label-${id} { fill: ${color}; }`;
   });
 
   // Dendrogram cut-cluster colours. The cluster count is layout-dependent, so
@@ -164,7 +172,7 @@ function renderCladeBackgrounds(layout: PhyloLayoutResult, t: ResolvedTheme<Biol
       return (layout.tipLabels?.get(n.node.id)?.x ?? n.x) + labelW;
     }));
 
-    const color = clade.color ?? t.cladeColors[ci % t.cladeColors.length];
+    const color = cladeColor(clade, ci, t);
 
     if (hl !== "branch") elements.push(
       rect({
@@ -313,9 +321,9 @@ export function renderPhylo(layout: PhyloLayoutResult): string {
     const cladeIdx = branch.cladeId
       ? ast.clades.findIndex((c) => c.id === branch.cladeId)
       : -1;
-    const cladeColor =
+    const branchColor =
       cladeIdx >= 0
-        ? ast.clades[cladeIdx].color ?? t.cladeColors[cladeIdx % t.cladeColors.length]
+        ? cladeColor(ast.clades[cladeIdx], cladeIdx, t)
         : undefined;
 
     const cls = branch.isConnector
@@ -326,8 +334,8 @@ export function renderPhylo(layout: PhyloLayoutResult): string {
       d: branch.path,
       class: cls,
     };
-    if (cladeColor && !branch.isConnector) {
-      attrs.stroke = cladeColor;
+    if (branchColor && !branch.isConnector) {
+      attrs.stroke = branchColor;
     }
 
     branchElements.push(path(attrs));

@@ -34,6 +34,7 @@ export type {
   SchematexRenderResult,
   SchematexResultStatus,
 } from "./core/diagnostics";
+export { sanitizeSvgMarkup } from "./core/svg-guard";
 export type { SceneItem, SourceRange } from "./core/types";
 export {
   INTERACTIVE_CAPABILITIES,

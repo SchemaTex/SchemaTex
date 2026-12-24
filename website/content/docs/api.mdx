@@ -64,6 +64,11 @@ const parseState = parseResult(text);
 `valid`, `partial`, or `invalid`. Invalid render results still carry a
 diagnostic SVG so the preview remains visible.
 
+A render is `invalid` when the DSL is wrong, and also when the drawing itself
+fails the final check: `INVALID_SVG_GEOMETRY` for unusable coordinates,
+`SECURITY_VIOLATION` for active markup. It is `partial` with a
+`RENDER_BUDGET_EXCEEDED` warning when it took longer than `renderBudgetMs`.
+
 `parseResult()` returns either an AST or structured diagnostics without
 throwing. The `partial` status is reserved for parsers that can recover a
 partial AST or partial rendered diagram.
@@ -153,6 +158,8 @@ interface SchematexConfig {
   theme?: string;             // e.g. 'default' | 'monochrome' | 'dark'
   fontFamily?: string;
   mode?: 'strict' | 'preview';
+  /** Time allowed for one render in ms. Default 5000; Infinity for no limit. */
+  renderBudgetMs?: number;
   scene?: boolean;            // include editable SceneItem metadata
 }
 ```

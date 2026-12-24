@@ -31,15 +31,16 @@ function polyline(points: LabelPoint[]): string {
 
 /** These widths, offsets and paths are the fixed routing footprint. Drawing a
  * new notation must not change the route search, caption placement or bounds. */
-function routeSampler(path: string) {
-  const points = relationshipPoints(path);
+function routeSampler(points: LabelPoint[]) {
   const lengths = [0];
   for (let i = 1; i < points.length; i++) {
     lengths.push(lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
   }
   const total = lengths[lengths.length - 1];
+  // Callers mostly walk forward, so resume from the previous segment.
+  let i = 1;
   const at = (distance: number, offset = 0): LabelPoint => {
-    let i = 1;
+    if (distance <= lengths[i - 1]) i = 1;
     while (i < lengths.length - 1 && lengths[i] < distance) i++;
     const a = points[i - 1], b = points[i];
     const length = lengths[i] - lengths[i - 1];
@@ -52,33 +53,38 @@ function routeSampler(path: string) {
 
 /** Layout's reserved line geometry; independent of the artwork below. */
 export function emotionalPaths(path: string, type: RelationshipType): string[] {
+  return emotionalLines(relationshipPoints(path), type).map(polyline);
+}
+
+/** The same geometry as points, for the route search. */
+export function emotionalLines(route: LabelPoint[], type: RelationshipType): LabelPoint[][] {
   const form = emotionalForm(type);
-  const { total, at } = routeSampler(path);
+  const { total, at } = routeSampler(route);
   if (!total) return [];
   const count = Math.max(2, Math.ceil(total / 6));
   const samples = Array.from({ length: count + 1 }, (_, i) => i * total / count);
   const gap = Math.min(16, total / 3);
   const before = (total - gap) / 2, after = (total + gap) / 2;
   const ranges = form.pattern === "broken" ? [[0, before], [after, total]] : [[0, total]];
-  const paths: string[] = [];
+  const lines: LabelPoint[][] = [];
   for (const offset of form.offsets) {
     for (const [start, end] of ranges) {
       // Floating-point multiples can land a few ulps short of the endpoint.
       // Keep a real final segment so SVG arrow tangents never become zero-length.
       const distances = [start, ...samples.filter(d => d > start + 1e-6 && d < end - 1e-6), end];
-      paths.push(polyline(distances.map((d, i) => at(d, offset +
-        (form.pattern === "zigzag" && i > 0 && i < distances.length - 1 ? (i % 2 === 0 ? -4 : 4) : 0)))));
+      lines.push(distances.map((d, i) => at(d, offset +
+        (form.pattern === "zigzag" && i > 0 && i < distances.length - 1 ? (i % 2 === 0 ? -4 : 4) : 0))));
     }
   }
   if (form.pattern === "broken") {
-    for (const d of [before, after]) paths.push(polyline([at(d, -6), at(d, 6)]));
+    for (const d of [before, after]) lines.push([at(d, -6), at(d, 6)]);
   }
   if (type === "conflict") {
     for (const d of [total / 2 - Math.min(5, total / 8), total / 2 + Math.min(5, total / 8)]) {
-      paths.push(polyline([at(d, -6), at(d, 6)]));
+      lines.push([at(d, -6), at(d, 6)]);
     }
   }
-  return paths;
+  return lines;
 }
 
 /** Semantic colours come from the engine theme, including monochrome/dark. */
@@ -94,7 +100,7 @@ function emotionalInk(type: RelationshipType): "positive" | "negative" | "neutra
 /** MFI 2017 takes precedence; GenoPro supplies the additional relationship marks.
  * Coordinates are baked into the reserved route, never scaled SVG artwork. */
 export function renderEmotionalForm(path: string, type: RelationshipType, directional = false): string {
-  const { total, at } = routeSampler(path);
+  const { total, at } = routeSampler(relationshipPoints(path));
   if (!total) return "";
   const form = emotionalForm(type);
   const ink = `schematex-genogram-ink-${emotionalInk(type)}`;
