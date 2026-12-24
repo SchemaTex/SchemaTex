@@ -3,8 +3,8 @@ import { parse, render, renderResult } from "../../src/core/api";
 import { parseNetlist } from "../../src/diagrams/circuit/netlist";
 import { schematicNetlistLayout, labelBox, boxOf } from "../../src/diagrams/circuit/schematic-layout";
 import { effectiveSymbolDef } from "../../src/diagrams/circuit/symbols";
-import * as router from "../../src/diagrams/logic/orthogonal-router";
-import { intersectsBox } from "../../src/diagrams/logic/orthogonal-router";
+import * as router from "../../src/core/layout/orthogonal-router";
+import { intersectsBox } from "../../src/core/layout/orthogonal-router";
 import { estimateTextWidth } from "../../src/core/text-metrics";
 
 /**

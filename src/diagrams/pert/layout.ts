@@ -26,7 +26,7 @@ import type {
   PertTask,
   PertUnit,
 } from "./types";
-import { orthogonalRoute, compactRoute, intersectsBox } from "../logic/orthogonal-router";
+import { orthogonalRoute, compactRoute, intersectsBox } from "../../core/layout/orthogonal-router";
 import { schedulePert } from "./scheduler";
 import { layoutAoa } from "./aoa";
 

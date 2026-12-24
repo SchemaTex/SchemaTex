@@ -12,7 +12,7 @@
  */
 import { escapeXml, line as svgLine, text as svgText, path as svgPath, circle as svgCircle, polygon as svgPolygon } from "../../core/svg";
 import { edgeLabelObstacles, placeLabel, type LabelBox } from "../../core/label-placement";
-import type { CircuitComponentType } from "../../core/types";
+import type { CircuitComponentType, CircuitDirection } from "../../core/types";
 import { estimateTextWidth } from "../../core/text-metrics";
 
 export interface PinAnchor {
@@ -29,6 +29,8 @@ export interface SymbolDef {
   netlistPins?: string[];
   /** Pins that are valid when intentionally left open (for example a flasher's pilot output). */
   optionalNetlistPins?: string[];
+  /** Preferred orientation for one-pin symbols unless explicitly overridden. */
+  defaultDirection?: CircuitDirection;
   /** Keep named box text upright during automatic placement. */
   keepUpright?: boolean;
   /** Per-symbol adjustment for the renderer-owned component label. */
@@ -232,15 +234,17 @@ const solar_cell: SymbolDef = {
 
 const ground: SymbolDef = {
   length: 20,
+  netlistPins: ["start"],
+  defaultDirection: "down",
   anchors: { start: { x: 0, y: 0 }, end: { x: 20, y: 0 } },
-  // Drawn as a "terminal" — vertical connection at start, earth lines below
-  svg: () =>
-    [
-      `<line x1="0" y1="0" x2="10" y2="0" ${WIRE}/>`,
-      `<line x1="10" y1="-8" x2="10" y2="8" ${BODY}/>`,
-      `<line x1="6" y1="4" x2="14" y2="4" ${BODY}/>`,
-      `<line x1="8" y1="8" x2="12" y2="8" ${BODY}/>`,
-    ].join(""),
+  // Like every directional symbol, local +x points along the lead. The
+  // default downward rotation makes these three transverse bars horizontal.
+  svg: () => [
+    lineWire(0, 0, 10, 0),
+    ...[8, 5, 2].map((half, i) => svgLine({
+      x1: 10 + i * 4, y1: -half, x2: 10 + i * 4, y2: half, class: "schematex-circuit-body",
+    })),
+  ].join(""),
 };
 
 const gnd_signal: SymbolDef = {
@@ -255,12 +259,11 @@ const gnd_signal: SymbolDef = {
 
 const vcc: SymbolDef = {
   length: 20,
+  netlistPins: ["start"],
+  defaultDirection: "up",
   anchors: { start: { x: 0, y: 0 }, end: { x: 20, y: 0 } },
-  svg: () =>
-    [
-      `<line x1="0" y1="0" x2="10" y2="0" ${WIRE}/>`,
-      `<line x1="4" y1="-6" x2="16" y2="-6" ${BODY}/>`,
-    ].join(""),
+  svg: () => lineWire(0, 0, 10, 0) +
+    svgLine({ x1: 10, y1: -6, x2: 10, y2: 6, class: "schematex-circuit-body" }),
 };
 
 // ─── Diodes ───────────────────────────────────────────────────
@@ -639,7 +642,7 @@ const meterSvg = (letter: string): SymbolDef["svg"] => () =>
   [
     lineWire(0, 0, 8, 0),
     `<circle cx="20" cy="0" r="12" fill="white" ${BODY}/>`,
-    `<text x="20" y="4" text-anchor="middle" class="schematex-circuit-meter">${letter}</text>`,
+    `<text x="20" y="4" text-anchor="middle" class="schematex-circuit-meter">${escapeXml(letter)}</text>`,
     lineWire(32, 0, 40, 0),
   ].join("");
 
@@ -1167,7 +1170,7 @@ const timer_555: SymbolDef = {
       y: number,
       value: string,
       anchor: "start" | "middle" | "end" = "start"
-    ) => `<text x="${x}" y="${y}" text-anchor="${anchor}" class="schematex-circuit-pol">${value}</text>`;
+    ) => `<text x="${x}" y="${y}" text-anchor="${anchor}" class="schematex-circuit-pol">${escapeXml(value)}</text>`;
     return [
       `<rect x="0" y="-60" width="112" height="120" fill="white" ${BODY}/>`,
       lineWire(-8, -30, 0, -30),
@@ -1205,7 +1208,7 @@ const voltage_regulator: SymbolDef = {
     [
       lineWire(0, 0, 10, 0),
       `<rect x="10" y="-15" width="40" height="30" fill="white" ${BODY}/>`,
-      `<text x="30" y="4" text-anchor="middle" class="schematex-circuit-meter">${attrs?.model ?? "REG"}</text>`,
+      `<text x="30" y="4" text-anchor="middle" class="schematex-circuit-meter">${escapeXml(attrs?.model ?? "REG")}</text>`,
       lineWire(50, 0, 60, 0),
       lineWire(30, 15, 30, 20),
     ].join(""),
@@ -1312,7 +1315,7 @@ const terminal_block: SymbolDef = {
         parts.push(lineWire(fieldEdge, pin.y, fieldEdge + (fieldEdge ? 8 : -8), pin.y));
       }
       parts.push(`<circle cx="${centre}" cy="${pin.y}" r="7" fill="white" ${BODY}/>`);
-      parts.push(`<text x="${centre}" y="${pin.y + 3}" text-anchor="middle" class="schematex-circuit-pol">${pin.label}</text>`);
+      parts.push(`<text x="${centre}" y="${pin.y + 3}" text-anchor="middle" class="schematex-circuit-pol">${escapeXml(pin.label)}</text>`);
     }
     return parts.join("");
   },
@@ -1404,7 +1407,7 @@ const enclosure: SymbolDef = {
     return [
       `<rect x="0" y="0" width="${w}" height="${h}" rx="8" fill="none" class="schematex-circuit-enclosure"/>`,
       `<rect x="10" y="20" width="${Math.max(10, w - 20)}" height="${Math.max(10, h - 30)}" rx="3" fill="none" class="schematex-circuit-enclosure-inner"/>`,
-      `<text x="${w / 2}" y="15" text-anchor="middle" class="schematex-circuit-panel-label">${title}</text>`,
+      `<text x="${w / 2}" y="15" text-anchor="middle" class="schematex-circuit-panel-label">${escapeXml(title)}</text>`,
     ].join("");
   },
 };
@@ -1452,7 +1455,7 @@ const plc: SymbolDef = {
       .join("");
     return [
       `<rect x="0" y="-20" width="70" height="56" rx="4" fill="white" ${BODY}/>`,
-      `<text x="35" y="-2" text-anchor="middle" class="schematex-circuit-meter">${title}</text>`,
+      `<text x="35" y="-2" text-anchor="middle" class="schematex-circuit-meter">${escapeXml(title)}</text>`,
       leds,
     ].join("");
   },

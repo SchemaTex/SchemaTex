@@ -1,5 +1,6 @@
 /** Netlist layout uses one schematic placement and routing pipeline. */
 import type { CircuitAST, CircuitComponent } from "../../core/types";
+import type { RouteDegradation } from "../../core/layout/orthogonal-router";
 import type { PinAnchor } from "./symbols";
 import type { LaidOutComponent, CircuitLayoutResult } from "./layout";
 import { schematicNetlistLayout } from "./schematic-layout";
@@ -33,6 +34,8 @@ export interface SupplyFlagMark {
 
 export interface AutoLayoutResult extends CircuitLayoutResult {
   routes: RoutedWire[];
+  /** All clean placements failed or exhausted their shared search budget. */
+  degradation?: RouteDegradation;
   /** Local supply marks; absent for layouts that draw rails instead. */
   flags?: SupplyFlagMark[];
 }

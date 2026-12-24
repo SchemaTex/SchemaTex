@@ -1,3 +1,4 @@
+import type { RouteDegradation } from "../../core/layout/orthogonal-router";
 import type { LogicGateAST } from "../../core/types";
 import { getGateGeometry, type GateGeometry } from "./symbols";
 import { routeLogicWires } from "./routing";
@@ -39,6 +40,7 @@ export interface LogicLayoutModule {
 }
 
 export interface LogicLayoutResult {
+  degradation?: RouteDegradation;
   width: number;
   height: number;
   nodes: LogicLayoutNode[];
@@ -62,7 +64,7 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
   while (pending.size > 0 && safety++ < 1000) {
     for (const g of ast.gates) {
       if (!pending.has(g.id)) continue;
-      let maxDep = -1;
+      let maxDep = 0;
       let ready = true;
       for (const inp of g.inputs) {
         const clean = inp.startsWith("~") ? inp.slice(1) : inp;
@@ -236,14 +238,22 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
     output.y=Math.max(output.y,outputBottom);outputBottom=output.y+PORT_H+10;
   }
   let bypassY = Math.max(...nodes.filter(n=>n.geometry).map(n=>n.y+n.geometry!.height+48),40);
+  // Placement and wiring must resolve the same physical terminal. An invalid
+  // geometry is a layout error, never permission to omit an authored edge.
+  const terminal = (id: string, index: number) => {
+    const target = nodeInfo.get(id);
+    const pin = target?.geometry?.inputPins[index];
+    if (!target || !pin) throw new Error(`Missing input ${index + 1} on logic gate "${id}"`);
+    return { target, pin };
+  };
   let inputBottom = 0;
   for (const input of ast.inputs) {
     const consumers = ast.gates.filter(g=>g.inputs.some(id=>id.replace(/^~/,"")===input.id))
       .sort((a,b)=>(layerOf.get(a.id)??0)-(layerOf.get(b.id)??0));
-    const first = consumers[0], node = nodeInfo.get(input.id)!;
+    const first = consumers[0], node = nodeInfo.get(input.id);
     if (!first) continue;
-    const target = nodeInfo.get(first.id)!;
-    const pin = target.geometry!.inputPins[first.inputs.findIndex(id=>id.replace(/^~/,"")===input.id)]!;
+    if (!node) throw new Error(`Missing logic input "${input.id}"`);
+    const { target, pin } = terminal(first.id, first.inputs.findIndex(id => id.replace(/^~/, "") === input.id));
     const center = target.layer>1 ? (bypassY+=24) : target.y+pin.y;
     node.y = Math.max(center,inputBottom)-PORT_H/2;
     inputBottom = node.y+PORT_H/2+14;
@@ -263,15 +273,12 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
   };
 
   for (const g of ast.gates) {
-    const target = nodeInfo.get(g.id);
-    if (!target || !target.geometry) continue;
     g.inputs.forEach((rawInp, idx) => {
       const isLow = rawInp.startsWith("~");
       const srcId = isLow ? rawInp.slice(1) : rawInp;
       const src = getSourcePoint(srcId);
-      if (!src) return;
-      const pin = target.geometry!.inputPins[idx];
-      if (!pin) return;
+      if (!src) throw new Error(`Unknown logic driver "${srcId}" for "${g.id}"`);
+      const { target, pin } = terminal(g.id, idx);
       const toX = target.x + pin.x;
       const toY = target.y + pin.y;
       wires.push({
@@ -291,7 +298,9 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
   for (const o of portOutputs) {
     const src = getSourcePoint(o.source);
     const target = nodeInfo.get(o.termId);
-    if (!src || !target || target.kind !== "output") continue;
+    if (!src || !target || target.kind !== "output") {
+      throw new Error(`Cannot connect logic output "${o.id}" to "${o.source}"`);
+    }
     const toX = target.x;
     const toY = target.y + PORT_H / 2;
     wires.push({
@@ -305,7 +314,7 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
     });
   }
 
-  routeLogicWires(nodes, wires);
+  const degradation = routeLogicWires(nodes, wires);
 
   // Module bounding boxes (dashed enclosure for sub-circuits)
   const modules: LogicLayoutModule[] = [];
@@ -349,5 +358,5 @@ export function layoutLogic(ast: LogicGateAST): LogicLayoutResult {
       wire.path = wire.path.replace(/([ML]) ([\d.-]+),([\d.-]+)/g, (_, command, x, y) => `${command} ${+x + shiftX},${+y + shiftY}`);
     }
   }
-  return { width: Math.max(totalW, ...points.map(p => p.x + 12)) + shiftX, height: Math.max(...nodes.map(n=>n.y+(n.geometry?.height??PORT_H)+30), ...modules.map(m=>m.y+m.height+12), ...points.map(p => p.y + shiftY + 12)), nodes, wires, modules };
+  return { degradation, width: Math.max(totalW, ...points.map(p => p.x + 12)) + shiftX, height: Math.max(...nodes.map(n=>n.y+(n.geometry?.height??PORT_H)+30), ...modules.map(m=>m.y+m.height+12), ...points.map(p => p.y + shiftY + 12)), nodes, wires, modules };
 }

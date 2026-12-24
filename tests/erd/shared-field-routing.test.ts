@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseErd } from "../../src/diagrams/erd/parser";
 import { layoutErd } from "../../src/diagrams/erd/layout";
 import { labelPathPoints } from "../../src/core/label-placement";
-import { segmentEntersBox } from "../../src/diagrams/logic/orthogonal-router";
+import { segmentEntersBox } from "../../src/core/layout/orthogonal-router";
 
 const source = readFileSync(new URL("../../visual-eval/cases/erd-weekly-2026-09-20-dental-management/source.sx", import.meta.url), "utf8");
 
