@@ -76,6 +76,7 @@ export interface SchematicLayoutStats {
   implicitFlags: number;
   routedNets: number;
   labelsMoved: number;
+  banded?: boolean;
   optimization?: { candidates: number; before: ReturnType<typeof measureRouting>; after: ReturnType<typeof measureRouting> };
 }
 
@@ -335,10 +336,10 @@ export function boxOf(it: LaidOutComponent, pad = 10): Box {
     { x: b.minX, y: b.maxY }, { x: b.maxX, y: b.maxY },
   ].map((p) => it.mirrorX ? { x: it.length - p.x, y: p.y } : rotatePt(p, it.rotation));
   return {
-    minX: it.x + Math.min(...corners.map((p) => p.x)) - pad,
-    minY: it.y + Math.min(...corners.map((p) => p.y)) - pad,
-    maxX: it.x + Math.max(...corners.map((p) => p.x)) + pad,
-    maxY: it.y + Math.max(...corners.map((p) => p.y)) + pad,
+    minX: it.x + (Math.min(...corners.map((p) => p.x)) - pad),
+    minY: it.y + (Math.min(...corners.map((p) => p.y)) - pad),
+    maxX: it.x + (Math.max(...corners.map((p) => p.x)) + pad),
+    maxY: it.y + (Math.max(...corners.map((p) => p.y)) + pad),
   };
 }
 
@@ -359,14 +360,57 @@ export function labelBox(comp: CircuitComponent, at: PinAnchor & { lines?: strin
 
 export function flagBoxes(flags: SupplyFlagMark[], topOff: number): Box[] {
   return flags.flatMap((flag) => {
-    const component = { componentType: flag.kind } as CircuitComponent;
     const at = { x: flag.at.x, y: flag.at.y + topOff };
+    if (flag.kind === "port") {
+      const dir = flag.dir ?? "up";
+      const glyphBox: Box =
+        dir === "up"
+          ? { minX: at.x - 6, maxX: at.x + 6, minY: at.y - 12, maxY: at.y + 1 }
+          : dir === "down"
+            ? { minX: at.x - 6, maxX: at.x + 6, minY: at.y - 1, maxY: at.y + 12 }
+            : dir === "left"
+              ? { minX: at.x - 12, maxX: at.x + 1, minY: at.y - 6, maxY: at.y + 6 }
+              : { minX: at.x - 1, maxX: at.x + 12, minY: at.y - 6, maxY: at.y + 6 };
+      if (!flag.label) return [glyphBox];
+      const w = estimateTextWidth(flag.label, RAIL_LABEL.fontSize, { fontWeight: 600 });
+      const textBox: Box =
+        dir === "up"
+          ? { minX: at.x - w / 2 - 2, maxX: at.x + w / 2 + 2, minY: at.y - 15 - RAIL_LABEL.fontSize, maxY: at.y - 12 }
+          : dir === "down"
+            ? { minX: at.x - w / 2 - 2, maxX: at.x + w / 2 + 2, minY: at.y + 23 - RAIL_LABEL.fontSize, maxY: at.y + 26 }
+            : dir === "left"
+              ? { minX: at.x - 14 - w - 2, maxX: at.x - 12, minY: at.y - 8, maxY: at.y + 6 }
+              : { minX: at.x + 12, maxX: at.x + 14 + w + 2, minY: at.y - 8, maxY: at.y + 6 };
+      return [glyphBox, textBox];
+    }
+    const component = { componentType: flag.kind } as CircuitComponent;
     const glyph = flag.kind === "label" ? [] : [boxOf(placeAt(component, at.x, at.y, flag.kind === "ground" ? "down" : "up"), 2)];
-    return flag.label ? [...glyph, {
-      minX: at.x + RAIL_LABEL.x - 2, minY: at.y + RAIL_LABEL.y - RAIL_LABEL.fontSize,
-      maxX: at.x + RAIL_LABEL.x + 2 + estimateTextWidth(flag.label, RAIL_LABEL.fontSize, { fontWeight: 600 }),
-      maxY: at.y + RAIL_LABEL.y + 3,
-    }] : glyph;
+    if (flag.purpose === "local") {
+      if (!flag.label) return glyph;
+      const w = estimateTextWidth(flag.label, RAIL_LABEL.fontSize, { fontWeight: 600 });
+      const ty = flag.kind === "ground" ? at.y + 30 : at.y - 15;
+      return [...glyph, {
+        minX: at.x - w / 2 - 2, maxX: at.x + w / 2 + 2,
+        minY: ty - RAIL_LABEL.fontSize, maxY: ty + 3,
+      }];
+    }
+    const boxes: Box[] = [...glyph];
+    if (flag.label) {
+      boxes.push({
+        minX: at.x + RAIL_LABEL.x - 2, minY: at.y + RAIL_LABEL.y - RAIL_LABEL.fontSize,
+        maxX: at.x + RAIL_LABEL.x + 2 + estimateTextWidth(flag.label, RAIL_LABEL.fontSize, { fontWeight: 600 }),
+        maxY: at.y + RAIL_LABEL.y + 3,
+      });
+    }
+    if (flag.kind === "label" && flag.purpose === "group" && flag.dividerWidth && flag.dividerWidth > 0) {
+      boxes.push({
+        minX: at.x + RAIL_LABEL.x,
+        maxX: at.x + RAIL_LABEL.x + flag.dividerWidth,
+        minY: at.y + RAIL_LABEL.y - 18,
+        maxY: at.y + RAIL_LABEL.y - 14,
+      });
+    }
+    return boxes;
   });
 }
 
@@ -810,7 +854,9 @@ function classifyCircuit(ast: CircuitAST, supplies?: { powerNets: Set<string>; g
     const minus = pinMap[source.id]?.minus;
     if (minus && source.componentType !== "ac_source" && !groundNets.size) groundNets.add(minus);
   }
-  // Protection and named wires carry a shared supply onward to its consumers.
+  // Protection, named wires, and high-fanout power converters carry a shared
+  // supply onward to their consumers. Regulators with small local loads (<= 3
+  // parts, e.g. a single decoupling cap + LED branch) keep their direct run.
   for (let changed = true; changed;) {
     changed = false;
     for (const comp of ast.components.filter((c) => ["fuse", "fuse_slow", "wire"].includes(c.componentType))) {
@@ -819,6 +865,20 @@ function classifyCircuit(ast: CircuitAST, supplies?: { powerNets: Set<string>; g
       for (const net of nets) if (!groundNets.has(net) && !powerNets.has(net) &&
         allPins.filter((pin) => pin.net === net).length > 2) {
         powerNets.add(net); changed = true;
+      }
+    }
+    for (const comp of ast.components.filter((c) => c.componentType === "voltage_regulator" || c.componentType === "dc_dc_converter")) {
+      const nets = pinEntriesOf(ast, comp).map(([, net]) => net);
+      if (!nets.some((net) => powerNets.has(net))) continue;
+      for (const net of nets) {
+        if (groundNets.has(net) || powerNets.has(net)) continue;
+        const compsOnNet = new Set(
+          allPins.filter((pin) => pin.net === net && !terminalBlocks.some((b) => b.id === pin.compId)).map((pin) => pin.compId)
+        );
+        if (compsOnNet.size >= 4) {
+          powerNets.add(net);
+          changed = true;
+        }
       }
     }
   }
@@ -918,9 +978,117 @@ function classifyCircuit(ast: CircuitAST, supplies?: { powerNets: Set<string>; g
   return { isBlock: !!supplies, ast, pinMap, groundNets, powerNets, allPins, supplySources, excitations, excitationNets, terminalBlocks, isSupplyNet, busNets, powerBuses, explicitGrounds, railOnly, nonSource, shuntComps, signalComps };
 }
 
+const UPPERCASE_PIN_SIGNALS = new Set([
+  "sda", "scl", "tx", "rx", "txd", "rxd", "clk", "sck", "mosi", "miso",
+  "cs", "ss", "en", "rst", "reset", "pwm", "in", "out", "vcc", "vdd",
+  "vss", "gnd", "vin", "vout", "canh", "canl", "dp", "dm", "swd", "dio",
+]);
+
+function formatSemanticPinLabel(net: string, isPower: boolean, isGround: boolean, multiplePower: boolean): string {
+  if (isGround) return net === "GND" ? "GND" : net.toUpperCase();
+  if (isPower) return multiplePower ? net.toUpperCase() : "VCC";
+  const lower = net.toLowerCase();
+  if (UPPERCASE_PIN_SIGNALS.has(lower)) return net.toUpperCase();
+  return net.length > 12 ? net.slice(0, 12) : net;
+}
+
+/**
+ * Give auto-numbered generic ICs (e.g. `type=esp32`, `type=moisture_sensor`)
+ * schematic-convention pin placement (power top, ground bottom, upstream left,
+ * downstream right) and human-readable pin names on the painted symbol while
+ * preserving numeric `ast.pinMap` keys ("1".."N") for callers and tests.
+ */
+function enrichGenericIcPins(topology: CircuitTopology): void {
+  const { ast, groundNets, powerNets, allPins } = topology;
+  const compOrder = new Map(ast.components.map((c, idx) => [c.id, idx]));
+  for (const comp of ast.components) {
+    if (comp.componentType !== "generic_ic") continue;
+    if (comp.attrs?.pins !== undefined) continue;
+    if (comp.attrs?.pins_top !== undefined || comp.attrs?.pins_bottom !== undefined) continue;
+    const leftRaw = comp.attrs?.pins_left?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+    const rightRaw = comp.attrs?.pins_right?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+    const existing = [...leftRaw, ...rightRaw];
+    if (existing.length === 0 || !existing.every((p) => /^\d+$/.test(p))) continue;
+
+    const pins = pinEntriesOf(ast, comp);
+    if (pins.length < 2) continue;
+
+    const powerPins = pins.filter(([, net]) => powerNets.has(net));
+    const groundPins = pins.filter(([, net]) => groundNets.has(net));
+    const signalPins = pins.filter(([, net]) => !powerNets.has(net) && !groundNets.has(net));
+    const hasSemanticSignals = signalPins.some(([, net]) => net.length >= 2 && !/^(n?\d+)$/i.test(net));
+    if (!hasSemanticSignals) continue;
+    const multiplePower = new Set(powerPins.map(([, net]) => net)).size > 1;
+
+    const top: string[] = powerPins.map(([k]) => k);
+    const bottom: string[] = groundPins.map(([k]) => k);
+    const left: string[] = [];
+    const right: string[] = [];
+
+    const myOrder = compOrder.get(comp.id) ?? 0;
+    if (signalPins.length === 1) {
+      // Single-signal 3-pin sensor/module outputs left-to-right unless all peers precede it.
+      const [key, net] = signalPins[0]!;
+      const peers = [...new Set(allPins.filter((p) => p.net === net && p.compId !== comp.id).map((p) => p.compId))];
+      const hasAfter = peers.some((id) => (compOrder.get(id) ?? 0) > myOrder);
+      const hasBefore = peers.some((id) => (compOrder.get(id) ?? 0) < myOrder);
+      if (hasBefore && !hasAfter) left.push(key);
+      else right.push(key);
+    } else {
+      for (const [key, net] of signalPins) {
+        const peers = [...new Set(allPins.filter((p) => p.net === net && p.compId !== comp.id).map((p) => p.compId))];
+        const hasBefore = peers.some((id) => (compOrder.get(id) ?? 0) < myOrder);
+        const hasAfter = peers.some((id) => (compOrder.get(id) ?? 0) > myOrder);
+        if (hasAfter && !hasBefore) right.push(key);
+        else if (hasBefore && !hasAfter) left.push(key);
+        else if (hasBefore && hasAfter) left.push(key);
+        else right.push(key);
+      }
+      // If everything landed on one side for a 4+ signal IC, put standard bus/output pins on the right.
+      if (left.length === signalPins.length && signalPins.length >= 4) {
+        const busLike = /^(sda|scl|tx|rx|mosi|miso|sck|cs|out|pwm)/i;
+        const moved: string[] = [];
+        const kept: string[] = [];
+        for (const key of left) {
+          const net = ast.pinMap?.[comp.id]?.[key] ?? "";
+          if (busLike.test(net)) moved.push(key);
+          else kept.push(key);
+        }
+        if (moved.length && kept.length) {
+          left.length = 0;
+          left.push(...kept);
+          right.push(...moved);
+        }
+      }
+    }
+
+    const displayMap: Record<string, string> = {};
+    for (const [key, net] of pins) {
+      if (groundNets.has(net)) {
+        displayMap[key] = formatSemanticPinLabel(net, false, true, false);
+      } else if (powerNets.has(net)) {
+        displayMap[key] = formatSemanticPinLabel(net, true, false, multiplePower);
+      } else if (net.length >= 2 && !/^(n?\d+)$/i.test(net)) {
+        displayMap[key] = formatSemanticPinLabel(net, false, false, false);
+      } else {
+        displayMap[key] = key;
+      }
+    }
+
+    comp.attrs = {
+      ...comp.attrs,
+      pins_left: left.join(","),
+      pins_right: right.join(","),
+      ...(top.length ? { pins_top: top.join(",") } : {}),
+      ...(bottom.length ? { pins_bottom: bottom.join(",") } : {}),
+      _pin_display: JSON.stringify(displayMap),
+    };
+  }
+}
+
 type CircuitTopology = ReturnType<typeof classifyCircuit>;
 
-function placeConnected(topology: CircuitTopology, columns?: number, traversal: "breadth" | "depth" = "breadth") {
+function placeConnected(topology: CircuitTopology, columns?: number, traversal: "breadth" | "depth" = "breadth", localSupplyRoom = false) {
   const { ast, allPins, supplySources, excitations, excitationNets, terminalBlocks,
     isSupplyNet, powerNets, groundNets, busNets, railOnly, nonSource } = topology;
   let { shuntComps, signalComps } = topology;
@@ -933,6 +1101,48 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
     netToComps.set(p.net, list);
   }
   const byId = new Map(ast.components.map((c) => [c.id, c]));
+  // Op-amp feedback components (e.g. Rf, Cf bridging minus & out) and parallel
+  // 2-pin branches (e.g. a hold contact across a start button) belong directly
+  // above or below their host rather than claiming their own BFS layer column.
+  const feedbackHostOf = new Map<string, { hostId: string; position: "above" | "below" }>();
+  const feedbackTypes = new Set<CircuitComponent["componentType"]>([
+    "resistor", "capacitor", "electrolytic_cap", "inductor", "diode", "zener", "schottky",
+    "switch_spst", "switch_nc", "relay_no", "relay_nc",
+  ]);
+  const opampHosts = signalComps.filter((c) =>
+    ["opamp", "comparator", "instrumentation_amp"].includes(c.componentType)
+  );
+  const seenTwoPinPairs = new Map<string, string>();
+  const feedbackComps: CircuitComponent[] = [];
+  for (const comp of signalComps) {
+    if (!feedbackTypes.has(comp.componentType) || comp.attrs?.dirExplicit === "true") continue;
+    const pins = pinEntriesOf(ast, comp);
+    if (pins.length !== 2) continue;
+    const [n1, n2] = [pins[0]![1], pins[1]![1]];
+    if (isSupplyNet(n1) || isSupplyNet(n2) || n1 === n2) continue;
+    const opamp = opampHosts.find((host) => {
+      const hNets = new Set(pinEntriesOf(ast, host).map(([, n]) => n));
+      return hNets.has(n1) && hNets.has(n2);
+    });
+    if (opamp) {
+      feedbackHostOf.set(comp.id, { hostId: opamp.id, position: "above" });
+      feedbackComps.push(comp);
+      continue;
+    }
+    const pairKey = n1 < n2 ? `${n1}\0${n2}` : `${n2}\0${n1}`;
+    const existingHost = seenTwoPinPairs.get(pairKey);
+    if (existingHost) {
+      feedbackHostOf.set(comp.id, { hostId: existingHost, position: "below" });
+      feedbackComps.push(comp);
+    } else {
+      seenTwoPinPairs.set(pairKey, comp.id);
+    }
+  }
+  if (feedbackComps.length) {
+    const fbSet = new Set(feedbackComps);
+    signalComps = signalComps.filter((c) => !fbSet.has(c));
+  }
+
   const neighbours = new Map<string, Set<string>>();
   for (const c of signalComps) neighbours.set(c.id, new Set());
   for (const comps of netToComps.values()) {
@@ -953,18 +1163,35 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
     .filter((c) => pinEntriesOf(ast, c).some(([, n]) =>
       excitationNets.size ? excitationNets.has(n) : powerNets.has(n)))
     .map((c) => c.id);
-  const startIds = seeds.length
-    ? seeds
-    : signalComps.length
-      ? [
-          [...signalComps]
-            .sort(
-              (a, b) =>
-                (neighbours.get(a.id)?.size ?? 0) -
-                (neighbours.get(b.id)?.size ?? 0)
-            )[0]!.id,
-        ]
-      : [];
+  const upstreamPriority = (c: CircuitComponent): number => {
+    if (isSource(c)) return 0;
+    if (c.componentType === "dc_dc_converter" || c.componentType === "voltage_regulator" || c.componentType === "transformer") return 1;
+    if (c.componentType === "fuse" || c.componentType === "fuse_slow") return 2;
+    if (c.componentType === "motor" || c.componentType === "lamp" || c.componentType === "relay_coil" || c.componentType === "speaker" || c.componentType === "buzzer" || c.componentType === "led") return 4;
+    return 3;
+  };
+  const upstreamConverters = !excitationNets.size
+    ? signalComps.filter((c) => upstreamPriority(c) <= 1)
+    : [];
+  const seedComps = seeds.map((id) => byId.get(id)!).filter(Boolean);
+  const bestSeedPriority = seedComps.length ? Math.min(...seedComps.map(upstreamPriority)) : Infinity;
+  const bestConverterPriority = upstreamConverters.length ? Math.min(...upstreamConverters.map(upstreamPriority)) : Infinity;
+  const startIds =
+    upstreamConverters.length > 0 && bestConverterPriority < bestSeedPriority
+      ? upstreamConverters.filter((c) => upstreamPriority(c) === bestConverterPriority).map((c) => c.id)
+      : seeds.length
+        ? seeds
+        : signalComps.length
+          ? [
+              [...signalComps]
+                .sort(
+                  (a, b) =>
+                    upstreamPriority(a) - upstreamPriority(b) ||
+                    (neighbours.get(a.id)?.size ?? 0) -
+                    (neighbours.get(b.id)?.size ?? 0)
+                )[0]!.id,
+            ]
+          : [];
 
   if (traversal === "depth") {
     // A depth-first spanning tree preserves a continuous path around cycles;
@@ -993,10 +1220,36 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
       }
     }
   }
-  // Disconnected islands still need a home.
+  // Disconnected islands (e.g. a stage fed through a power net) still need
+  // left-to-right signal flow rather than alphabetical layer order.
   let spare = Math.max(0, ...[...layer.values()]) + 1;
-  for (const c of signalComps) {
-    if (!layer.has(c.id)) layer.set(c.id, spare++);
+  while (signalComps.some((c) => !layer.has(c.id))) {
+    const remaining = signalComps.filter((c) => !layer.has(c.id));
+    remaining.sort((a, b) => {
+      const aPow = pinEntriesOf(ast, a).some(([, n]) => powerNets.has(n)) ? 0 : 1;
+      const bPow = pinEntriesOf(ast, b).some(([, n]) => powerNets.has(n)) ? 0 : 1;
+      return (
+        upstreamPriority(a) - upstreamPriority(b) ||
+        aPow - bPow ||
+        (neighbours.get(a.id)?.size ?? 0) - (neighbours.get(b.id)?.size ?? 0)
+      );
+    });
+    const root = remaining[0]!;
+    const q = [root.id];
+    layer.set(root.id, spare);
+    let maxD = spare;
+    while (q.length) {
+      const id = q.shift()!;
+      const d = layer.get(id)!;
+      if (d > maxD) maxD = d;
+      for (const nb of neighbours.get(id) ?? []) {
+        if (!layer.has(nb)) {
+          layer.set(nb, d + 1);
+          q.push(nb);
+        }
+      }
+    }
+    spare = maxD + 1;
   }
 
   // Independent terminal channels with the same parts share a row template.
@@ -1112,12 +1365,15 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
     const slotHeight: number[] = [];
     for (let li = 0; li < layers.length; li++) {
       const c = colOf(li);
+      const stacked = (layers[li]?.length ?? 0) > 1;
       for (const id of layers[li] ?? []) {
         const comp = byId.get(id);
         if (!comp) continue;
         const space = spacing(comp, "right");
+        const sym = effectiveSymbolDef(comp.componentType, comp.attrs);
+        const extraH = localSupplyRoom && stacked && sym.keepUpright && pinEntriesOf(ast, comp).length >= 3 ? 32 : 0;
         colWidth[c] = Math.max(colWidth[c] ?? LAYER_W, space.width);
-        slotHeight[rowOf(li)] = Math.max(slotHeight[rowOf(li)] ?? SLOT_H, space.height);
+        slotHeight[rowOf(li)] = Math.max(slotHeight[rowOf(li)] ?? SLOT_H, space.height + extraH);
       }
     }
     const channelHeight = channelBanks.length ? Math.max(...nonSource.map((c) => spacing(c).height)) + clearance + TERMINAL_LEAD : 0;
@@ -1181,6 +1437,49 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
         items.push(laid);
         placed.set(comp.id, laid);
       });
+    }
+
+    // Place feedback passives above their op-amp and parallel 2-pin siblings below.
+    if (feedbackComps.length) {
+      const stackCounts = new Map<string, number>();
+      for (const comp of feedbackComps) {
+        const spec = feedbackHostOf.get(comp.id);
+        const host = spec ? placed.get(spec.hostId) : undefined;
+        if (!spec || !host) {
+          const fallbackX = LEFT_MARGIN + layers.length * LAYER_W;
+          const laid = placeAt(comp, fallbackX, TOP_MARGIN, "right");
+          items.push(laid);
+          placed.set(comp.id, laid);
+          continue;
+        }
+        const stackKey = `${spec.hostId}:${spec.position}`;
+        const idx = stackCounts.get(stackKey) ?? 0;
+        stackCounts.set(stackKey, idx + 1);
+        const pins = pinEntriesOf(ast, comp);
+        const hostPins = pinEntriesOf(ast, host.component);
+        const a1 = hostPins.find(([, n]) => n === pins[0]![1]);
+        const a2 = hostPins.find(([, n]) => n === pins[1]![1]);
+        const p1x = a1 ? host.anchors[a1[0]]?.x : undefined;
+        const p2x = a2 ? host.anchors[a2[0]]?.x : undefined;
+        const reversed = p1x !== undefined && p2x !== undefined && p1x > p2x;
+        const sym = effectiveSymbolDef(comp.componentType, comp.attrs);
+        const hostBox = boxOf(host, 0);
+        const cx = (hostBox.minX + hostBox.maxX) / 2;
+        const x = cx - sym.length / 2;
+        const step = Math.max(44, spacing(comp, "right").height - 16);
+        let y =
+          spec.position === "above"
+            ? hostBox.minY - 34 - idx * step
+            : hostBox.maxY + 34 + idx * step;
+        const dirSign = spec.position === "above" ? -1 : 1;
+        let laid = placeAt(comp, x, y, "right", reversed);
+        while (items.some((it) => boxesOverlap(boxOf(laid, clearance / 2), boxOf(it, clearance / 2)))) {
+          y += dirSign * 36;
+          laid = placeAt(comp, x, y, "right", reversed);
+        }
+        items.push(laid);
+        placed.set(comp.id, laid);
+      }
     }
 
     // Place by the actual terminal net, never by declaration order. This keeps
@@ -1491,7 +1790,19 @@ function placeConnected(topology: CircuitTopology, columns?: number, traversal: 
   }
 }
 
-type CircuitPlacement = ReturnType<typeof placeConnected>;
+interface PlacedBand {
+  id: string;
+  label?: string;
+  row: number;
+  compIds: Set<string>;
+  isPowerBand?: boolean;
+  bounds: Box;
+}
+
+type CircuitPlacement = ReturnType<typeof placeConnected> & {
+  bands?: PlacedBand[];
+  bridgeNets?: Set<string>;
+};
 
 /** A moved component invalidates both signal paths and rail taps. Keep every
  * authored position, but discard the original placement's channel assumptions. */
@@ -1520,12 +1831,44 @@ export function rerouteCircuitNetlist(ast: CircuitAST, items: LaidOutComponent[]
   }, routeBudget(), undefined, true);
 }
 
+function outwardDirectionOf(host: LaidOutComponent, anchor: PinAnchor): "up" | "down" | "left" | "right" {
+  const b = boxOf(host, 0);
+  const dLeft = Math.abs(anchor.x - b.minX);
+  const dRight = Math.abs(b.maxX - anchor.x);
+  const dTop = Math.abs(anchor.y - b.minY);
+  const dBot = Math.abs(b.maxY - anchor.y);
+  const m = Math.min(dLeft, dRight, dTop, dBot);
+  if (m === dTop) return "up";
+  if (m === dBot) return "down";
+  if (m === dLeft) return "left";
+  return "right";
+}
+
 function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, budget: RouteBudget, opts?: SchematicLayoutOptions, bestEffort = false) {
   const { ast, pinMap, allPins, groundNets, powerNets, busNets, powerBuses, explicitGrounds, railOnly } = topology;
-  const { items, signalComps, channelBanks, channelOf, colLeft, colWidth, channelHeight, layers } = placement;
+  const { items, signalComps, channelBanks, channelOf, colLeft, colWidth, channelHeight, layers, bands, bridgeNets } = placement;
   const placed = new Map(items.map(item => [item.component.id, item]));
   const clearance = BRANCH_GAP;
+  const topOff = ast.title ? 24 : 0;
   const upright = (comp: CircuitComponent, topPin: string, x: number, y: number) => placeUpright(ast, comp, topPin, x, y);
+  const flags: SupplyFlagMark[] = [];
+
+  const bandByComp = new Map<string, PlacedBand>();
+  for (const band of bands ?? []) {
+    for (const id of band.compIds) bandByComp.set(id, band);
+  }
+  const distinctBandRows = new Set((bands ?? []).map((b) => b.row)).size;
+  const multiRowBands = (bands?.length ?? 0) > 1 && distinctBandRows > 1;
+  const hasGroundOnlyGroup = (ast.groups ?? []).some(
+    (g) => g.components.length > 0 && g.components.every((id) => {
+      const c = ast.components.find((comp) => comp.id === id);
+      return c ? isGroundType(c) : false;
+    })
+  );
+  const nonGroundCount = ast.components.filter((c) => !isGroundType(c)).length;
+  const useLocalGround = multiRowBands || ((ast.groups?.length ?? 0) >= 2 && nonGroundCount >= 10 && !hasGroundOnlyGroup);
+  const useLocalPower = multiRowBands;
+
   // ── 6. Route ordinary nets ──────────────────────────────────────
   const routes: RoutedWire[] = [];
   const physicalNets = new Set((ast.buses ?? []).flatMap(bus => bus.nets));
@@ -1533,7 +1876,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
   const routeSignal = routerFor(routingItems, pinMap, budget, bestEffort);
   const obstacles = routingItems.map((it) => boxOf(it, -1));
 
-  const netPins = new Map<string, Array<{ pt: PinAnchor; compId: string }>>();
+  const netPins = new Map<string, Array<{ pt: PinAnchor; compId: string; pinName: string }>>();
   for (const p of allPins) {
     if (busNets.has(p.net) && !physicalNets.has(p.net)) continue;
     const host = placed.get(p.compId);
@@ -1541,13 +1884,249 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
     const a = host.anchors[p.pinName];
     if (!a) continue;
     const list = netPins.get(p.net) ?? [];
-    list.push({ pt: a, compId: p.compId });
+    list.push({ pt: a, compId: p.compId, pinName: p.pinName });
     netPins.set(p.net, list);
   }
 
   let routedNets = 0;
   const orderedNets = [...netPins].sort(([a], [b]) => Number(physicalNets.has(b)) - Number(physicalNets.has(a)));
   const netIds = ast.nets.map(n => n.id);
+
+  const routePinGroup = (
+    net: string,
+    pins: Array<{ pt: PinAnchor; compId: string; pinName: string }>,
+    routeKeyPrefix?: string
+  ): RoutedWire[] => {
+    if (pins.length < 2) return [];
+    const added: RoutedWire[] = [];
+    const keyBase = routeKeyPrefix ? `${net}.${routeKeyPrefix}` : net;
+    const sorted = [...pins].sort((a, b) => a.pt.x - b.pt.x);
+    let clearJunction: ((join: PinAnchor) => boolean) | undefined;
+    const junctionClear = (join: PinAnchor) => {
+      if (!clearJunction) {
+        const foreignPins = allPins.filter(pin => pin.net !== net)
+          .flatMap(pin => placed.get(pin.compId)?.anchors[pin.pinName] ?? []);
+        const foreignSegments = routes.filter(route => routeNet(route.netId, netIds) !== net)
+          .flatMap(route => route.points.slice(1).map((b, i) => ({ a: route.points[i]!, b })));
+        clearJunction = point => foreignPins.every(p =>
+          Math.hypot(p.x - point.x, p.y - point.y) > LABEL_GUTTER) && foreignSegments.every(({ a, b }) =>
+          Math.hypot(point.x - Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), point.x)),
+            point.y - Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), point.y))) > LABEL_GUTTER);
+      }
+      return clearJunction(join);
+    };
+    const throughCandidates = sorted.filter((pin) => {
+      const host = placed.get(pin.compId)!;
+      return signalComps.includes(host.component) && host.rotation % 180 === 0 &&
+        [host.anchors.start, host.anchors.end].some((anchor) => anchor &&
+          Math.abs(anchor.x - pin.pt.x) < 0.5 && Math.abs(anchor.y - pin.pt.y) < 0.5);
+    });
+    const through = throughCandidates.map((pin) => throughCandidates.filter((other) =>
+      other.pt.y === pin.pt.y)).sort((a, b) => b.length - a.length)[0] ?? [];
+    const run = through.length ? {
+      minX: through[0]!.pt.x, maxX: through[through.length - 1]!.pt.x,
+      minY: through[0]!.pt.y, maxY: through[0]!.pt.y,
+    } : undefined;
+    if (run && !obstacles.some((box) => boxesOverlap(run, box)) &&
+      !routes.some(r => routeNet(r.netId, netIds) !== net && r.points.some((a, i) => {
+        const b = r.points[i + 1];
+        return b && a.y === b.y && Math.abs(a.y - run.minY) < LABEL_GUTTER &&
+          Math.max(a.x, b.x) > run.minX && Math.min(a.x, b.x) < run.maxX;
+      }))) {
+      const y = through[0]!.pt.y;
+      const lo = Math.min(...through.map((pin) => pin.pt.x));
+      const hi = Math.max(...through.map((pin) => pin.pt.x));
+      const junctions: PinAnchor[] = [];
+      const attachments: RoutedWire[] = [];
+      for (const pin of sorted.filter((pin) => !through.includes(pin))) {
+        const x = through.length === 1 ? through[0]!.pt.x : Math.max(lo, Math.min(hi, pin.pt.x));
+        const join = [{ x, y }, ...attachments.flatMap((r) => r.points)].sort((a, b) =>
+          Math.abs(a.x - pin.pt.x) + Math.abs(a.y - pin.pt.y) - Math.abs(b.x - pin.pt.x) - Math.abs(b.y - pin.pt.y))[0]!;
+        const points = routeSignal(pin.pt, join, [...routes, ...attachments], net);
+        const approach = points.at(-2);
+        const onRun = approach && approach.y === y && approach.x > lo && approach.x < hi && join.y === y;
+        if (onRun && followsOutline(placed.get(pin.compId)!, pin.pt, join) && junctionClear(approach)) {
+          points.pop();
+          junctions.push(approach);
+        } else {
+          junctions.push(join);
+        }
+        attachments.push({ netId: `${keyBase}.${pin.compId}`, points });
+      }
+      added.push({ netId: keyBase, points: [{ x: lo, y }, { x: hi, y }],
+        junctions: sorted.length > 2 ? junctions : undefined });
+      if (through.length === 1 && sorted.length === 2) {
+        added.pop();
+        added.push({ netId: keyBase, points: attachments[0]!.points });
+      } else {
+        added.push(...attachments);
+      }
+      routes.push(...added);
+      return added;
+    }
+    if (sorted.length === 2) {
+      const wire: RoutedWire = { netId: keyBase, points: routeSignal(sorted[0]!.pt, sorted[1]!.pt, routes, net) };
+      added.push(wire);
+      routes.push(wire);
+      return added;
+    }
+    const distance = (a: PinAnchor, b: PinAnchor) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    let tree: RoutedWire[] = [];
+    try {
+      const pair = sorted.flatMap((pin, i) => sorted.slice(i + 1).map(other => ({pin, other})))
+        .sort((a, b) => distance(a.pin.pt, a.other.pt) - distance(b.pin.pt, b.other.pt))[0]!;
+      tree = [{netId: keyBase, points: routeSignal(pair.pin.pt, pair.other.pt, routes, net)}];
+      const remaining = sorted.filter(pin => pin !== pair.pin && pin !== pair.other);
+      while (remaining.length) {
+        const choices = remaining.flatMap(pin => tree.flatMap(route => route.points.slice(1).flatMap((b, i) => {
+          const a = route.points[i]!;
+          const projection = {x: Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), pin.pt.x)),
+            y: Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), pin.pt.y))};
+          return [projection, a, b].filter(join => routingItems.every(item => {
+            if (Object.entries(pinMap[item.component.id] ?? {}).some(([name, owner]) => owner === net &&
+              item.anchors[name]?.x === join.x && item.anchors[name]?.y === join.y)) return true;
+            const box = boxOf(item, BODY_CLEARANCE);
+            return join.x <= box.minX || join.x >= box.maxX || join.y <= box.minY || join.y >= box.maxY;
+          })).filter(junctionClear).map(join => ({pin, join}));
+        }))).sort((a, b) => distance(a.pin.pt, a.join) - distance(b.pin.pt, b.join));
+        const unique = choices.filter((c, i) => choices.findIndex(other => other.pin === c.pin &&
+          other.join.x === c.join.x && other.join.y === c.join.y) === i).slice(0, 4);
+        const best = unique.flatMap((c, index) => {
+          if (index && budget.remaining <= 0) return [];
+          try { return [{...c, points: routeSignal(c.pin.pt, c.join, [...routes, ...tree], net)}]; }
+          catch (error) {
+            if (!(error instanceof Error) || !error.message.startsWith("No obstacle-free orthogonal route")) throw error;
+            return [];
+          }
+        })
+          .map(c => ({...c, cost: measureRouting([...tree, {netId: keyBase, points: c.points}], [net]).cost}))
+          .sort((a, b) => a.cost - b.cost)[0];
+        if (!best) throw new Error("No clear branch junction");
+        tree.push({netId: `${keyBase}.${best.pin.compId}`, points: best.points, junctions: [best.join]});
+        remaining.splice(remaining.indexOf(best.pin), 1);
+      }
+    } catch (error) {
+      if (!(error instanceof Error) || !/^(No obstacle-free orthogonal route|No clear branch junction)/.test(error.message)) throw error;
+      tree = [];
+    }
+    let bestTree = tree;
+    const drawn = routeSegments(routes, netIds).segments;
+    let bestCost = tree.length ? measureRouting(tree, netIds, { baseline: drawn }).cost : Infinity;
+    const ends = terminalLeads(routingItems, pinMap).filter(lead => lead.net === net)
+      .flatMap(lead => lead.points);
+    for (const axis of ["x", "y"] as const) {
+      const other = axis === "x" ? "y" : "x";
+      const channels = [...new Set(ends.map(p => p[axis]))].sort((a, b) =>
+        sorted.reduce((sum, pin) => sum + Math.abs(pin.pt[axis] - a) - Math.abs(pin.pt[axis] - b), 0)).slice(0, 4);
+      for (const channel of channels) {
+        if (budget.remaining <= 0) break;
+        const taps = sorted.map(pin => ({...pin.pt, [axis]: channel}));
+        const extremities = [...taps].sort((a, b) => a[other] - b[other]);
+        if (!taps.every(junctionClear)) continue;
+        try {
+          const trunk = routeSignal(extremities[0]!, extremities[extremities.length - 1]!, routes, net);
+          if (trunk.some(p => p[axis] !== channel)) continue;
+          const option: RoutedWire[] = [{netId: keyBase, points: trunk, junctions: taps}];
+          for (const [i, pin] of sorted.entries()) {
+            option.push({netId: `${keyBase}.${pin.compId}`,
+              points: routeSignal(pin.pt, taps[i]!, [...routes, ...option], net)});
+          }
+          const cost = measureRouting(option, netIds, { baseline: drawn }).cost;
+          if (cost < bestCost) { bestTree = option; bestCost = cost; }
+        } catch (error) {
+          if (!(error instanceof Error) || !error.message.startsWith("No obstacle-free orthogonal route")) throw error;
+        }
+      }
+    }
+    if (!bestTree.length) {
+      if (!bestEffort) throw new Error("No clear branch junction");
+      const join = sorted[0]!.pt;
+      bestTree = sorted.slice(1).map((pin, i) => ({
+        netId: i ? `${keyBase}.${pin.compId}` : keyBase,
+        points: routeSignal(pin.pt, join, routes, net), junctions: [join],
+      }));
+    }
+    routes.push(...bestTree);
+    return bestTree;
+  };
+
+  // Helper to score a short stub polyline + optional flag boxes against foreign routes,
+  // component bodies, and existing flags so local flags/ports never overlap wires.
+  const scoreStub = (
+    pts: PinAnchor[],
+    netName: string,
+    hostItem: LaidOutComponent | undefined,
+    probeFlags: SupplyFlagMark[]
+  ): number => {
+    const otherBodies = items
+      .filter((it) => it !== hostItem && !isGroundType(it.component))
+      .map((it) => boxOf(it, 2));
+    const hostInner = hostItem ? boxOf(hostItem, -2) : undefined;
+    const existingFlagBoxes = flagBoxes(flags, topOff);
+    const pBoxes = flagBoxes(probeFlags, topOff);
+
+    let overlap = 0;
+    let crossings = 0;
+    let bodyHits = 0;
+    let flagHits = 0;
+    let length = 0;
+
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!, b = pts[i]!;
+      length += Math.hypot(b.x - a.x, b.y - a.y);
+      for (const ob of otherBodies) {
+        if (intersectsBox(a, b, { left: ob.minX, right: ob.maxX, top: ob.minY, bottom: ob.maxY })) {
+          bodyHits++;
+        }
+      }
+      if (hostInner && i > 1) {
+        if (intersectsBox(a, b, { left: hostInner.minX, right: hostInner.maxX, top: hostInner.minY, bottom: hostInner.maxY })) {
+          bodyHits++;
+        }
+      }
+      for (const r of routes) {
+        if (routeNet(r.netId, netIds) === netName) continue;
+        for (let k = 1; k < r.points.length; k++) {
+          const c = r.points[k - 1]!, d = r.points[k]!;
+          const s1Vert = Math.abs(a.x - b.x) < 0.01;
+          const s2Vert = Math.abs(c.x - d.x) < 0.01;
+          if (s1Vert && s2Vert && Math.abs(a.x - c.x) < 0.5) {
+            const ov = Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y));
+            if (ov > 0) overlap += ov;
+          } else if (!s1Vert && !s2Vert && Math.abs(a.y - c.y) < 0.5) {
+            const ov = Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x));
+            if (ov > 0) overlap += ov;
+          } else if (s1Vert !== s2Vert) {
+            const v = s1Vert ? { x: a.x, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) } : { x: c.x, y0: Math.min(c.y, d.y), y1: Math.max(c.y, d.y) };
+            const h = s1Vert ? { y: c.y, x0: Math.min(c.x, d.x), x1: Math.max(c.x, d.x) } : { y: a.y, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x) };
+            if (v.x > h.x0 - 0.5 && v.x < h.x1 + 0.5 && h.y > v.y0 - 0.5 && h.y < v.y1 + 0.5) {
+              crossings++;
+            }
+          }
+        }
+      }
+    }
+
+    for (const pb of pBoxes) {
+      if (otherBodies.some((ob) => boxesOverlap(pb, ob))) bodyHits++;
+      if (existingFlagBoxes.some((fb) => boxesOverlap(pb, fb))) flagHits++;
+      const rect = { left: pb.minX, right: pb.maxX, top: pb.minY, bottom: pb.maxY };
+      for (const r of routes) {
+        if (routeNet(r.netId, netIds) === netName) continue;
+        for (let k = 1; k < r.points.length; k++) {
+          if (intersectsBox(r.points[k - 1]!, r.points[k]!, rect)) flagHits++;
+        }
+      }
+    }
+
+    return overlap * 10000 + bodyHits * 4000 + flagHits * 2000 + crossings * 500 + length;
+  };
+
+  type PendingPort =
+    | { kind: "multi"; net: string; bid: string; bandPins: Array<{ pt: PinAnchor; compId: string; pinName: string }>; added: RoutedWire[] }
+    | { kind: "single"; net: string; bid: string; pin: { pt: PinAnchor; compId: string; pinName: string } };
+  const pendingPorts: PendingPort[] = [];
+
   for (const [net, pins] of orderedNets) {
     if (pins.length < 2) continue;
     routedNets++;
@@ -1573,8 +2152,6 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
       routes.push(main);
       for (const pin of pins) {
         const join = { x: Math.max(lo, Math.min(hi, pin.pt.x)), y };
-        // A main run must remain straight: projecting a branch onto an
-        // obstacle detour would falsely indicate an electrical junction.
         if (trunk.some(point => point.y !== y)) throw new Error("No obstacle-free orthogonal route for physical bus trunk");
         if (pin.pt.x === join.x && pin.pt.y === join.y) continue;
         routes.push({ netId: `${net}.${pin.compId}`, points: routeSignal(pin.pt, join, routes, net) });
@@ -1582,167 +2159,95 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
       }
       continue;
     }
-    const sorted = [...pins].sort((a, b) => a.pt.x - b.pt.x);
-    let clearJunction: ((join: PinAnchor) => boolean) | undefined;
-    const junctionClear = (join: PinAnchor) => {
-      if (!clearJunction) {
-        const foreignPins = allPins.filter(pin => pin.net !== net)
-          .flatMap(pin => placed.get(pin.compId)?.anchors[pin.pinName] ?? []);
-        const foreignSegments = routes.filter(route => routeNet(route.netId, netIds) !== net)
-          .flatMap(route => route.points.slice(1).map((b, i) => ({ a: route.points[i]!, b })));
-        clearJunction = point => foreignPins.every(p =>
-          Math.hypot(p.x - point.x, p.y - point.y) > LABEL_GUTTER) && foreignSegments.every(({ a, b }) =>
-          Math.hypot(point.x - Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), point.x)),
-            point.y - Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), point.y))) > LABEL_GUTTER);
+
+    // Cross-row / cross-band bridge nets route locally within each band and
+    // connect across bands via matched named net port flags (no long vertical spaghetti).
+    if (bridgeNets?.has(net) && bandByComp.size > 0) {
+      const byBand = new Map<string, Array<{ pt: PinAnchor; compId: string; pinName: string }>>();
+      for (const pin of pins) {
+        const bid = bandByComp.get(pin.compId)?.id ?? "@other";
+        const list = byBand.get(bid) ?? [];
+        list.push(pin);
+        byBand.set(bid, list);
       }
-      return clearJunction(join);
-    };
-    const throughCandidates = sorted.filter((pin) => {
-      const host = placed.get(pin.compId)!;
-      return signalComps.includes(host.component) && host.rotation % 180 === 0 &&
-        [host.anchors.start, host.anchors.end].some((anchor) => anchor &&
-          Math.abs(anchor.x - pin.pt.x) < 0.5 && Math.abs(anchor.y - pin.pt.y) < 0.5);
-    });
-    const through = throughCandidates.map((pin) => throughCandidates.filter((other) =>
-      other.pt.y === pin.pt.y)).sort((a, b) => b.length - a.length)[0] ?? [];
-    // The run follows the terminals of its series parts. Hanging branches
-    // must not pull that run below a resistor or a regulator's in/out pins.
-    const run = through.length ? {
-      minX: through[0]!.pt.x, maxX: through[through.length - 1]!.pt.x,
-      minY: through[0]!.pt.y, maxY: through[0]!.pt.y,
-    } : undefined;
-    // A pin on the far side of an IC cannot be approached through its body.
-    if (run && !obstacles.some((box) => boxesOverlap(run, box)) &&
-      !routes.some(r => routeNet(r.netId, netIds) !== net && r.points.some((a, i) => {
-        const b = r.points[i + 1];
-        return b && a.y === b.y && Math.abs(a.y - run.minY) < LABEL_GUTTER &&
-          Math.max(a.x, b.x) > run.minX && Math.min(a.x, b.x) < run.maxX;
-      }))) {
-      const y = through[0]!.pt.y;
-      const lo = Math.min(...through.map((pin) => pin.pt.x));
-      const hi = Math.max(...through.map((pin) => pin.pt.x));
-      const junctions: PinAnchor[] = [];
-      const attachments: RoutedWire[] = [];
-      for (const pin of sorted.filter((pin) => !through.includes(pin))) {
-        const x = through.length === 1 ? through[0]!.pt.x : Math.max(lo, Math.min(hi, pin.pt.x));
-        const join = [{ x, y }, ...attachments.flatMap((r) => r.points)].sort((a, b) =>
-          Math.abs(a.x - pin.pt.x) + Math.abs(a.y - pin.pt.y) - Math.abs(b.x - pin.pt.x) - Math.abs(b.y - pin.pt.y))[0]!;
-        const points = routeSignal(pin.pt, join, [...routes, ...attachments], net);
-        // Avoid marking a terminal as the junction when the detour for a
-        // flush pin has already reached the straight run at an earlier point.
-        const approach = points.at(-2);
-        const onRun = approach && approach.y === y && approach.x > lo && approach.x < hi && join.y === y;
-        if (onRun && followsOutline(placed.get(pin.compId)!, pin.pt, join) && junctionClear(approach)) {
-          points.pop();
-          junctions.push(approach);
-        } else {
-          junctions.push(join);
+      if (byBand.size > 1) {
+        for (const [bid, bandPins] of byBand) {
+          if (bandPins.length >= 2) {
+            const added = routePinGroup(net, bandPins, bid);
+            pendingPorts.push({ kind: "multi", net, bid, bandPins, added });
+          } else {
+            pendingPorts.push({ kind: "single", net, bid, pin: bandPins[0]! });
+          }
         }
-        attachments.push({ netId: `${net}.${pin.compId}`, points });
+        continue;
       }
-      routes.push({ netId: net, points: [{ x: lo, y }, { x: hi, y }],
-        junctions: sorted.length > 2 ? junctions : undefined });
-      // Keep two-terminal nets as a single route, including the complete
-      // source/input path which callers identify by its net name.
-      if (through.length === 1 && sorted.length === 2) {
-        routes.pop();
-        routes.push({ netId: net, points: attachments[0]!.points });
-      } else {
-        routes.push(...attachments);
-      }
-      continue;
     }
-    if (sorted.length === 2) {
-      routes.push({ netId: net, points: routeSignal(sorted[0]!.pt, sorted[1]!.pt, routes, net) });
-      continue;
-    }
-    // Grow a connected tree from the closest pair. A compulsory horizontal
-    // spine can land beyond a shunt's opposite terminal and obscure which
-    // side is connected. Attach each remaining pin to the routed tree itself.
-    const distance = (a: PinAnchor, b: PinAnchor) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-    let tree: RoutedWire[] = [];
-    try {
-      const pair = sorted.flatMap((pin, i) => sorted.slice(i + 1).map(other => ({pin, other})))
-        .sort((a, b) => distance(a.pin.pt, a.other.pt) - distance(b.pin.pt, b.other.pt))[0]!;
-      tree = [{netId: net, points: routeSignal(pair.pin.pt, pair.other.pt, routes, net)}];
-      const remaining = sorted.filter(pin => pin !== pair.pin && pin !== pair.other);
-      while (remaining.length) {
-        const choices = remaining.flatMap(pin => tree.flatMap(route => route.points.slice(1).flatMap((b, i) => {
-          const a = route.points[i]!;
-          const projection = {x: Math.max(Math.min(a.x, b.x), Math.min(Math.max(a.x, b.x), pin.pt.x)),
-            y: Math.max(Math.min(a.y, b.y), Math.min(Math.max(a.y, b.y), pin.pt.y))};
-          return [projection, a, b].filter(join => routingItems.every(item => {
-            if (Object.entries(pinMap[item.component.id] ?? {}).some(([name, owner]) => owner === net &&
-              item.anchors[name]?.x === join.x && item.anchors[name]?.y === join.y)) return true;
-            const box = boxOf(item, BODY_CLEARANCE);
-            return join.x <= box.minX || join.x >= box.maxX || join.y <= box.minY || join.y >= box.maxY;
-          })).filter(junctionClear).map(join => ({pin, join}));
-        }))).sort((a, b) => distance(a.pin.pt, a.join) - distance(b.pin.pt, b.join));
-        const unique = choices.filter((c, i) => choices.findIndex(other => other.pin === c.pin &&
-          other.join.x === c.join.x && other.join.y === c.join.y) === i).slice(0, 4);
-        const best = unique.flatMap((c, index) => {
-          if (index && budget.remaining <= 0) return [];
-          try { return [{...c, points: routeSignal(c.pin.pt, c.join, [...routes, ...tree], net)}]; }
-          catch (error) {
-            if (!(error instanceof Error) || !error.message.startsWith("No obstacle-free orthogonal route")) throw error;
-            return [];
-          }
-        })
-          .map(c => ({...c, cost: measureRouting([...tree, {netId: net, points: c.points}], [net]).cost}))
-          .sort((a, b) => a.cost - b.cost)[0];
-        if (!best) throw new Error("No clear branch junction");
-        tree.push({netId: `${net}.${best.pin.compId}`, points: best.points, junctions: [best.join]});
-        remaining.splice(remaining.indexOf(best.pin), 1);
-      }
-    } catch (error) {
-      if (!(error instanceof Error) || !/^(No obstacle-free orthogonal route|No clear branch junction)/.test(error.message)) throw error;
-      tree = [];
-    }
-    // Compare the local tree with a shared straight run. Greedy pairwise
-    // attachment alone makes parallel branches descend in a staircase.
-    // Derive channels from terminals and their clear lead ends, never names.
-    let bestTree = tree;
-    // The nets routed so far are the same under every trunk option, so they are
-    // measured once here rather than re-walked for each candidate channel.
-    const drawn = routeSegments(routes, netIds).segments;
-    let bestCost = tree.length ? measureRouting(tree, netIds, { baseline: drawn }).cost : Infinity;
-    const ends = terminalLeads(routingItems, pinMap).filter(lead => lead.net === net)
-      .flatMap(lead => lead.points);
-    for (const axis of ["x", "y"] as const) {
-      const other = axis === "x" ? "y" : "x";
-      const channels = [...new Set(ends.map(p => p[axis]))].sort((a, b) =>
-        sorted.reduce((sum, pin) => sum + Math.abs(pin.pt[axis] - a) - Math.abs(pin.pt[axis] - b), 0)).slice(0, 4);
-      for (const channel of channels) {
-        if (budget.remaining <= 0) break;
-        const taps = sorted.map(pin => ({...pin.pt, [axis]: channel}));
-        const extremities = [...taps].sort((a, b) => a[other] - b[other]);
-        if (!taps.every(junctionClear)) continue;
-        try {
-          const trunk = routeSignal(extremities[0]!, extremities[extremities.length - 1]!, routes, net);
-          // Every projected junction must actually lie on the trunk.
-          if (trunk.some(p => p[axis] !== channel)) continue;
-          const option: RoutedWire[] = [{netId: net, points: trunk, junctions: taps}];
-          for (const [i, pin] of sorted.entries()) {
-            option.push({netId: `${net}.${pin.compId}`,
-              points: routeSignal(pin.pt, taps[i]!, [...routes, ...option], net)});
-          }
-          const cost = measureRouting(option, netIds, { baseline: drawn }).cost;
-          if (cost < bestCost) { bestTree = option; bestCost = cost; }
-        } catch (error) {
-          if (!(error instanceof Error) || !error.message.startsWith("No obstacle-free orthogonal route")) throw error;
+
+    routePinGroup(net, pins);
+  }
+
+  // Pass 2: Emit bridge-net port stubs after all band-internal signal wires exist
+  // so port flags can avoid crossing or covering neighboring signal routes.
+  for (const port of pendingPorts) {
+    if (port.kind === "multi") {
+      const { net, bid, bandPins, added } = port;
+      const segs = added.flatMap((r) => r.points.slice(1).map((b, i) => ({ a: r.points[i]!, b })));
+      const candidates: Array<{ tap: PinAnchor; stemEnd: PinAnchor; dir: "up" | "down" | "left" | "right"; hasJunction: boolean }> = [];
+      const verts = segs
+        .filter(({ a, b }) => Math.abs(a.x - b.x) < 0.01 && Math.abs(b.y - a.y) >= 12)
+        .sort((u, v) => v.a.x - u.a.x);
+      for (const seg of verts.slice(0, 3)) {
+        const tap = { x: seg.a.x, y: Math.round((seg.a.y + seg.b.y) / 2) };
+        for (const len of [14, 24]) {
+          candidates.push({ tap, stemEnd: { x: tap.x + len, y: tap.y }, dir: "right", hasJunction: true });
+          candidates.push({ tap, stemEnd: { x: tap.x - len, y: tap.y }, dir: "left", hasJunction: true });
         }
       }
+      const horiz = segs
+        .filter(({ a, b }) => Math.abs(a.y - b.y) < 0.01 && Math.abs(b.x - a.x) >= 16)
+        .sort((u, v) => Math.abs(v.b.x - v.a.x) - Math.abs(u.b.x - u.a.x));
+      for (const seg of horiz.slice(0, 3)) {
+        const tap = { x: Math.round((seg.a.x + seg.b.x) / 2), y: seg.a.y };
+        for (const len of [16, 26]) {
+          candidates.push({ tap, stemEnd: { x: tap.x, y: tap.y - len }, dir: "up", hasJunction: true });
+          candidates.push({ tap, stemEnd: { x: tap.x, y: tap.y + len }, dir: "down", hasJunction: true });
+        }
+      }
+      if (!candidates.length) {
+        const tap = bandPins[0]!.pt;
+        candidates.push({ tap, stemEnd: { x: tap.x, y: tap.y - 16 }, dir: "up", hasJunction: false });
+        candidates.push({ tap, stemEnd: { x: tap.x, y: tap.y + 16 }, dir: "down", hasJunction: false });
+      }
+      let best = candidates[0]!;
+      let bestScore = Infinity;
+      for (const cand of candidates) {
+        const probe: SupplyFlagMark = { kind: "port", purpose: "net", dir: cand.dir, label: net, at: { x: cand.stemEnd.x, y: cand.stemEnd.y - topOff } };
+        const sc = scoreStub([cand.tap, cand.stemEnd], net, undefined, [probe]);
+        if (sc < bestScore) { bestScore = sc; best = cand; }
+      }
+      routes.push({
+        netId: `${net}.${bid}.port`,
+        points: [best.tap, best.stemEnd],
+        junctions: best.hasJunction ? [best.tap] : undefined,
+      });
+      flags.push({ kind: "port", purpose: "net", dir: best.dir, label: net, at: { x: best.stemEnd.x, y: best.stemEnd.y - topOff } });
+    } else {
+      const { net, pin: single } = port;
+      const host = placed.get(single.compId)!;
+      const dir = outwardDirectionOf(host, single.pt);
+      let bestEnd = single.pt;
+      let bestScore = Infinity;
+      for (const len of [12, 20, 30, 42]) {
+        const dx = dir === "left" ? -len : dir === "right" ? len : 0;
+        const dy = dir === "up" ? -len : dir === "down" ? len : 0;
+        const stemEnd = { x: single.pt.x + dx, y: single.pt.y + dy };
+        const probe: SupplyFlagMark = { kind: "port", purpose: "net", dir, label: net, at: { x: stemEnd.x, y: stemEnd.y - topOff } };
+        const sc = scoreStub([single.pt, stemEnd], net, host, [probe]);
+        if (sc < bestScore) { bestScore = sc; bestEnd = stemEnd; }
+      }
+      routes.push({ netId: `${net}.${single.compId}.${single.pinName}`, points: [single.pt, bestEnd] });
+      flags.push({ kind: "port", purpose: "net", dir, label: net, at: { x: bestEnd.x, y: bestEnd.y - topOff } });
     }
-    if (!bestTree.length) {
-      if (!bestEffort) throw new Error("No clear branch junction");
-      // Attach to a real pin when all clear junctions are occupied.
-      const join = sorted[0]!.pt;
-      bestTree = sorted.slice(1).map((pin, i) => ({
-        netId: i ? `${net}.${pin.compId}` : net,
-        points: routeSignal(pin.pt, join, routes, net), junctions: [join],
-      }));
-    }
-    routes.push(...bestTree);
   }
 
   // A bus-to-bus part owns a clear column at the block edge. Place it after
@@ -1759,16 +2264,239 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
     edgeX = item.x + spacing(comp).width;
   }
 
-  // ── 7. Shared supply buses ───────────────────────────────────
-  const flags: SupplyFlagMark[] = [];
+  // ── 7. Shared supply buses / local supply flags ───────────────
+  const emitLocalSupplyPin = (
+    net: string,
+    pin: PinRef,
+    isGround: boolean,
+    explicitGroundQueue: CircuitComponent[]
+  ) => {
+    const host = placed.get(pin.compId);
+    const anchor = host?.anchors[pin.pinName];
+    if (!host || !anchor) return;
+    const face = outwardDirectionOf(host, anchor);
+    const hostBox = boxOf(host, 0);
+    const otherBodies = items.filter((it) => it !== host && !isGroundType(it.component)).map((it) => boxOf(it, 2));
+    const hostInner = boxOf(host, -2);
+    const existingFlagBoxes = flagBoxes(flags, topOff);
+
+    const buildStub = (extra: number, jogX = 0): PinAnchor[] => {
+      if (isGround) {
+        if (face === "down") {
+          if (jogX !== 0) {
+            const sy = anchor.y + 6;
+            return [anchor, { x: anchor.x, y: sy }, { x: anchor.x + jogX, y: sy }, { x: anchor.x + jogX, y: sy + 10 + Math.max(0, extra) }];
+          }
+          return [anchor, { x: anchor.x, y: anchor.y + Math.max(6, 12 + extra) }];
+        }
+        if (face === "left") {
+          const sx = anchor.x - Math.max(8, 14 + extra);
+          return [anchor, { x: sx, y: anchor.y }, { x: sx, y: anchor.y + 10 }];
+        }
+        if (face === "right") {
+          const sx = anchor.x + Math.max(8, 14 + extra);
+          return [anchor, { x: sx, y: anchor.y }, { x: sx, y: anchor.y + 10 }];
+        }
+        const sx = hostBox.maxX + 14 + extra;
+        return [anchor, { x: anchor.x, y: anchor.y - 10 }, { x: sx, y: anchor.y - 10 }, { x: sx, y: anchor.y + 10 }];
+      } else {
+        if (face === "up") {
+          if (jogX !== 0) {
+            const sy = anchor.y - 6;
+            return [anchor, { x: anchor.x, y: sy }, { x: anchor.x + jogX, y: sy }, { x: anchor.x + jogX, y: sy - 10 - Math.max(0, extra) }];
+          }
+          return [anchor, { x: anchor.x, y: anchor.y - Math.max(6, 12 + extra) }];
+        }
+        if (face === "left") {
+          const sx = anchor.x - Math.max(8, 14 + extra);
+          return [anchor, { x: sx, y: anchor.y }, { x: sx, y: anchor.y - 10 }];
+        }
+        if (face === "right") {
+          const sx = anchor.x + Math.max(8, 14 + extra);
+          return [anchor, { x: sx, y: anchor.y }, { x: sx, y: anchor.y - 10 }];
+        }
+        const sx = hostBox.maxX + 14 + extra;
+        return [anchor, { x: anchor.x, y: anchor.y + 10 }, { x: sx, y: anchor.y + 10 }, { x: sx, y: anchor.y - 10 }];
+      }
+    };
+
+    const scoreCandidate = (pts: PinAnchor[]): number => {
+      const end = pts[pts.length - 1]!;
+      const probe: SupplyFlagMark = {
+        kind: isGround ? "ground" : "vcc",
+        purpose: "local",
+        at: { x: end.x, y: end.y - topOff },
+        label: isGround ? (net === "GND" ? undefined : net) : net,
+      };
+      const pBoxes = flagBoxes([probe], topOff);
+      let overlap = 0;
+      let crossings = 0;
+      let bodyHits = 0;
+      let flagHits = 0;
+      let length = 0;
+
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1]!, b = pts[i]!;
+        length += Math.hypot(b.x - a.x, b.y - a.y);
+        for (const ob of otherBodies) {
+          if (intersectsBox(a, b, { left: ob.minX, right: ob.maxX, top: ob.minY, bottom: ob.maxY })) bodyHits++;
+        }
+        if (i > 1 && intersectsBox(a, b, { left: hostInner.minX, right: hostInner.maxX, top: hostInner.minY, bottom: hostInner.maxY })) {
+          bodyHits++;
+        }
+        for (const r of routes) {
+          if (routeNet(r.netId, netIds) === net) continue;
+          for (let k = 1; k < r.points.length; k++) {
+            const c = r.points[k - 1]!, d = r.points[k]!;
+            const s1Vert = Math.abs(a.x - b.x) < 0.01;
+            const s2Vert = Math.abs(c.x - d.x) < 0.01;
+            if (s1Vert && s2Vert && Math.abs(a.x - c.x) < 0.5) {
+              const ov = Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y));
+              if (ov > 0) overlap += ov;
+            } else if (!s1Vert && !s2Vert && Math.abs(a.y - c.y) < 0.5) {
+              const ov = Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x));
+              if (ov > 0) overlap += ov;
+            } else if (s1Vert !== s2Vert) {
+              const v = s1Vert ? { x: a.x, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) } : { x: c.x, y0: Math.min(c.y, d.y), y1: Math.max(c.y, d.y) };
+              const h = s1Vert ? { y: c.y, x0: Math.min(c.x, d.x), x1: Math.max(c.x, d.x) } : { y: a.y, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x) };
+              if (v.x > h.x0 - 0.5 && v.x < h.x1 + 0.5 && h.y > v.y0 - 0.5 && h.y < v.y1 + 0.5) {
+                crossings++;
+              }
+            }
+          }
+        }
+      }
+
+      for (const pb of pBoxes) {
+        if (otherBodies.some((ob) => boxesOverlap(pb, ob))) bodyHits++;
+        if (existingFlagBoxes.some((fb) => boxesOverlap(pb, fb))) flagHits++;
+        const rect = { left: pb.minX, right: pb.maxX, top: pb.minY, bottom: pb.maxY };
+        for (const r of routes) {
+          if (routeNet(r.netId, netIds) === net) continue;
+          for (let k = 1; k < r.points.length; k++) {
+            if (intersectsBox(r.points[k - 1]!, r.points[k]!, rect)) flagHits++;
+          }
+        }
+      }
+
+      return overlap * 10000 + bodyHits * 5000 + flagHits * 2000 + crossings * 500 + length;
+    };
+
+    const candidates: PinAnchor[][] = [];
+    for (const extra of [0, -4, 10, 20, 32, 46, 62]) candidates.push(buildStub(extra, 0));
+    if (face === "up" || face === "down") {
+      for (const jogX of [-22, 22, -38, 38]) {
+        candidates.push(buildStub(0, jogX));
+        candidates.push(buildStub(14, jogX));
+      }
+    }
+
+    let chosen = candidates[0]!;
+    let bestScore = Infinity;
+    for (const pts of candidates) {
+      const sc = scoreCandidate(pts);
+      if (sc < bestScore) {
+        bestScore = sc;
+        chosen = pts;
+        if (sc <= 16) break;
+      }
+    }
+
+    const end = chosen[chosen.length - 1]!;
+    routes.push({ netId: `${net}.${pin.compId}.${pin.pinName}`, points: chosen });
+    if (isGround && explicitGroundQueue.length > 0) {
+      const g = explicitGroundQueue.shift()!;
+      if (!placed.has(g.id)) {
+        const laid = placeAt(g, end.x, end.y, "down");
+        items.push(laid);
+        placed.set(g.id, laid);
+        return;
+      }
+    }
+    flags.push({
+      kind: isGround ? "ground" : "vcc",
+      purpose: "local",
+      at: { x: end.x, y: end.y - topOff },
+      label: isGround ? (net === "GND" ? undefined : net) : net,
+    });
+  };
+
   const bodies = items.map((it) => boxOf(it, 0));
   const railLeft = Math.min(LEFT_MARGIN, ...bodies.map((b) => b.minX)) - TERMINAL_LEAD;
   const railRight = Math.max(LEFT_MARGIN, ...bodies.map((b) => b.maxX)) + TERMINAL_LEAD;
   const topY = Math.min(TOP_MARGIN, ...bodies.map((b) => b.minY)) - clearance - BUS_CLEARANCE;
   const bottomY = Math.max(TOP_MARGIN, ...bodies.map((b) => b.maxY)) + clearance + BUS_CLEARANCE;
+  const powerBand = bands?.find((b) => b.isPowerBand);
+
   for (const [index, net] of [...powerBuses, ...groundNets].entries()) {
     if (physicalNets.has(net)) continue;
     const ground = groundNets.has(net);
+    const useLocal = ground ? useLocalGround : useLocalPower;
+    if (useLocal) {
+      const grounds = ground
+        ? explicitGrounds.filter((g) => !placed.has(g.id) && pinEntriesOf(ast, g).some(([, n]) => n === net))
+        : [];
+      const netPinList = allPins.filter((p) => p.net === net && !explicitGrounds.some((g) => g.id === p.compId));
+
+      // Inside a dedicated Power Supply band, wire each supply domain together
+      // cleanly on its own horizontal rail segment, while other bands use local flags.
+      if (!ground && powerBand) {
+        const inPower = netPinList.filter((p) => powerBand.compIds.has(p.compId));
+        const outside = netPinList.filter((p) => !powerBand.compIds.has(p.compId));
+        if (inPower.length >= 2) {
+          const pts = inPower
+            .map((p) => ({ pin: p, anchor: placed.get(p.compId)?.anchors[p.pinName] }))
+            .filter((x): x is { pin: PinRef; anchor: PinAnchor } => !!x.anchor)
+            .sort((a, b) => a.anchor.x - b.anchor.x);
+          if (pts.length >= 2) {
+            const pMinY = Math.min(...pts.map((x) => boxOf(placed.get(x.pin.compId)!, 0).minY));
+            const powerDomainIdx = powerBuses.indexOf(net);
+            const railY = pMinY - 18 - Math.max(0, powerDomainIdx) * 18;
+            const lo = pts[0]!.anchor.x;
+            const hi = pts[pts.length - 1]!.anchor.x;
+            const junctions: PinAnchor[] = [];
+            for (const { pin, anchor } of pts) {
+              const host = placed.get(pin.compId)!;
+              const face = outwardDirectionOf(host, anchor);
+              let tapX = anchor.x;
+              let leg: PinAnchor[];
+              if (face === "down") {
+                const hb = boxOf(host, 0);
+                tapX = hb.maxX + 18;
+                leg = [anchor, { x: anchor.x, y: anchor.y + 10 }, { x: tapX, y: anchor.y + 10 }, { x: tapX, y: railY }];
+              } else {
+                leg = [anchor, { x: anchor.x, y: railY }];
+              }
+              routes.push({ netId: `${net}.${pin.compId}.${pin.pinName}`, points: compactRoute(leg) });
+              junctions.push({ x: tapX, y: railY });
+            }
+            const xMin = Math.min(lo, ...junctions.map((j) => j.x));
+            const xMax = Math.max(hi, ...junctions.map((j) => j.x));
+            routes.push({ netId: net, points: [{ x: xMin, y: railY }, { x: xMax, y: railY }], junctions });
+            flags.push({
+              kind: "label",
+              label: net,
+              at: { x: xMin, y: railY - topOff },
+            });
+          }
+          for (const pin of outside) emitLocalSupplyPin(net, pin, false, []);
+          continue;
+        }
+      }
+
+      for (const pin of netPinList) {
+        emitLocalSupplyPin(net, pin, ground, grounds);
+      }
+      // If any explicit ground symbol wasn't consumed (e.g. disconnected ground), place it once.
+      for (const g of grounds) {
+        if (placed.has(g.id)) continue;
+        const laid = placeAt(g, railLeft + TERMINAL_LEAD, bottomY, "down");
+        items.push(laid);
+        placed.set(g.id, laid);
+      }
+      continue;
+    }
+
     const connected = allPins.filter(pin => pin.net === net && !explicitGrounds.some(comp => comp.id === pin.compId))
       .flatMap(pin => placed.get(pin.compId)?.anchors[pin.pinName] ?? []);
     const startX = ast.groups?.length || ast.buses?.length ? Math.min(...connected.map(point => point.x), railRight) - TERMINAL_LEAD : railLeft;
@@ -1783,7 +2511,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
     // renderCircuit adds its title offset inside flag transforms as well as
     // outside the whole drawing. Compensate here so the glyph meets the bus.
     if (!ground || !grounds.length) flags.push({
-      kind: ground ? "ground" : "vcc", at: { x: startX + (ground ? TERMINAL_LEAD : 0), y: railY - (ast.title ? 24 : 0) },
+      kind: ground ? "ground" : "vcc", at: { x: startX + (ground ? TERMINAL_LEAD : 0), y: railY - topOff },
       label: ground && net === "GND" ? undefined : net,
     });
     const junctions: PinAnchor[] = [];
@@ -1813,14 +2541,11 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
         const candidates = [...new Set([anchor.x, ...foreign.flatMap(({ a, b }) =>
           [a.x - TERMINAL_LEAD, a.x + TERMINAL_LEAD, b.x - TERMINAL_LEAD, b.x + TERMINAL_LEAD])])]
           .sort((a, b) => Math.abs(a - anchor.x) - Math.abs(b - anchor.x) || a - b);
-        // A new rail tap must not put a junction on an existing foreign wire.
         target.x = candidates.find(x => foreign.every(({ a, b }) =>
           x < Math.min(a.x, b.x) - LABEL_GUTTER || x > Math.max(a.x, b.x) + LABEL_GUTTER ||
           railY < Math.min(a.y, b.y) - TERMINAL_LEAD - LABEL_GUTTER ||
           railY > Math.max(a.y, b.y) + TERMINAL_LEAD + LABEL_GUTTER)) ?? anchor.x;
       }
-      // Enter a horizontal rail vertically: the junction dot must mark the
-      // visible T connection, rather than sit beyond a run along the rail.
       const approach = channel ? target : { x: target.x,
         y: railY + Math.sign(anchor.y - railY) * TERMINAL_LEAD };
       const points = compactRoute([...routeSupply(anchor, approach, routes, net), target]);
@@ -1834,14 +2559,58 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
     ], junctions });
   }
 
-  // Ground-only groups acquire their members when the supply rails are placed.
-  for (const group of ast.groups ?? []) {
-    if (!group.label) continue;
-    const members = items.filter(item => group.components.includes(item.component.id));
-    if (!members.length) continue;
-    const bounds = placementBounds(members);
-    flags.push({ kind: "label", purpose: "group", label: group.label,
-      at: { x: bounds.minX - RAIL_LABEL.x, y: bounds.minY - BRANCH_GAP - (ast.title ? 24 : 0) } });
+  // Group headers (and subtle full-width section dividers between stacked rows).
+  const allBodiesNow = items.map((it) => boxOf(it, 0));
+  const contentLeft = Math.min(LEFT_MARGIN, ...allBodiesNow.map((b) => b.minX));
+  const contentRight = Math.max(LEFT_MARGIN, ...allBodiesNow.map((b) => b.maxX));
+  const sheetSpan = Math.max(120, contentRight - contentLeft);
+  if (ast.groups?.length) {
+    const dividedRows = new Set<number>();
+    for (const group of ast.groups) {
+      if (!group.label) continue;
+      const members = items.filter(item => group.components.includes(item.component.id));
+      if (!members.length) continue;
+      const bounds = placementBounds(members);
+      const bandInfo = bands?.find((b) => b.id === group.id);
+      const showDivider = Boolean(multiRowBands && bandInfo && bandInfo.row > 0 && !dividedRows.has(bandInfo.row));
+      if (showDivider && bandInfo) dividedRows.add(bandInfo.row);
+      flags.push({
+        kind: "label",
+        purpose: "group",
+        label: group.label,
+        dividerWidth: showDivider ? Math.max(sheetSpan, bounds.maxX - bounds.minX) : undefined,
+        at: { x: bounds.minX - RAIL_LABEL.x, y: bounds.minY - BRANCH_GAP - topOff },
+      });
+    }
+  } else if (multiRowBands && bands) {
+    // Auto-banded ungrouped schematics get crisp full-width hairline dividers between rows
+    // and a factual "Power Supply" header when a dedicated power strip is extracted.
+    const rowTops = new Map<number, { minX: number; minY: number; label?: string }>();
+    for (const band of bands) {
+      const members = items.filter((it) => band.compIds.has(it.component.id));
+      if (!members.length) continue;
+      const b = placementBounds(members);
+      const cur = rowTops.get(band.row);
+      if (!cur || b.minY < cur.minY) {
+        rowTops.set(band.row, {
+          minX: cur ? Math.min(cur.minX, b.minX) : b.minX,
+          minY: b.minY,
+          label: band.label ?? cur?.label,
+        });
+      } else if (band.label && !cur.label) {
+        cur.label = band.label;
+      }
+    }
+    for (const [rowIdx, info] of rowTops) {
+      if (rowIdx === 0 && !info.label) continue;
+      flags.push({
+        kind: "label",
+        purpose: "group",
+        label: info.label,
+        dividerWidth: rowIdx > 0 ? sheetSpan : undefined,
+        at: { x: contentLeft - RAIL_LABEL.x, y: info.minY - (rowIdx === 0 ? 52 : BRANCH_GAP) - topOff },
+      });
+    }
   }
 
   // Regulator outputs retain their terminal-led runs and carry their authored
@@ -1856,13 +2625,13 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
       .sort((a, b) => Math.abs(b.a.x - b.b.x) - Math.abs(a.a.x - a.b.x));
     const segment = segments[0];
     if (segment) flags.push({ kind: "label", label: net,
-      at: { x: Math.min(segment.a.x, segment.b.x), y: segment.a.y - (ast.title ? 24 : 0) } });
+      at: { x: Math.min(segment.a.x, segment.b.x), y: segment.a.y - topOff } });
   }
 
   // ── 8. Labels ─────────────────────────────────────────────────
-  const labels = placeLabels(items, routes, flags, ast.title ? 24 : 0);
+  const labels = placeLabels(items, routes, flags, topOff);
 
-  const result = finalize(items, routes, flags, ast.title ? 24 : 0) as AutoLayoutResult & {
+  const result = finalize(items, routes, flags, topOff) as AutoLayoutResult & {
     stats?: SchematicLayoutStats;
   };
   if (opts?.collectStats) {
@@ -1872,6 +2641,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
       implicitFlags: flags.length,
       routedNets,
       labelsMoved: labels.moved,
+      banded: Boolean(bands && bands.length > 1),
     };
   }
   return result;
@@ -1883,6 +2653,7 @@ function routeCircuit(topology: CircuitTopology, placement: CircuitPlacement, bu
 function placeFunctional(topology: CircuitTopology, columns?: number, traversal: "breadth" | "depth" = "breadth"): CircuitPlacement {
   const { ast } = topology;
   const members = new Map((ast.groups ?? []).map(group => [group.id, [...group.components]]));
+  const groupLabels = new Map((ast.groups ?? []).map(group => [group.id, group.label]));
   const assigned = new Set([...members.values()].flat());
   const remaining = ast.components.filter(comp => !isGroundType(comp) && !assigned.has(comp.id));
   // Physical buses form one unit. Their order is authored because a netlist
@@ -1902,7 +2673,7 @@ function placeFunctional(topology: CircuitTopology, columns?: number, traversal:
     const localAst: CircuitAST = { ...ast, title: undefined, groups: undefined, flow: undefined,
       components, buses: ast.buses?.filter(bus => bus.components.every(member => selected.has(member))) };
     const localTopology = classifyCircuit(localAst, topology);
-    const local = localAst.buses?.length ? placePhysicalBus(localTopology, columns, traversal) : placeConnected(localTopology, Math.max(1, components.length), traversal);
+    const local = localAst.buses?.length ? placePhysicalBus(localTopology, columns, traversal) : placeConnected(localTopology, Math.max(1, components.length), traversal, true);
     // Supply-only passives still belong to their block, including decoupling.
     // Reserve them before composition instead of appending them at sheet edge.
     for (const comp of components.filter(comp => !local.items.some(item => item.component.id === comp.id))) {
@@ -1911,7 +2682,7 @@ function placeFunctional(topology: CircuitTopology, columns?: number, traversal:
       const right = Math.max(LEFT_MARGIN, ...local.items.map(item => boxOf(item, BRANCH_GAP).maxX));
       local.items.push(placeUpright(ast, comp, pin[0], right + TERMINAL_LEAD, TOP_MARGIN));
     }
-    return { id, local, bounds: placementBounds(local.items) };
+    return { id, label: groupLabels.get(id), local, bounds: placementBounds(local.items) };
   }).filter(unit => unit.local.items.length > 0);
 
   const rank = new Map<string, number>();
@@ -1933,43 +2704,495 @@ function placeFunctional(topology: CircuitTopology, columns?: number, traversal:
   }
   const items: LaidOutComponent[] = [];
   const layers: string[][] = [];
+  const placedBands: PlacedBand[] = [];
   const ranks = [...new Set(rank.values())].filter(depth => depth >= 0).sort((a, b) => a - b);
   const bands = ranks.map(depth => units.filter(unit => rank.get(unit.id) === depth));
   const bandWidth = (band: typeof units) => Math.max(0, ...band.map(unit => unit.bounds.maxX - unit.bounds.minX));
   const bandHeight = (band: typeof units) => band.reduce((height, unit) => height + unit.bounds.maxY - unit.bounds.minY + SLOT_H, -SLOT_H);
-  const emit = (band: typeof units, x: number, top: number) => {
+  const emit = (band: typeof units, x: number, top: number, rowIndex: number) => {
     let y = top;
     for (const unit of band) {
       shiftItems(unit.local.items, x - unit.bounds.minX, y - unit.bounds.minY);
       items.push(...unit.local.items);
+      const b = placementBounds(unit.local.items);
+      placedBands.push({
+        id: unit.id,
+        label: unit.label,
+        row: rowIndex,
+        compIds: new Set(unit.local.items.map((it) => it.component.id)),
+        bounds: b,
+      });
       y += unit.bounds.maxY - unit.bounds.minY + SLOT_H;
       layers.push(unit.local.items.map(item => item.component.id));
     }
   };
   const remainder = units.filter(unit => unit.id === "@remainder");
-  emit(remainder, LEFT_MARGIN, TOP_MARGIN);
+  emit(remainder, LEFT_MARGIN, TOP_MARGIN, 0);
   const left = LEFT_MARGIN + (remainder.length ? bandWidth(remainder) + SLOT_H : 0);
-  // Fold complete functional bands, never a fragment of an authored block.
-  // Candidate search owns the number of bands per row; it is not a DSL knob.
-  const perRow = Math.max(2, columns ?? Math.ceil(Math.sqrt(bands.length * MAX_ASPECT)));
+
+  // Pack functional bands into rows by measured width (targeting a balanced
+  // sheet aspect ratio) unless candidate search explicitly requests a column count.
+  const rows: Array<typeof bands> = [];
+  if (columns !== undefined) {
+    const perRow = Math.max(1, columns);
+    for (let first = 0; first < bands.length; first += perRow) {
+      rows.push(bands.slice(first, first + perRow));
+    }
+  } else if (bands.length > 0) {
+    const widths = bands.map(bandWidth);
+    const heights = bands.map(bandHeight);
+    const totalW = widths.reduce((sum, w) => sum + w + SLOT_H, -SLOT_H);
+    const maxH = Math.max(SLOT_H, ...heights);
+    const avgH = heights.reduce((sum, h) => sum + h, 0) / heights.length;
+    const maxW = Math.max(...widths);
+    if (bands.length <= 2 || totalW <= Math.max(820, maxH * 2.5)) {
+      rows.push(bands);
+    } else {
+      const targetW = Math.max(maxW, Math.sqrt(Math.max(1, totalW) * Math.max(SLOT_H, avgH) * 1.75));
+      let curRow: typeof bands = [];
+      let curW = 0;
+      for (let i = 0; i < bands.length; i++) {
+        const w = widths[i]!;
+        if (curRow.length > 0 && curW + SLOT_H + w > targetW * 1.12) {
+          rows.push(curRow);
+          curRow = [bands[i]!];
+          curW = w;
+        } else {
+          curW += (curRow.length ? SLOT_H : 0) + w;
+          curRow.push(bands[i]!);
+        }
+      }
+      if (curRow.length) rows.push(curRow);
+    }
+  }
+
+  const rowGap = rows.length > 1 ? Math.max(SLOT_H, 84) : SLOT_H;
   let y = TOP_MARGIN;
-  for (let first = 0; first < bands.length; first += perRow) {
-    const row = bands.slice(first, first + perRow);
+  for (const [rowIdx, row] of rows.entries()) {
     let x = left;
     for (const band of row) {
-      emit(band, x, y);
+      emit(band, x, y, rowIdx);
       x += bandWidth(band) + SLOT_H;
     }
-    y += Math.max(...row.map(bandHeight)) + SLOT_H;
+    y += Math.max(SLOT_H, ...row.map(bandHeight)) + rowGap;
   }
-  return { items, signalComps: units.flatMap(unit => unit.local.signalComps), layers,
-    channelBanks: [], channelOf: new Map(), colLeft: [], colWidth: [], channelHeight: 0 };
+
+  // Non-bus nets jumping across different rows become crisp named net ports,
+  // preserving 2-pin labeled wire cables (e.g. gauge callouts) as routed wires.
+  const bridgeNets = new Set<string>();
+  if (rows.length > 1) {
+    const netCounts = new Map<string, number>();
+    for (const p of topology.allPins) {
+      if (isGroundType(ast.components.find((c) => c.id === p.compId)!)) continue;
+      netCounts.set(p.net, (netCounts.get(p.net) ?? 0) + 1);
+    }
+    const sharedBusNets = new Set<string>(topology.groundNets);
+    for (const net of topology.powerNets) {
+      if ((netCounts.get(net) ?? 0) >= 3) sharedBusNets.add(net);
+    }
+    const labeledWireNets = new Set(
+      ast.nets.filter((n) => n.conductors?.some((c) => c.label || c.value)).map((n) => n.id)
+    );
+
+    const compRow = new Map<string, number>();
+    for (const b of placedBands) {
+      for (const id of b.compIds) compRow.set(id, b.row);
+    }
+    const rowsPerNet = new Map<string, Set<number>>();
+    for (const p of topology.allPins) {
+      if (sharedBusNets.has(p.net)) continue;
+      if (labeledWireNets.has(p.net) && (netCounts.get(p.net) ?? 0) <= 2) continue;
+      const r = compRow.get(p.compId);
+      if (r === undefined) continue;
+      const set = rowsPerNet.get(p.net) ?? new Set<number>();
+      set.add(r);
+      rowsPerNet.set(p.net, set);
+    }
+    for (const [net, rSet] of rowsPerNet) {
+      if (rSet.size > 1) bridgeNets.add(net);
+    }
+  }
+
+  return {
+    items,
+    signalComps: units.flatMap(unit => unit.local.signalComps),
+    layers,
+    channelBanks: [],
+    channelOf: new Map(),
+    colLeft: [],
+    colWidth: [],
+    channelHeight: 0,
+    bands: placedBands,
+    bridgeNets: bridgeNets.size ? bridgeNets : undefined,
+  };
+}
+
+/** Arrange a dedicated Power Supply strip (sources -> bulk caps -> regulators/fuses -> output caps). */
+function placePowerBand(powerComps: CircuitComponent[], topology: CircuitTopology): LaidOutComponent[] {
+  const { ast, powerNets, groundNets } = topology;
+  const items: LaidOutComponent[] = [];
+  const placedIds = new Set<string>();
+  const ordered: Array<{ comp: CircuitComponent; mode: "upright" | "right"; topPin?: string }> = [];
+
+  const sources = powerComps.filter(isSource);
+  const converters = powerComps.filter(
+    (c) => !isSource(c) && (c.componentType === "voltage_regulator" || c.componentType === "dc_dc_converter" || c.componentType === "fuse" || c.componentType === "fuse_slow")
+  );
+  const railPassives = powerComps.filter((c) => !sources.includes(c) && !converters.includes(c));
+
+  const passivesOnNet = (net: string) =>
+    railPassives.filter((c) => !placedIds.has(c.id) && pinEntriesOf(ast, c).some(([, n]) => n === net));
+
+  const pushComp = (comp: CircuitComponent, mode: "upright" | "right", topPin?: string) => {
+    if (placedIds.has(comp.id)) return;
+    placedIds.add(comp.id);
+    ordered.push({ comp, mode, topPin });
+  };
+
+  for (const src of sources) {
+    const topPin = pinEntriesOf(ast, src).find(([, n]) => powerNets.has(n))?.[0] ?? pinEntriesOf(ast, src)[0]?.[0];
+    pushComp(src, "upright", topPin);
+    const srcNet = pinEntriesOf(ast, src).find(([, n]) => powerNets.has(n))?.[1];
+    if (srcNet) {
+      for (const cap of passivesOnNet(srcNet)) {
+        const capTop = pinEntriesOf(ast, cap).find(([, n]) => n === srcNet)?.[0];
+        pushComp(cap, "upright", capTop);
+      }
+    }
+  }
+
+  for (const conv of converters) {
+    pushComp(conv, "right");
+    const convNets = pinEntriesOf(ast, conv).map(([, n]) => n).filter((n) => powerNets.has(n) && !groundNets.has(n));
+    // Place passives on the output (non-source) power net immediately to the right of this converter.
+    const outNet = convNets.find((n) => !sources.some((s) => pinEntriesOf(ast, s).some(([, sn]) => sn === n))) ?? convNets[0];
+    if (outNet) {
+      for (const cap of passivesOnNet(outNet)) {
+        const capTop = pinEntriesOf(ast, cap).find(([, n]) => n === outNet)?.[0];
+        pushComp(cap, "upright", capTop);
+      }
+    }
+  }
+
+  for (const comp of powerComps) {
+    if (placedIds.has(comp.id)) continue;
+    const topPin = pinEntriesOf(ast, comp).find(([, n]) => powerNets.has(n))?.[0] ?? pinEntriesOf(ast, comp)[0]?.[0];
+    pushComp(comp, "upright", topPin);
+  }
+
+  let x = LEFT_MARGIN;
+  for (const { comp, mode, topPin } of ordered) {
+    const laid =
+      mode === "upright" && topPin
+        ? placeUpright(ast, comp, topPin, x, TOP_MARGIN)
+        : placeAt(comp, x, TOP_MARGIN, "right");
+    items.push(laid);
+    const w = Math.max(spacing(comp, mode === "right" ? "right" : "down").width, boxOf(laid, 0).maxX - boxOf(laid, 0).minX + BRANCH_GAP * 2);
+    x += w;
+  }
+  return items;
+}
+
+/**
+ * Automatic functional band decomposition for large ungrouped netlists (>= 18
+ * non-ground parts). Separates a dedicated power-supply strip (when present)
+ * and recursively splits oversized signal subgraphs along low-degree cut-nets,
+ * turning cross-band links into crisp named net ports.
+ */
+function placeAutoBanded(topology: CircuitTopology, traversal: "breadth" | "depth" = "breadth"): CircuitPlacement | null {
+  const { ast, allPins, isSupplyNet, powerNets, groundNets, terminalBlocks } = topology;
+  const nonGround = ast.components.filter((c) => !isGroundType(c));
+  if (nonGround.length < 18 || terminalBlocks.length > 0) return null;
+
+  const compOrder = new Map(ast.components.map((c, idx) => [c.id, idx]));
+  const byId = new Map(ast.components.map((c) => [c.id, c]));
+
+  // Shared supply buses are ground nets + power rails fanning out to >= 3 non-ground pins.
+  // Point-to-point 2-pin power feeds (e.g. PV -> fuse -> MPPT) stay part of signal adjacency
+  // so functional chains do not fragment into un-bridged pieces.
+  const netPinCounts = new Map<string, number>();
+  for (const p of allPins) {
+    const comp = byId.get(p.compId);
+    if (!comp || isGroundType(comp)) continue;
+    netPinCounts.set(p.net, (netPinCounts.get(p.net) ?? 0) + 1);
+  }
+  const sharedSupplyNets = new Set<string>(groundNets);
+  for (const net of powerNets) {
+    if ((netPinCounts.get(net) ?? 0) >= 3) sharedSupplyNets.add(net);
+  }
+
+  // 1. Optional Power Supply band: components whose pins all lie on supply/ground nets.
+  const allSupplyComps = nonGround.filter((comp) => {
+    const pins = pinEntriesOf(ast, comp);
+    return pins.length > 0 && pins.every(([, net]) => isSupplyNet(net));
+  });
+  const hasPowerInfra = allSupplyComps.some(
+    (c) => isSource(c) || c.componentType === "voltage_regulator" || c.componentType === "dc_dc_converter"
+  );
+  const powerBandComps = allSupplyComps.length >= 3 && hasPowerInfra ? allSupplyComps : [];
+  const powerBandIds = new Set(powerBandComps.map((c) => c.id));
+
+  // 2. Build non-bus incidence graph on remaining components.
+  const remaining = nonGround.filter((c) => !powerBandIds.has(c.id));
+  const compToNets = new Map<string, Set<string>>();
+  const netToComps = new Map<string, Set<string>>();
+  for (const c of remaining) compToNets.set(c.id, new Set());
+  for (const p of allPins) {
+    if (sharedSupplyNets.has(p.net) || !compToNets.has(p.compId)) continue;
+    compToNets.get(p.compId)!.add(p.net);
+    const set = netToComps.get(p.net) ?? new Set<string>();
+    set.add(p.compId);
+    netToComps.set(p.net, set);
+  }
+
+  const connectedComponents = (ids: string[], excludedNets: Set<string>): string[][] => {
+    const allowed = new Set(ids);
+    const seen = new Set<string>();
+    const out: string[][] = [];
+    for (const start of ids) {
+      if (seen.has(start)) continue;
+      const comp: string[] = [start];
+      seen.add(start);
+      for (let i = 0; i < comp.length; i++) {
+        for (const net of compToNets.get(comp[i]!) ?? []) {
+          if (excludedNets.has(net)) continue;
+          for (const nb of netToComps.get(net) ?? []) {
+            if (allowed.has(nb) && !seen.has(nb)) {
+              seen.add(nb);
+              comp.push(nb);
+            }
+          }
+        }
+      }
+      out.push(comp);
+    }
+    return out;
+  };
+
+  const cutNets = new Set<string>();
+  const groups = connectedComponents(remaining.map((c) => c.id), cutNets);
+
+  // Recursively split oversized subgraphs (> 14 parts) along clean cut-nets.
+  const MAX_BAND_PARTS = 14;
+  for (let guard = 0; guard < 12; guard++) {
+    const oversizedIdx = groups.findIndex((g) => g.length > MAX_BAND_PARTS);
+    if (oversizedIdx < 0) break;
+    const target = groups[oversizedIdx]!;
+    const targetSet = new Set(target);
+    const candidateNets = new Set<string>();
+    for (const id of target) {
+      for (const net of compToNets.get(id) ?? []) {
+        if (!cutNets.has(net)) candidateNets.add(net);
+      }
+    }
+
+    let bestNet: string | undefined;
+    let bestScore = -Infinity;
+    let bestPieces: string[][] | undefined;
+
+    for (const net of candidateNets) {
+      const members = [...(netToComps.get(net) ?? [])].filter((id) => targetSet.has(id));
+      if (members.length < 2) continue;
+      const trial = new Set(cutNets);
+      trial.add(net);
+      const pieces = connectedComponents(target, trial);
+      if (pieces.length < 2) continue;
+      const sizes = pieces.map((p) => p.length).sort((a, b) => b - a);
+      const bigCount = sizes.filter((s) => s >= 4).length;
+      if (bigCount < 2 && !(sizes[0]! >= 4 && sizes[1]! >= 3 && pieces.length >= 3)) continue;
+      const maxSize = sizes[0]!;
+      const tinyPenalty = sizes.filter((s) => s === 1).length * 4;
+      const score = bigCount * 100 - maxSize * 3 - members.length * 2 - tinyPenalty;
+      if (score > bestScore) {
+        bestScore = score;
+        bestNet = net;
+        bestPieces = pieces;
+      }
+    }
+
+    if (!bestNet || !bestPieces) break;
+    cutNets.add(bestNet);
+    // Absorb tiny 1-part orphans (e.g. a shunt meter on a bus cut-net) into the
+    // first substantial sibling piece that shares the cut-net.
+    const major = bestPieces.filter((p) => p.length >= 2);
+    const tiny = bestPieces.filter((p) => p.length < 2);
+    for (const orphan of tiny) {
+      const host = major.find((m) =>
+        m.some((id) => (compToNets.get(id)?.has(bestNet!) ?? false))
+      ) ?? major[0];
+      if (host) host.push(...orphan);
+      else major.push(orphan);
+    }
+    groups.splice(oversizedIdx, 1, ...major);
+  }
+
+  // Only engage auto-banding when we actually discovered >= 2 functional bands.
+  const totalBands = (powerBandComps.length ? 1 : 0) + groups.length;
+  if (totalBands < 2) return null;
+
+  // Order signal bands: sources / upstream chains first, multi-bridge monitoring hubs last,
+  // breaking ties by declaration order.
+  const bandSortKey = (ids: string[]) => {
+    let touchedCutNets = 0;
+    for (const net of cutNets) {
+      if (ids.some((id) => compToNets.get(id)?.has(net))) touchedCutNets++;
+    }
+    const minDecl = Math.min(...ids.map((id) => compOrder.get(id) ?? 0));
+    const hasSource = ids.some((id) => {
+      const c = byId.get(id);
+      return c ? isSource(c) : false;
+    });
+    // Hub bands that collect multiple cut-nets (e.g. monitoring MCU) go at the bottom.
+    const hubRank = touchedCutNets >= 2 && !hasSource ? 1 : 0;
+    return [hubRank, hasSource ? 0 : 1, minDecl] as const;
+  };
+  groups.sort((a, b) => {
+    const ka = bandSortKey(a), kb = bandSortKey(b);
+    return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
+  });
+
+  // 3. Lay out each band independently.
+  type AutoUnit = {
+    id: string;
+    label?: string;
+    isPowerBand: boolean;
+    items: LaidOutComponent[];
+    signalComps: CircuitComponent[];
+    bounds: Box;
+  };
+  const units: AutoUnit[] = [];
+
+  if (powerBandComps.length) {
+    const pItems = placePowerBand(powerBandComps, topology);
+    units.push({
+      id: "@power",
+      label: "Power Supply",
+      isPowerBand: true,
+      items: pItems,
+      signalComps: powerBandComps,
+      bounds: placementBounds(pItems),
+    });
+  }
+
+  for (const [idx, ids] of groups.entries()) {
+    const selected = new Set(ids);
+    const components = ast.components
+      .filter((c) => selected.has(c.id))
+      .sort((a, b) => (compOrder.get(a.id) ?? 0) - (compOrder.get(b.id) ?? 0));
+    const localAst: CircuitAST = {
+      ...ast,
+      title: undefined,
+      groups: undefined,
+      flow: undefined,
+      buses: undefined,
+      components,
+    };
+    const localTopology = classifyCircuit(localAst, { powerNets, groundNets });
+    const local = placeConnected(localTopology, Math.max(1, components.length), traversal, true);
+    for (const comp of components.filter((c) => !local.items.some((it) => it.component.id === c.id))) {
+      const pin = pinEntriesOf(ast, comp).find(([, n]) => powerNets.has(n)) ?? pinEntriesOf(ast, comp)[0];
+      if (!pin) continue;
+      const right = Math.max(LEFT_MARGIN, ...local.items.map((it) => boxOf(it, BRANCH_GAP).maxX));
+      local.items.push(placeUpright(ast, comp, pin[0], right + TERMINAL_LEAD, TOP_MARGIN));
+    }
+    units.push({
+      id: `@band${idx}`,
+      isPowerBand: false,
+      items: local.items,
+      signalComps: local.signalComps,
+      bounds: placementBounds(local.items),
+    });
+  }
+
+  // 4. Pack bands into horizontal rows (wide bands get their own row; consecutive
+  // narrow bands share a row cleanly so the sheet stays well-proportioned).
+  const unitWidth = (u: AutoUnit) => u.bounds.maxX - u.bounds.minX;
+  const unitHeight = (u: AutoUnit) => u.bounds.maxY - u.bounds.minY;
+  const maxUnitW = Math.max(...units.map(unitWidth));
+  const rowCap = Math.max(maxUnitW, 780);
+  const rows: AutoUnit[][] = [];
+  for (const unit of units) {
+    if (unit.isPowerBand) {
+      rows.push([unit]);
+      continue;
+    }
+    const last = rows[rows.length - 1];
+    if (
+      last &&
+      !last[0]!.isPowerBand &&
+      last.reduce((s, u) => s + unitWidth(u) + SLOT_H, 0) + unitWidth(unit) <= rowCap * 1.05
+    ) {
+      last.push(unit);
+    } else {
+      rows.push([unit]);
+    }
+  }
+
+  const items: LaidOutComponent[] = [];
+  const layers: string[][] = [];
+  const placedBands: PlacedBand[] = [];
+  const ROW_GAP = 88;
+  let y = TOP_MARGIN;
+  for (const [rowIdx, row] of rows.entries()) {
+    let x = LEFT_MARGIN;
+    for (const unit of row) {
+      shiftItems(unit.items, x - unit.bounds.minX, y - unit.bounds.minY);
+      items.push(...unit.items);
+      layers.push(unit.items.map((it) => it.component.id));
+      placedBands.push({
+        id: unit.id,
+        label: unit.label,
+        row: rowIdx,
+        isPowerBand: unit.isPowerBand,
+        compIds: new Set(unit.items.map((it) => it.component.id)),
+        bounds: placementBounds(unit.items),
+      });
+      x += unitWidth(unit) + SLOT_H;
+    }
+    y += Math.max(SLOT_H, ...row.map(unitHeight)) + ROW_GAP;
+  }
+
+  // Any non-bus net bridging different rows becomes a crisp named net port too.
+  const bridgeNets = new Set<string>(cutNets);
+  if (rows.length > 1) {
+    const compRow = new Map<string, number>();
+    for (const b of placedBands) {
+      for (const id of b.compIds) compRow.set(id, b.row);
+    }
+    const rowsPerNet = new Map<string, Set<number>>();
+    for (const p of allPins) {
+      if (sharedSupplyNets.has(p.net)) continue;
+      const r = compRow.get(p.compId);
+      if (r === undefined) continue;
+      const set = rowsPerNet.get(p.net) ?? new Set<number>();
+      set.add(r);
+      rowsPerNet.set(p.net, set);
+    }
+    for (const [net, rSet] of rowsPerNet) {
+      if (rSet.size > 1) bridgeNets.add(net);
+    }
+  }
+
+  return {
+    items,
+    signalComps: units.flatMap((u) => u.signalComps),
+    layers,
+    channelBanks: [],
+    channelOf: new Map(),
+    colLeft: [],
+    colWidth: [],
+    channelHeight: 0,
+    bands: placedBands,
+    bridgeNets: bridgeNets.size ? bridgeNets : undefined,
+  };
 }
 
 function shiftItems(items: LaidOutComponent[], dx: number, dy: number): void {
+  const rx = Math.round(dx);
+  const ry = Math.round(dy);
   for (const item of items) {
-    item.x += dx; item.y += dy;
-    for (const anchor of Object.values(item.anchors)) { anchor.x += dx; anchor.y += dy; }
+    item.x += rx; item.y += ry;
+    for (const anchor of Object.values(item.anchors)) { anchor.x += rx; anchor.y += ry; }
   }
 }
 
@@ -1981,8 +3204,12 @@ function placementBounds(items: LaidOutComponent[]): Box {
     return { minX: Math.min(body.minX, caption.minX), maxX: Math.max(body.maxX, caption.maxX),
       minY: Math.min(body.minY, caption.minY), maxY: body.maxY };
   });
-  return { minX: Math.min(...boxes.map(box => box.minX)), maxX: Math.max(...boxes.map(box => box.maxX)),
-    minY: Math.min(...boxes.map(box => box.minY)), maxY: Math.max(...boxes.map(box => box.maxY)) };
+  return {
+    minX: Math.floor(Math.min(...boxes.map(box => box.minX))),
+    maxX: Math.ceil(Math.max(...boxes.map(box => box.maxX))),
+    minY: Math.floor(Math.min(...boxes.map(box => box.minY))),
+    maxY: Math.ceil(Math.max(...boxes.map(box => box.maxY))),
+  };
 }
 
 function placePhysicalBus(topology: CircuitTopology, columns?: number, traversal: "breadth" | "depth" = "breadth"): CircuitPlacement {
@@ -2036,8 +3263,10 @@ function layoutCandidate(ast: CircuitAST, budget: RouteBudget, opts?: SchematicL
   if (!ast.components.length) return finalize([], [], [], ast.title ? 24 : 0);
   if (!Object.keys(ast.pinMap ?? {}).length) return null;
   const topology = classifyCircuit(ast);
+  enrichGenericIcPins(topology);
   const placement = ast.groups?.length || ast.buses?.length
-    ? placeFunctional(topology, columns, traversal) : placeConnected(topology, columns, traversal);
+    ? placeFunctional(topology, columns, traversal)
+    : (columns === undefined ? placeAutoBanded(topology, traversal) : null) ?? placeConnected(topology, columns, traversal);
   return routeCircuit(topology, placement, budget, opts, bestEffort);
 }
 
@@ -2108,7 +3337,10 @@ export function schematicNetlistLayout(ast: CircuitAST, opts?: SchematicLayoutOp
     if (!best?.degradation && !isBetterRouting(q, bestQuality)) return;
     best = next; bestQuality = q;
   };
-  if ((best.stats?.layers ?? 0) > 1) for (const traversal of ["breadth", "depth"] as const) {
+  if (best.stats?.banded && !ast.buses?.length) {
+    // Compare breadth vs depth banded layouts without discarding width-aware band rows for a fixed column strip.
+    consider(candidate(undefined, "depth"));
+  } else if ((best.stats?.layers ?? 0) > 1) for (const traversal of ["breadth", "depth"] as const) {
     const initial = traversal === "breadth" ? best : candidate(undefined, traversal);
     const depth = initial?.stats?.layers ?? 0;
     const standard = Math.max(4, Math.ceil(Math.sqrt(depth * 1.6)));

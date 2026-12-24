@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.1] — 2026-12-24
+
+### Added
+
+- **Circuit schematic conventions**: Automatic local power/ground flags for dense
+  or banded circuits, named net port stubs across functional bands, aspect-ratio
+  row wrapping and automatic functional banding for large ungrouped netlists,
+  section headers with full-width dividers, semantic IC pin display names
+  derived from signal/supply net names, and stacked parallel/feedback branch
+  placement.
+- **Explicit pin-overspecification diagnostics**: Passing more positional nets
+  than a circuit symbol defines now reports a `CIRCUIT_PIN_OVERSPECIFIED` error
+  instead of silently dropping extra connections.
+
+### Fixed
+
+- **Circuit netlist & symbol completeness**: Multi-pin `plc`, `motor`, and
+  `terminal_block` symbols now retain all declared terminals instead of silently
+  dropping extra pins.
+- **Circuit `group` blocks with wire references**: `group` statements that list
+  `type=wire` or `W*` wire IDs no longer trigger bogus unknown-component errors.
+- **Terminal & module pin labels**: Stripped `:role` metadata suffixes (such as
+  `:power`, `:bidirectional`, `:input`) from rendered pin labels on
+  `terminal_block`, `plc`, and `motor` symbols.
+- **Deterministic circuit routing**: Rounded translated geometry coordinates to
+  eliminate floating-point drift across reordered or renamed netlists.
+
 ## [1.2.0] — 2026-12-23
 
 ### Security

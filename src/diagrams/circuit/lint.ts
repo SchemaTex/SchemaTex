@@ -157,13 +157,13 @@ export function lintCircuitAst(ast: CircuitAST): SchematexDiagnostic[] {
     });
   }
 
-  // ── Over-specified explicit pin lists (recovered during parse) ────────────
+  // ── Over-specified pin lists / dropped nets (recovered during parse) ──────
   for (const o of ast.recovered?.overspecified ?? []) {
     out.push({
-      severity: "warning",
+      severity: "error",
       code: "CIRCUIT_PIN_OVERSPECIFIED",
-      message: `component ${o.id} (${o.type}) declares ${o.expected} pins but received ${o.got} nets; the extra net(s) ${o.extraNets.map((net) => `"${net}"`).join(", ")} could not be bound`,
-      hint: `Add names for all ${o.got} pins to ${o.id}'s \`pins=\`/\`pins_left=\`/\`pins_right=\` attributes, or remove the extra net connections.`,
+      message: `component ${o.id} (${o.type}) expects ${o.expected} pin(s) but received ${o.got} nets; the extra net(s) ${o.extraNets.map((net) => `"${net}"`).join(", ")} could not be bound`,
+      hint: `Add names for all ${o.got} pins to ${o.id}'s \`pins=\` attribute (e.g. \`pins="A:power,B:return,C:input"\`), or remove the extra net connections.`,
       fatal: false,
     });
   }
