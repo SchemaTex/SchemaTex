@@ -135,7 +135,7 @@ npm run build
 
 ### Step 8 — 接入網站
 
-1. **Gallery 圖塊** — 在 [`website/lib/gallery-data.ts`](https://github.com/SchemaTex/SchemaTex/blob/main/website/lib/gallery-data.ts) 中新增一筆條目。`dsl` 欄位必須能解析——用 `node scripts/validate-gallery.mjs` 校驗。
+1. **Gallery 圖塊** — 在 [`website/content/examples/`](https://github.com/SchemaTex/SchemaTex/tree/main/website/content/examples) 中新增一筆條目。`dsl` 欄位必須能解析——用 `node scripts/validate-gallery.mjs` 校驗。
 2. **靜態 SVG** — 在 [`scripts/generate-gallery-svgs.mjs`](https://github.com/SchemaTex/SchemaTex/blob/main/scripts/generate-gallery-svgs.mjs) 中新增一筆條目並執行它。產生的 SVG 會隨 repo 一起發佈，並從 README 引用。
 3. **文件頁面** — 建立 `website/content/docs/{type}.mdx`，內含一個 `<Playground initial={…}>`，並將標準文件的正文內嵌進去。
 4. **範例頁面（可選）** — 對於真實世界的案例研究，新增 `website/content/examples/{slug}.mdx`。

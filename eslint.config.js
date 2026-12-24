@@ -8,6 +8,26 @@ export default tseslint.config(
     ignores: ["dist/", "node_modules/", "*.config.*"],
   },
   {
+    files: ["tests/e2e/*.mjs"],
+    languageOptions: {
+      globals: {
+        AbortSignal: "readonly",
+        PointerEvent: "readonly",
+        SVGGraphicsElement: "readonly",
+        URL: "readonly",
+        WheelEvent: "readonly",
+        console: "readonly",
+        document: "readonly",
+        fetch: "readonly",
+        getComputedStyle: "readonly",
+        localStorage: "readonly",
+        process: "readonly",
+        setTimeout: "readonly",
+        window: "readonly",
+      },
+    },
+  },
+  {
     rules: {
       "@typescript-eslint/no-unused-vars": [
         "error",

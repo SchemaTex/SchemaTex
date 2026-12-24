@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { resolveBaseTheme } from "../../src/core/theme";
 import { parseDecisionTree } from "../../src/diagrams/decisiontree/parser";
 import { layoutDecisionTree } from "../../src/diagrams/decisiontree/layout";
 import { renderDecisionTree } from "../../src/diagrams/decisiontree/renderer";
@@ -39,4 +40,16 @@ it("keeps regression metric names instead of presenting MSE as Gini", () => {
   const svg = renderDecisionTree(parseDecisionTree('decisiontree:ml\nleaf "Prediction" samples=10 value=2.5 mse=0.3'));
   expect(svg).toContain('mse 0.30');
   expect(svg).not.toContain('gini');
+});
+
+it("uses theme-aware fills under dark theme so node labels stay legible", () => {
+  const dark = resolveBaseTheme("dark");
+  const svg = renderDecisionTree(
+    parseDecisionTree('decisiontree "Example"\n  question "Does it power on?"\n    yes: answer "Check display"\n    no: answer "Check charger"'),
+    { theme: "dark" },
+  );
+  // Dark theme text must never sit on hardcoded light pastel fills.
+  expect(svg).not.toMatch(/fill:\s*(?:#dbeafe|#fef3c7|#f1f5f9|#eef2ff|#ecfdf5)/i);
+  expect(svg).toContain(`fill: ${dark.fillMuted}`);
+  expect(svg).toContain(`fill: ${dark.text}`);
 });

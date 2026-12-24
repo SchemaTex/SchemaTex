@@ -137,13 +137,15 @@ Tech
     expect(svg).toContain("Content");
     expect(svg).toContain("Tech");
 
-    const ast = parse(dsl) as any;
-    expect(ast.majors[0].children.map((c: any) => c.label)).toEqual([
+    const ast = parse(dsl) as {
+      majors: Array<{ children: Array<{ label: string; children: unknown[] }> }>;
+    };
+    expect(ast.majors[0].children.map((c) => c.label)).toEqual([
       "heavy hero image",
       "too much above-the-fold text",
     ]);
     expect(ast.majors[0].children[0].children).toEqual([]);
-    expect(ast.majors[1].children.map((c: any) => c.label)).toEqual([
+    expect(ast.majors[1].children.map((c) => c.label)).toEqual([
       "JS bundle too large",
       "render-blocking CSS",
     ]);
@@ -191,8 +193,10 @@ describe("ChatDiagram 2026-05-15 — flowchart :::className inline", () => {
   A[Start]
   classDef danger fill:#f00
 `;
-    const ast = parse(dsl) as any;
-    expect(ast.nodes.find((n: any) => n.id === "A")?.classes).toBeUndefined();
+    const ast = parse(dsl) as {
+      nodes: Array<{ id: string; classes?: string[] }>;
+    };
+    expect(ast.nodes.find((n) => n.id === "A")?.classes).toBeUndefined();
   });
 });
 

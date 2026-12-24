@@ -1,12 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { parse, render, renderResult, setLabel, setPosition, type SceneItem } from "../../src";
 
-function sceneFor(source: string): SceneItem[] {
-  const result = renderResult(source, { scene: true });
-  expect(result.ok).toBe(true);
-  return result.ok ? result.scene ?? [] : [];
-}
-
 function item(scene: SceneItem[], key: string): SceneItem {
   const found = scene.find((entry) => entry.key === key);
   expect(found, `missing scene item ${key}`).toBeDefined();

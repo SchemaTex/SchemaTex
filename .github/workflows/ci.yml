@@ -28,6 +28,8 @@ jobs:
       - run: npm run lint
 
       - run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
 
       # The scoped stdio package is installed separately from the root package.
       # Keep its published npx entrypoint buildable before a release is cut.

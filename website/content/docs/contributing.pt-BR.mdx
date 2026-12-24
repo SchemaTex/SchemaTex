@@ -135,7 +135,7 @@ Os quatro devem passar. Se `dts` falhar em variáveis locais não usadas, corrij
 
 ### Passo 8 — Conecte ao site
 
-1. **Tile na galeria** — adicione uma entrada em [`website/lib/gallery-data.ts`](https://github.com/SchemaTex/SchemaTex/blob/main/website/lib/gallery-data.ts). O campo `dsl` deve fazer parse — valide com `node scripts/validate-gallery.mjs`.
+1. **Tile na galeria** — adicione uma entrada em [`website/content/examples/`](https://github.com/SchemaTex/SchemaTex/tree/main/website/content/examples). O campo `dsl` deve fazer parse — valide com `node scripts/validate-gallery.mjs`.
 2. **SVG estático** — adicione uma entrada em [`scripts/generate-gallery-svgs.mjs`](https://github.com/SchemaTex/SchemaTex/blob/main/scripts/generate-gallery-svgs.mjs) e execute-o. O SVG gerado vai junto ao repo e é referenciado no README.
 3. **Página de docs** — crie `website/content/docs/{type}.mdx` com um `<Playground initial={…}>` e o corpo do doc do padrão inserido.
 4. **Página de exemplo (opcional)** — para um estudo de caso do mundo real, adicione `website/content/examples/{slug}.mdx`.
