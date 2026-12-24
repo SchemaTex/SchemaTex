@@ -133,6 +133,8 @@ rung 2 "Reset on stop or fault":
 
 ```
 TON(timer_tag, PT=5000)
+TON(timer_tag, PT=T#5s)
+TON(timer_tag, RunCmd, T#5s)
 ```
 
 タイマータグは経過時間を格納します。タイマーの `Q` ビット（完了出力）はダウンストリームのコンタクトでタグ名によってアクセスされます。
@@ -254,12 +256,12 @@ rung 1 "Start from either local or remote":
 |---|---|---|
 | `rung 1`（コロンなし） | 正しくパース | 末尾のコロンはオプション |
 | `ONF(TAG)` | `LadderParseError: unknown element type "ONF"` | 立ち下がりエッジのコンタクトは `OSF`（`ONF` ではない） |
-| `branch:` のない `parallel:` | 空の並列ブロック——ラングにエレメントなし | `parallel:` 内に少なくとも1つの `branch:` を追加する |
+| `branch:` のない `parallel:` | 正しく解析される：各行がそれぞれ1つのブランチになる | ブランチに複数のエレメントを入れる場合は `branch:` を使用 |
 | `parallel:` より前の `branch:` | `LadderParseError: branch: without parallel:` | 常に最初に `parallel:` を開く |
 | `OTE()`——タグなし | `LadderParseError: element missing tag` | タグは必須：`OTE(MY_TAG)` |
 | `var StartBtn: bool`（変数宣言） | `LadderParseError: invalid element syntax` | 変数宣言なし——タグは直接使用 |
 | 空のラング（`rung N:` の後にエレメントなし） | `LadderParseError: Rung N: empty rung` | 各ラングに少なくとも1つのエレメントを追加する |
-| `TON(T1, T#5s)` | `LadderParseError: invalid element syntax`（T#は有効な数字でない） | ミリ秒整数を使用：`TON(T1, PT=5000)` |
+| `TON(T1, T#5s)` | 正しく解析される | `TON(T1, PT=T#5s)`、またはミリ秒の `TON(T1, PT=5000)` と同じ |
 
 ---
 
@@ -294,6 +296,8 @@ fb-type       = "TON" | "TOFF" | "TP"
 arg           = quoted-string             // 位置引数（アドレス）
               | key "=" quoted-string     // キーワード（例：name="…"）
               | key "=" number            // キーワード（例：PT=5000）
+              | key "=" duration          // PT=T#5s, PT=500ms
+              | operand                   // TON(T1, RunCmd, T#5s)
 
 parallel-block = INDENT≥2 "parallel:" NEWLINE
                    ( INDENT branch-block )+

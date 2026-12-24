@@ -21,7 +21,7 @@ export function buildRenderDslContent(result: RenderDslResult): McpContent {
   if (!result.ok) {
     return {
       isError: true,
-      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+      content: [{ type: "text", text: JSON.stringify(result) }],
     };
   }
 

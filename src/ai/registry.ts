@@ -79,6 +79,7 @@ export const DIAGRAM_REGISTRY: readonly DiagramMeta[] = [
     standard: "McGoldrick, Gerson & Petry (2020)",
     standardAlso: ["GenoPro emotional taxonomy"],
     syntaxKey: "genogram",
+    aliases: ["family tree", "family diagram", "家系图"],
   },
   {
     type: "ecomap",
@@ -160,6 +161,7 @@ export const DIAGRAM_REGISTRY: readonly DiagramMeta[] = [
     cluster: "electrical-industrial",
     standard: "Ogata / standard controls textbook convention",
     syntaxKey: "block",
+    aliases: ["control loop diagram", "signal-flow block diagram", "控制框图"],
   },
   {
     type: "ladder",
@@ -170,6 +172,7 @@ export const DIAGRAM_REGISTRY: readonly DiagramMeta[] = [
     cluster: "electrical-industrial",
     standard: "IEC 61131-3 Ladder Diagram",
     syntaxKey: "ladder",
+    aliases: ["ladder diagram", "PLC program", "梯形图"],
   },
   {
     type: "fbd",
@@ -202,6 +205,7 @@ export const DIAGRAM_REGISTRY: readonly DiagramMeta[] = [
     cluster: "electrical-industrial",
     standard: "IEEE Std 315 + ANSI device numbering",
     syntaxKey: "sld",
+    aliases: ["one-line diagram", "电气单线图"],
   },
   {
     type: "pid",
@@ -212,6 +216,7 @@ export const DIAGRAM_REGISTRY: readonly DiagramMeta[] = [
     cluster: "electrical-industrial",
     standard: "ANSI/ISA-5.1-2009 + ISO 10628-1:2014",
     syntaxKey: "pid",
+    aliases: ["piping and instrumentation diagram", "管道仪表流程图"],
   },
   {
     type: "breadboard",

@@ -133,6 +133,8 @@ Los bloques de función realizan operaciones de temporizador, contador, matemát
 
 ```
 TON(timer_tag, PT=5000)
+TON(timer_tag, PT=T#5s)
+TON(timer_tag, RunCmd, T#5s)
 ```
 
 La etiqueta del temporizador almacena el tiempo transcurrido. El bit `Q` del temporizador (salida de listo) se accede por nombre de etiqueta en los contactos posteriores.
@@ -254,12 +256,12 @@ rung 1 "Start from either local or remote":
 |---|---|---|
 | `rung 1` (sin dos puntos) | Analizado correctamente | Los dos puntos al final son opcionales |
 | `ONF(TAG)` | `LadderParseError: unknown element type "ONF"` | El contacto de flanco descendente es `OSF`, no `ONF` |
-| `parallel:` sin `branch:` | Bloque paralelo vacío — el peldaño no tiene elemento | Agrega al menos un `branch:` dentro del `parallel:` |
+| `parallel:` sin `branch:` | Se analiza correctamente: cada línea es una rama propia | Usa `branch:` cuando una rama contenga más de un elemento |
 | `branch:` antes de `parallel:` | `LadderParseError: branch: without parallel:` | Siempre abre `parallel:` primero |
 | `OTE()` — sin etiqueta | `LadderParseError: element missing tag` | La etiqueta es requerida: `OTE(MY_TAG)` |
 | `var StartBtn: bool` (declaración de variable) | `LadderParseError: invalid element syntax` | Sin declaraciones de variables — las etiquetas se usan directamente |
 | Peldaño vacío (sin elementos después de `rung N:`) | `LadderParseError: Rung N: empty rung` | Agrega al menos un elemento a cada peldaño |
-| `TON(T1, T#5s)` | `LadderParseError: invalid element syntax` (T# no es un número válido) | Usa entero en milisegundos: `TON(T1, PT=5000)` |
+| `TON(T1, T#5s)` | Se analiza correctamente | Equivale a `TON(T1, PT=T#5s)` o, en milisegundos, `TON(T1, PT=5000)` |
 
 ---
 
@@ -294,6 +296,8 @@ fb-type       = "TON" | "TOFF" | "TP"
 arg           = quoted-string             // posicional (dirección)
               | key "=" quoted-string     // palabra clave (ej. name="…")
               | key "=" number            // palabra clave (ej. PT=5000)
+              | key "=" duration          // PT=T#5s, PT=500ms
+              | operand                   // TON(T1, RunCmd, T#5s)
 
 parallel-block = INDENT≥2 "parallel:" NEWLINE
                    ( INDENT branch-block )+

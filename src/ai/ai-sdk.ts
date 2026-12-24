@@ -11,6 +11,7 @@ import {
   renderDsl as renderDslImpl,
   validateDsl as validateDslImpl,
   type DiagramEdit,
+  type ListDiagramsOptions,
 } from "./tools";
 
 function inputSchema<T>(definition: { inputSchema: Record<string, unknown> }) {
@@ -20,24 +21,30 @@ function inputSchema<T>(definition: { inputSchema: Record<string, unknown> }) {
 export const schematexTools = {
   listDiagrams: tool({
     description: definitions.listDiagrams.description,
-    inputSchema: inputSchema<Record<string, never>>(definitions.listDiagrams),
-    execute: async () => listDiagramsImpl(),
+    inputSchema: inputSchema<ListDiagramsOptions>(definitions.listDiagrams),
+    execute: async ({ query, cluster, detail = "compact" }) =>
+      listDiagramsImpl({ query, cluster, detail }),
   }),
   getSyntax: tool({
     description: definitions.getSyntax.description,
-    inputSchema: inputSchema<{ type: string; detail?: "canonical" | "reference" }>(definitions.getSyntax),
-    execute: async ({ type, detail }) => getSyntaxImpl(type, { detail }),
+    inputSchema: inputSchema<{
+      type: string;
+      detail?: "canonical" | "reference";
+      examples?: number;
+    }>(definitions.getSyntax),
+    execute: async ({ type, detail, examples }) => getSyntaxImpl(type, { detail, examples }),
   }),
   getExamples: tool({
     description: definitions.getExamples.description,
     inputSchema: inputSchema<{
       type: string;
+      query?: string;
       limit?: number;
       preferFeatured?: boolean;
       maxComplexity?: number;
     }>(definitions.getExamples),
-    execute: async ({ type, limit, preferFeatured, maxComplexity }) =>
-      getExamplesImpl(type, { limit, preferFeatured, maxComplexity }),
+    execute: async ({ type, query, limit, preferFeatured, maxComplexity }) =>
+      getExamplesImpl(type, { query, limit, preferFeatured, maxComplexity, detail: "compact" }),
   }),
   validateDsl: tool({
     description: definitions.validateDsl.description,

@@ -18,6 +18,7 @@ import {
   listDiagrams,
   renderDsl,
   validateDsl,
+  type DiagramCluster,
   type DiagramEdit,
   type RenderDslResult,
   type SchematexToolName,
@@ -53,7 +54,7 @@ async function renderDslToMcp(args: Record<string, unknown>): Promise<McpToolRes
   if (!result.ok) {
     return {
       isError: true,
-      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+      content: [{ type: "text", text: JSON.stringify(result) }],
     };
   }
 
@@ -124,7 +125,7 @@ function trackMcpEvent(toolName: string, req: NextRequest, diagramType?: string)
 }
 
 function jsonContent(value: unknown): McpToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
+  return { content: [{ type: "text", text: JSON.stringify(value) }] };
 }
 
 async function executeTool(
@@ -133,16 +134,23 @@ async function executeTool(
 ): Promise<McpToolResult> {
   switch (name) {
     case "listDiagrams":
-      return jsonContent(listDiagrams());
+      return jsonContent(listDiagrams({
+        query: args.query as string | undefined,
+        cluster: args.cluster as DiagramCluster | undefined,
+        detail: (args.detail as "compact" | "full" | undefined) ?? "compact",
+      }));
     case "getSyntax":
       return jsonContent(getSyntax(String(args.type), {
         detail: args.detail as "canonical" | "reference" | undefined,
+        examples: args.examples as number | undefined,
       }));
     case "getExamples":
       return jsonContent(getExamples(String(args.type), {
+        query: args.query as string | undefined,
         limit: args.limit as number | undefined,
         preferFeatured: args.preferFeatured as boolean | undefined,
         maxComplexity: args.maxComplexity as number | undefined,
+        detail: "compact",
       }));
     case "validateDsl":
       return jsonContent(validateDsl(args.type as string | undefined, String(args.dsl)));

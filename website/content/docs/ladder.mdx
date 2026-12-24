@@ -137,6 +137,8 @@ Timer and counter blocks have a ruled header separating the instruction name fro
 
 ```
 TON(timer_tag, PT=5000)
+TON(timer_tag, PT=T#5s)
+TON(timer_tag, RunCmd, T#5s)
 ```
 
 The timer tag stores elapsed time. The timer's `Q` bit (done output) is accessed by tag name in downstream contacts.
@@ -258,12 +260,12 @@ rung 1 "Start from either local or remote":
 |---|---|---|
 | `rung 1` (no colon) | Parsed correctly | The trailing colon is optional |
 | `ONF(TAG)` | `LadderParseError: unknown element type "ONF"` | Falling-edge contact is `OSF`, not `ONF` |
-| `parallel:` without `branch:` | Empty parallel block — rung has no element | Add at least one `branch:` inside the `parallel:` |
+| `parallel:` without `branch:` | Parsed correctly: each line is its own branch | Use `branch:` when a branch holds more than one element |
 | `branch:` before `parallel:` | `LadderParseError: branch: without parallel:` | Always open `parallel:` first |
 | `OTE()` — no tag | `LadderParseError: element missing tag` | Tag is required: `OTE(MY_TAG)` |
 | `var StartBtn: bool` (variable declaration) | `LadderParseError: invalid element syntax` | No variable declarations — tags are used directly |
 | Empty rung (no elements after `rung N:`) | `LadderParseError: Rung N: empty rung` | Add at least one element to each rung |
-| `TON(T1, T#5s)` | `LadderParseError: invalid element syntax` (T# not a valid number) | Use milliseconds integer: `TON(T1, PT=5000)` |
+| `TON(T1, T#5s)` | Parsed correctly | Same as `TON(T1, PT=T#5s)` or, in milliseconds, `TON(T1, PT=5000)` |
 
 ---
 
@@ -298,6 +300,8 @@ fb-type       = "TON" | "TOFF" | "TP"
 arg           = quoted-string             // positional (address)
               | key "=" quoted-string     // keyword (e.g. name="…")
               | key "=" number            // keyword (e.g. PT=5000)
+              | key "=" duration          // PT=T#5s, PT=500ms
+              | operand                   // TON(T1, RunCmd, T#5s)
 
 parallel-block = INDENT≥2 "parallel:" NEWLINE
                    ( INDENT branch-block )+

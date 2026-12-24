@@ -2,13 +2,17 @@
  * Example library — runtime lookup over the bundled MDX examples.
  */
 import { EXAMPLES, type GeneratedExample } from "./_generated";
+import { matchesTerm, searchTerms } from "./search";
 
 const EXAMPLES_BY_SLUG = new Map(EXAMPLES.map((example) => [example.slug, example]));
 
 export type Example = GeneratedExample;
 
+/** What a model learns from: the DSL and what it depicts, without gallery metadata. */
+export type CompactExample = Pick<Example, "slug" | "title" | "description" | "dsl">;
+
 export interface GetExamplesOptions {
-  /** Maximum number of examples to return. Default 5. */
+  /** Maximum number of examples to return. Default 2. */
   limit?: number;
   /** Prefer examples marked `featured: true` when set. */
   preferFeatured?: boolean;
@@ -16,6 +20,10 @@ export interface GetExamplesOptions {
   maxComplexity?: number;
   /** Rank examples that match these intent/scenario tags ahead of generic featured examples. */
   intentTags?: readonly string[];
+  /** Free-text scenario, e.g. `"solar backup"`; the closest examples come first. */
+  query?: string;
+  /** `full` (default) keeps gallery metadata and notes. */
+  detail?: "compact" | "full";
 }
 
 /**
@@ -44,31 +52,25 @@ export function getExamplesForType(
   if (typeof maxComplexity === "number") {
     filtered = filtered.filter((e) => e.complexity <= maxComplexity);
   }
-  // Featured first when requested, then by complexity ascending.
-  const sorted = [...filtered].sort((a, b) => {
-    const intentTags = (opts.intentTags ?? []).map((tag) => tag.toLowerCase());
-    if (intentTags.length > 0) {
-      const score = (example: Example): number => {
-        const haystack = [
-          example.slug,
-          example.title,
-          example.description,
-          ...example.tags,
-        ].join(" ").toLowerCase();
-        return intentTags.reduce(
-          (total, tag) => total + (haystack.includes(tag) ? 1 : 0),
-          0
-        );
-      };
-      const scoreDelta = score(b) - score(a);
-      if (scoreDelta !== 0) return scoreDelta;
-    }
-    if (opts.preferFeatured) {
-      if (a.featured !== b.featured) return a.featured ? -1 : 1;
-    }
-    return a.complexity - b.complexity;
-  });
-  const limit = opts.limit ?? 5;
+  const intentTags = (opts.intentTags ?? []).map((tag) => tag.toLowerCase());
+  const terms = searchTerms(opts.query ?? "");
+  const relevance = (example: Example): number => {
+    const text = [example.slug, example.title, example.description, ...example.tags]
+      .join(" ")
+      .toLowerCase();
+    return (
+      intentTags.filter((tag) => text.includes(tag)).length +
+      terms.filter((term) => matchesTerm(text, term)).length
+    );
+  };
+  // Closest to the request, then featured when asked for, then simplest.
+  const sorted = [...filtered].sort(
+    (a, b) =>
+      relevance(b) - relevance(a) ||
+      (opts.preferFeatured ? Number(b.featured) - Number(a.featured) : 0) ||
+      a.complexity - b.complexity
+  );
+  const limit = opts.limit ?? 2;
   return sorted.slice(0, limit);
 }
 
