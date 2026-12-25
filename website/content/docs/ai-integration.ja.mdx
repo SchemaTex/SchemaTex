@@ -21,15 +21,15 @@ Schematex には、ダイアグラムを**探索**、**生成**、**検証**、*
 
 すべてのパスは同じ 8 つのツールを同一のセマンティクスで公開します。
 
-### `listDiagrams()`
+### `listDiagrams({ query?, cluster?, detail? })`
 52 種類すべてのダイアグラムタイプと Interactive 能力を返します。最初に呼び出してタイプを選択してください。
 
-### `getSyntax({ type, detail? })`
+### `getSyntax({ type, detail?, examples? })`
 1 つのダイアグラムの正規構文を返します。タイプを選んだ後に呼び出してください。
 
 デフォルトの `detail: "canonical"` レスポンスは、LLM が初回生成で使えるよう設計されています：正規ヘッダー、推奨モード、コアフォーム、避けるべきこと／修正ガイド、共通の生成ルールが含まれます。高度な機能やインポートされたアダプターが必要な場合のみ `detail: "reference"` を使用してください。こちらは `## 1.` から文法セクションまでのトリムされた公開ドキュメントスライスを返します。
 
-### `getExamples({ type, limit?, preferFeatured?, maxComplexity? })`
+### `getExamples({ type, query?, limit?, preferFeatured?, maxComplexity? })`
 シナリオノート付きのキュレートされた実世界の DSL サンプルを返します。生成前の few-shot コンテキストとして使用してください。
 
 ### `validateDsl({ type?, dsl })`
@@ -78,9 +78,10 @@ const result = streamText({
   model: 'anthropic/claude-opus-4-7',
   tools: schematexTools,
   maxSteps: 5,
-  system: `You write Schematex DSL. First call listDiagrams to pick a type.
-Then call getSyntax and getExamples for that type. Write the DSL, then
-call validateDsl and self-correct on errors before returning to the user.`,
+  system: `You write Schematex DSL. If you don't know the type, call
+listDiagrams({ query }) to find the closest match. Then call
+getSyntax({ type, examples: 1 }) for the syntax card and a worked example.
+Write the DSL, then call validateDsl and self-correct on blocking errors.`,
   prompt: userMessage,
 });
 ```
@@ -168,9 +169,9 @@ npx @schematex/mcp
 信頼性を最大に高めるのは、エージェントが自分の出力を検証して自己修正することです。
 
 ```
-1. listDiagrams()                          → 正しいタイプを選ぶ
-2. getSyntax({ type })                     → 正規の生成構文を取得
-3. getExamples({ type, maxComplexity: 2 }) → few-shot コンテキストを取得
+1. listDiagrams({ query })                 → 正しいタイプを選ぶ
+2. getSyntax({ type, examples: 1 })        → 正規の生成構文を取得
+3. getExamples({ type, query })            → few-shot コンテキストを取得
 4. DSL を書く
 5. validateDsl({ type, dsl })
    ├─ ok:    DSL をユーザーに返す
@@ -184,13 +185,13 @@ npx @schematex/mcp
 You generate Schematex DSL for diagrams. Always follow this procedure:
 
 1. If you don't already know which diagram type matches the user's request,
-   call listDiagrams and pick the best match.
-2. Call getSyntax for the chosen type. Stay on the canonical path unless an
-   advanced feature requires getSyntax({ type, detail: "reference" }).
-3. Call getExamples (maxComplexity: 2) for few-shot context.
+   call listDiagrams({ query }) with domain keywords and pick the best match.
+2. Call getSyntax({ type, examples: 1 }) for the chosen type. Stay on the
+   canonical path unless an advanced feature requires detail: "reference".
+3. Call getExamples({ type, query }) only if you need another scenario example.
 4. Write the DSL.
-5. Call validateDsl. If ok:false, read the error's line, column, and message,
-   fix the DSL, and call validateDsl again. Repeat up to 3 times.
+5. Call validateDsl. If ok:false, read the error's line, column, message, and
+   hint, fix the DSL, and call validateDsl again. Repeat up to 3 times.
 6. Return the validated DSL to the user, inside a ```schematex code block.
 ```
 

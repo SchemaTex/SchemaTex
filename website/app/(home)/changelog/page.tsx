@@ -26,14 +26,20 @@ const versions = parseChangelog();
 const entryMap = getDiagramEntryMap();
 
 function renderInline(text: string) {
-  const parts = text.replace(/\*\*/g, '').split(/(`[^`]+`)/g);
-  return parts.map((p, i) =>
-    p.startsWith('`') && p.endsWith('`') ? (
-      <code key={i} className="rounded bg-fd-muted px-1 py-0.5 font-mono text-[11px]">{p.slice(1, -1)}</code>
-    ) : (
-      <span key={i}>{p}</span>
-    ),
-  );
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((p, i) => {
+    if (p.startsWith('`') && p.endsWith('`')) {
+      return (
+        <code key={i} className="rounded bg-fd-muted px-1 py-0.5 font-mono text-[11px]">{p.slice(1, -1)}</code>
+      );
+    }
+    if (p.startsWith('**') && p.endsWith('**')) {
+      return (
+        <strong key={i} className="font-medium" style={{ color: 'var(--text)' }}>{p.slice(2, -2)}</strong>
+      );
+    }
+    return <span key={i}>{p}</span>;
+  });
 }
 
 // Unique diagrams touched across all entries of a version, preserving order.
@@ -179,9 +185,11 @@ function EntryBlock({ entry }: { entry: ChangelogEntry }) {
         >
           {entry.kind}
         </span>
-        <span className="text-[14px] font-medium" style={{ color: 'var(--text)' }}>
-          {renderInline(entry.title)}
-        </span>
+        {entry.title ? (
+          <span className="text-[14px] font-medium" style={{ color: 'var(--text)' }}>
+            {renderInline(entry.title)}
+          </span>
+        ) : null}
         {entry.diagrams.map((t) => {
           const meta = entryMap.get(t);
           return (
@@ -202,13 +210,15 @@ function EntryBlock({ entry }: { entry: ChangelogEntry }) {
         <ul className="flex flex-col gap-1 pl-1 text-[12.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
           {entry.body
             .filter((l) => /^\s*[-*]/.test(l))
-            .slice(0, 4)
-            .map((l, i) => (
-              <li key={i} className="flex gap-2">
-                <span style={{ color: 'var(--accent)', opacity: 0.5 }}>·</span>
-                <span>{renderInline(l.replace(/^\s*[-*]\s*/, ''))}</span>
-              </li>
-            ))}
+            .map((l, i) => {
+              const nested = /^\s{2,}[-*]/.test(l);
+              return (
+                <li key={i} className={nested ? 'flex gap-2 pl-4' : 'flex gap-2'}>
+                  <span style={{ color: 'var(--accent)', opacity: nested ? 0.35 : 0.5 }}>{nested ? '◦' : '·'}</span>
+                  <span>{renderInline(l.replace(/^\s*[-*]\s*/, ''))}</span>
+                </li>
+              );
+            })}
         </ul>
       ) : null}
     </div>

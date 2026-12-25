@@ -41,7 +41,7 @@ const KEYWORD_TO_TYPE: Array<[RegExp, DiagramType]> = [
   [/\bstate diagram\b|\bstatechart\b/i, 'state'],
   [/\bdecision tree\b/i, 'decisiontree'],
   [/\bfunction block\b|\bfbd\b/i, 'fbd'],
-  [/(?<!function )block diagram\b/i, 'blockdiagram'],
+  [/(?<!function )block diagrams?\b/i, 'blockdiagram'],
   [/\bsequential function\b|\bsfc\b/i, 'sfc'],
   [/\borg ?chart\b/i, 'orgchart'],
   [/\bladder\b/i, 'ladder'],
@@ -54,7 +54,7 @@ const KEYWORD_TO_TYPE: Array<[RegExp, DiagramType]> = [
   [/\bflowchart\b/i, 'flowchart'],
   [/\bcircuit\b/i, 'circuit'],
   [/\btiming\b|\bwaveform\b/i, 'timing'],
-  [/\blogic gate\b/i, 'logic'],
+  [/\blogic gates?\b/i, 'logic'],
   [/\bbreadboard\b/i, 'breadboard'],
   [/\bentity[- ]relationship\b|\berd\b/i, 'erd'],
   [/\bentity structure\b/i, 'entity'],
@@ -70,18 +70,36 @@ const KEYWORD_TO_TYPE: Array<[RegExp, DiagramType]> = [
   [/\btimeline\b/i, 'timeline'],
 ];
 
-function detectDiagrams(title: string): DiagramType[] {
+function detectDiagrams(text: string): DiagramType[] {
   const found = new Set<DiagramType>();
   // 1. backtick code tokens that resolve to a type (most reliable)
-  for (const m of title.matchAll(/`([^`]+)`/g)) {
+  for (const m of text.matchAll(/`([^`]+)`/g)) {
     const t = resolveDiagramType(m[1]);
     if (t) found.add(t);
   }
   // 2. keyword fallback
   for (const [re, t] of KEYWORD_TO_TYPE) {
-    if (re.test(title)) found.add(t);
+    if (re.test(text)) found.add(t);
   }
   return [...found];
+}
+
+/** Extract the subject phrase of a bullet so incidental mentions later in a sentence don't create false positives. */
+function bulletSubjects(lines: string[]): string {
+  const parts: string[] = [];
+  for (const line of lines) {
+    if (!/^[-*]\s+/.test(line)) continue;
+    const text = line.replace(/^[-*]\s+/, '');
+    const bold = text.match(/^\*\*([^*]+)\*\*/);
+    if (bold) {
+      parts.push(bold[1]);
+      // Include explicit backtick diagram ids on the same bullet (e.g. `sld`, `pid`, `ladder`).
+      for (const m of text.matchAll(/`([^`]+)`/g)) parts.push(`\`${m[1]}\``);
+    } else {
+      parts.push(text.split(/[.:(]/)[0] ?? text);
+    }
+  }
+  return parts.join('\n');
 }
 
 let cache: ChangelogVersion[] | null = null;
@@ -99,7 +117,9 @@ export function parseChangelog(): ChangelogVersion[] {
 
   const pushEntry = () => {
     if (version && entry) {
-      entry.diagrams = detectDiagrams(entry.title);
+      entry.diagrams = entry.title
+        ? detectDiagrams(entry.title)
+        : detectDiagrams(bulletSubjects(entry.body));
       version.entries.push(entry);
     }
     entry = null;
@@ -125,8 +145,16 @@ export function parseChangelog(): ChangelogVersion[] {
       entry = { kind: eMatch[1], title: eMatch[2].trim(), body: [], diagrams: [] };
       continue;
     }
-    if (entry && raw.trim()) {
-      entry.body.push(raw);
+    if (!entry) continue;
+    if (!raw.trim()) continue;
+
+    // Join wrapped continuation lines onto the active bullet so /changelog never truncates mid-sentence.
+    const isBullet = /^\s*[-*]\s+/.test(raw);
+    const isContinuation = /^\s+\S/.test(raw) && !isBullet;
+    if (isContinuation && entry.body.length > 0) {
+      entry.body[entry.body.length - 1] += ` ${raw.trim()}`;
+    } else {
+      entry.body.push(raw.replace(/\s+$/, ''));
     }
   }
   pushEntry();

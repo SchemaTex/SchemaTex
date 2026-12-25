@@ -957,9 +957,12 @@ import { svgToPngBlob, downloadBlob, printSvgAsPdf } from 'schematex/export';
 const blob = await svgToPngBlob(svg, { scale: 2 });           // transparent PNG
 const opaque = await svgToPngBlob(svg, { background: 'white' }); // opt-in fill
 downloadBlob(blob, 'diagram.png');
+// AI tools & MCP (compact discovery, syntax+examples, validation, safe edits)
+import { listDiagrams, getSyntax, validateDsl, buildPromptContext } from 'schematex/ai';
+import { schematexTools } from 'schematex/ai/sdk'; // Vercel AI SDK tools
 ```
 
-See the [API reference →](https://schematex.js.org/docs/api).
+See the [API reference →](https://schematex.js.org/docs/api) and [AI & MCP integration guide →](https://schematex.js.org/docs/ai-integration).
 
 ### Backgrounds & dark mode
 
@@ -981,7 +984,8 @@ PNG export (`svgToPngBlob`) defaults to a transparent background. Pass
 
 ## Ecosystem
 
-- **React** — `schematex/react` — `<SchematexDiagram dsl="..." />` component
+- **AI & MCP** — `schematex/ai`, `schematex/ai/sdk`, and hosted Streamable HTTP MCP at `https://schematex.js.org/mcp`
+- **React** — `schematex/react` — `<SchematexDiagram dsl="..." />` & `<InteractiveSchematexDiagram />`
 - **Browser** — `schematex/browser` — `renderToElement()` / `renderToContainer()`
 - **Export** — `schematex/export` — PNG (@2×) + print-to-PDF via browser Canvas
 - **Obsidian** — code-block renderer plugin *(coming soon)*

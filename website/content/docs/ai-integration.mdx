@@ -28,16 +28,16 @@ Schematex ships a tool layer built for LLMs — eight tools that let an AI agent
 
 Every path exposes the same eight tools with identical semantics.
 
-### `listDiagrams()`
-Returns all 52 diagram types with tagline, "use when" hint, cluster, authoritative standard, and interactive capability summary. Call first to pick a type.
+### `listDiagrams({ query?, cluster?, detail? })`
+Find the right diagram type without dumping all 52 entries into context. Pass `query` (e.g. `"electrical"`, `"family tree"`, `"plc"`) to get up to 8 ranked matches, or filter by `cluster`. MCP and AI SDK tools default to `detail: "compact"` (`type`, `name`, short tagline, `cluster`, `standard` — cutting a bare index call by ~84% in tokens); pass `detail: "full"` if you need `useWhen` guidance, aliases, and interactive capability summaries. Plain JS `listDiagrams()` keeps returning full objects for backward compatibility.
 
-### `getSyntax({ type, detail? })`
+### `getSyntax({ type, detail?, examples? })`
 Canonical syntax for one diagram. Call after picking a type.
 
-The default `detail: "canonical"` response is designed for first-shot LLM generation: canonical header, preferred mode, core forms, avoid/repair guidance, and shared generation rules. Use `detail: "reference"` only when the request needs an advanced feature or an imported adapter; that returns the trimmed public docs slice from `## 1.` through the grammar section.
+The default `detail: "canonical"` response is designed for first-shot LLM generation: canonical header, preferred mode, core forms, avoid/repair guidance, and shared generation rules. Pass `examples: 1` (up to `3`) to inline worked DSL examples in the same tool call instead of making a second round-trip. Use `detail: "reference"` only when the request needs an advanced feature or an imported adapter; that returns the trimmed public docs slice from `## 1.` through the grammar section.
 
-### `getExamples({ type, limit?, preferFeatured?, maxComplexity? })`
-Curated real-world DSL examples with scenario notes. Use as few-shot context before generation.
+### `getExamples({ type, query?, limit?, preferFeatured?, maxComplexity? })`
+Curated real-world DSL examples (defaults to `limit: 2`). Pass `query` (e.g. `"solar battery"`, `"timer"`) to rank the closest scenario first. Agent tools omit gallery metadata automatically so context stays lean.
 
 ### `validateDsl({ type?, dsl })`
 Parse-only check. Returns `{ ok: true }` or `{ ok: false, errors: [{line, column, message, source, hint}] }`. Pass the selected canonical `type` once you know it, and **always call before returning DSL to the user** — agents that self-correct with this loop are dramatically more reliable.
@@ -93,9 +93,10 @@ const result = streamText({
   model: 'anthropic/claude-opus-4-7',
   tools: schematexTools,
   maxSteps: 5,
-  system: `You write Schematex DSL. First call listDiagrams to pick a type.
-Then call getSyntax and getExamples for that type. Write the DSL, then
-call validateDsl and self-correct on errors before returning to the user.`,
+  system: `You write Schematex DSL. If you don't know the type, call
+listDiagrams({ query }) to find the closest match. Then call
+getSyntax({ type, examples: 1 }) for the syntax card and a worked example.
+Write the DSL, then call validateDsl and self-correct on blocking errors.`,
   prompt: userMessage,
 });
 ```
@@ -192,13 +193,13 @@ npx @schematex/mcp
 The single biggest reliability win is making the agent validate its own output and self-correct.
 
 ```
-1. listDiagrams()                          → pick the right type
-2. getSyntax({ type })                     → get canonical generation syntax
-3. getExamples({ type, maxComplexity: 2 }) → get few-shot context
+1. listDiagrams({ query })                 → find the right type (compact, max 8 matches)
+2. getSyntax({ type, examples: 1 })        → canonical syntax + 1 worked example in one call
+3. (optional) getExamples({ type, query }) → fetch up to 2 closer examples if needed
 4. write DSL
 5. validateDsl({ type, dsl })
    ├─ ok:    return DSL to user
-   └─ error: read line/column/message, fix, goto 5
+   └─ error: read line/column/message/hint, fix, goto 5
 6. (optional) renderDsl({ type, dsl })     → return SVG (skip if app renders natively)
 7. (for edits) inspectDiagram({ type, dsl })
    → applyDiagramEdits({ dsl, revision, edits })
@@ -210,13 +211,13 @@ A simple system prompt that implements this loop:
 You generate Schematex DSL for diagrams. Always follow this procedure:
 
 1. If you don't already know which diagram type matches the user's request,
-   call listDiagrams and pick the best match.
-2. Call getSyntax for the chosen type. Stay on the canonical path unless an
-   advanced feature requires getSyntax({ type, detail: "reference" }).
-3. Call getExamples (maxComplexity: 2) for few-shot context.
+   call listDiagrams({ query }) with domain keywords and pick the best match.
+2. Call getSyntax({ type, examples: 1 }) for the chosen type. Stay on the
+   canonical path unless an advanced feature requires detail: "reference".
+3. Call getExamples({ type, query }) only if you need another scenario example.
 4. Write the DSL.
-5. Call validateDsl. If ok:false, read the error's line, column, and message,
-   fix the DSL, and call validateDsl again. Repeat up to 3 times.
+5. Call validateDsl. If ok:false, read the error's line, column, message, and
+   hint, fix the DSL, and call validateDsl again. Repeat up to 3 times.
 6. Return the validated DSL to the user, inside a ```schematex code block.
 ```
 

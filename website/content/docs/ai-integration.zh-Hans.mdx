@@ -25,16 +25,16 @@ Schematex 内置了专为 LLM 设计的工具层——八个工具让 AI 代理�
 
 每种路径暴露的八个工具语义完全一致。
 
-### `listDiagrams()`
-返回全部 52 种图表类型，包含简介、使用场景提示、所属 cluster、权威标准和 Interactive 能力摘要。首先调用此工具来选择类型。
+### `listDiagrams({ query?, cluster?, detail? })`
+高效定位图表类型，无需把全部 52 项完整塞进上下文。传入 `query`（例如 `"electrical"`、`"family tree"`、`"plc"`）可返回最多 8 条按相关度排序的匹配项，也可按 `cluster` 过滤。MCP 与 AI SDK 工具默认使用 `detail: "compact"`（仅返回 `type`、`name`、精简简介、`cluster`、`standard`，全量索引 token 降低约 84%）；需要 `useWhen`、别名与交互能力摘要时再传 `detail: "full"`。直接调用纯 JS 函数 `listDiagrams()` 仍保持返回完整对象以兼容旧代码。
 
-### `getSyntax({ type, detail? })`
+### `getSyntax({ type, detail?, examples? })`
 返回某种图表的标准语法。确定类型后调用。
 
-默认的 `detail: "canonical"` 响应专为 LLM 首次生成而设计：包含规范头部、首选模式、核心形式、避坑/修复指导以及通用生成规则。仅当请求用到高级特性或需要导入适配器时，才使用 `detail: "reference"`——该选项返回从 `## 1.` 到语法章节的精简公开文档片段。
+默认的 `detail: "canonical"` 响应专为 LLM 首次生成而设计：包含规范头部、首选模式、核心形式、避坑/修复指导以及通用生成规则。传入 `examples: 1`（最多 `3`）可在同一次工具调用中附带完整示例，减少一轮往返。仅当请求用到高级特性或需要导入适配器时，才使用 `detail: "reference"`——该选项返回从 `## 1.` 到语法章节的精简公开文档片段。
 
-### `getExamples({ type, limit?, preferFeatured?, maxComplexity? })`
-真实世界的精选 DSL 示例及场景说明。在生成前用作 few-shot 上下文。
+### `getExamples({ type, query?, limit?, preferFeatured?, maxComplexity? })`
+真实世界的精选 DSL 示例（默认 `limit: 2`）。传入 `query`（例如 `"solar battery"`、`"timer"`）会把最接近场景的示例排在最前。代理工具会自动省略画廊元数据以节省上下文。
 
 ### `validateDsl({ type?, dsl })`
 仅做解析校验。返回 `{ ok: true }` 或 `{ ok: false, errors: [{line, column, message, source, hint}] }`。一旦确定类型就传入规范的 `type`，并且**在向用户返回 DSL 前始终调用此工具**——使用自校正循环的代理可靠性会大幅提升。
@@ -87,9 +87,10 @@ const result = streamText({
   model: 'anthropic/claude-opus-4-7',
   tools: schematexTools,
   maxSteps: 5,
-  system: `You write Schematex DSL. First call listDiagrams to pick a type.
-Then call getSyntax and getExamples for that type. Write the DSL, then
-call validateDsl and self-correct on errors before returning to the user.`,
+  system: `You write Schematex DSL. If you don't know the type, call
+listDiagrams({ query }) to find the closest match. Then call
+getSyntax({ type, examples: 1 }) for the syntax card and a worked example.
+Write the DSL, then call validateDsl and self-correct on blocking errors.`,
   prompt: userMessage,
 });
 ```
@@ -186,13 +187,13 @@ npx @schematex/mcp
 最大的可靠性提升来自让代理校验自身输出并自我修正。
 
 ```
-1. listDiagrams()                          → 选择正确的类型
-2. getSyntax({ type })                     → 获取规范生成语法
-3. getExamples({ type, maxComplexity: 2 }) → 获取 few-shot 上下文
+1. listDiagrams({ query })                 → 检索最匹配的类型（紧凑输出，最多 8 条）
+2. getSyntax({ type, examples: 1 })        → 一次调用获取规范语法 + 1 个完整示例
+3. (可选) getExamples({ type, query })     → 仅在需要更多场景示例时再拉取（默认 2 条）
 4. 编写 DSL
 5. validateDsl({ type, dsl })
    ├─ ok:    将 DSL 返回给用户
-   └─ error: 读取行/列/消息，修复，回到第 5 步
+   └─ error: 读取行/列/消息/修复提示，修正后回到第 5 步
 6. (可选) renderDsl({ type, dsl })         → 返回 SVG（如果应用自行渲染则跳过）
 ```
 
@@ -202,13 +203,13 @@ npx @schematex/mcp
 You generate Schematex DSL for diagrams. Always follow this procedure:
 
 1. If you don't already know which diagram type matches the user's request,
-   call listDiagrams and pick the best match.
-2. Call getSyntax for the chosen type. Stay on the canonical path unless an
-   advanced feature requires getSyntax({ type, detail: "reference" }).
-3. Call getExamples (maxComplexity: 2) for few-shot context.
+   call listDiagrams({ query }) with domain keywords and pick the best match.
+2. Call getSyntax({ type, examples: 1 }) for the chosen type. Stay on the
+   canonical path unless an advanced feature requires detail: "reference".
+3. Call getExamples({ type, query }) only if you need another scenario example.
 4. Write the DSL.
-5. Call validateDsl. If ok:false, read the error's line, column, and message,
-   fix the DSL, and call validateDsl again. Repeat up to 3 times.
+5. Call validateDsl. If ok:false, read the error's line, column, message, and
+   hint, fix the DSL, and call validateDsl again. Repeat up to 3 times.
 6. Return the validated DSL to the user, inside a ```schematex code block.
 ```
 
