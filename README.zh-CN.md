@@ -758,9 +758,12 @@ import { svgToPngBlob, downloadBlob, printSvgAsPdf } from 'schematex/export';
 const blob = await svgToPngBlob(svg, { scale: 2 });           // 透明 PNG
 const opaque = await svgToPngBlob(svg, { background: 'white' }); // 选择性填充背景
 downloadBlob(blob, 'diagram.png');
+// AI 工具与 MCP（紧凑搜索、语法+示例一轮获取、解析校验与安全编辑）
+import { listDiagrams, getSyntax, validateDsl, buildPromptContext } from 'schematex/ai';
+import { schematexTools } from 'schematex/ai/sdk'; // Vercel AI SDK 工具
 ```
 
-参见 [API 参考 →](https://schematex.js.org/docs/api)。
+参见 [API 参考 →](https://schematex.js.org/docs/api) 与 [AI / MCP 集成指南 →](https://schematex.js.org/docs/ai-integration)。
 
 ### 背景与暗色模式
 
@@ -778,7 +781,8 @@ PNG 导出（`svgToPngBlob`）默认透明背景。传 `background: 'white'`（�
 
 ## 生态
 
-- **React** —— `schematex/react` —— `<SchematexDiagram dsl="..." />` 组件
+- **AI 与 MCP** —— `schematex/ai`、`schematex/ai/sdk`，以及托管 Streamable HTTP MCP 端点 `https://schematex.js.org/mcp`
+- **React** —— `schematex/react` —— `<SchematexDiagram dsl="..." />` 与 `<InteractiveSchematexDiagram />`
 - **浏览器** —— `schematex/browser` —— `renderToElement()` / `renderToContainer()`
 - **导出** —— `schematex/export` —— PNG（@2×）+ 经浏览器 Canvas 打印 PDF
 - **Obsidian** —— 代码块渲染插件 *(即将推出)*

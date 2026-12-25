@@ -37,10 +37,10 @@ Example Claude Desktop config (`~/Library/Application Support/Claude/claude_desk
 
 | Tool | What it does |
 |---|---|
-| `listDiagrams` | List every diagram type with tagline / use-when / standard |
-| `getSyntax` | Canonical generation syntax by default; request `detail: reference` for the fuller grammar/tutorial |
-| `getExamples` | Curated real-world DSL examples with scenario notes |
-| `validateDsl` | Parse-only check; returns structured errors with line numbers |
+| `listDiagrams` | Search diagram types by `query` / `cluster` (ranked, max 8 matches) or browse the compact index (`detail: "compact"` by default; pass `detail: "full"` for use-when notes) |
+| `getSyntax` | Canonical generation syntax by default; pass `examples: 1` to include a worked example in the same call, or `detail: "reference"` for the fuller manual |
+| `getExamples` | Curated real-world DSL examples (defaults to 2, ranked by optional `query`, compact output without gallery metadata) |
+| `validateDsl` | Parse-only check; returns structured errors with line numbers and deduplicated repair hints |
 | `renderDsl` | Render DSL → SVG; failed renders return errors plus a visible diagnostic SVG |
 | `getDiagramCapabilities` | Return safe text / position editing modes for one diagram type |
 | `inspectDiagram` | Return a revision and stable editable targets without exposing source offsets |
@@ -48,7 +48,7 @@ Example Claude Desktop config (`~/Library/Application Support/Claude/claude_desk
 
 ## Recommended agent prompt
 
-> You write and edit Schematex DSL. If the diagram type is unknown, choose it with `listDiagrams`; otherwise start with `getSyntax(type)`. Use `getExamples(type)` only when the canonical pattern is not enough. Before returning DSL, call `validateDsl` and repair every error. For edits, call `inspectDiagram`, use only returned targets and operations, then pass its exact revision to `applyDiagramEdits`.
+> You write and edit Schematex DSL. If the diagram type is unknown, find it with `listDiagrams({ query })`; otherwise start with `getSyntax({ type, examples: 1 })`. Call `getExamples({ type, query })` only when you need more scenario-specific examples. Before returning DSL, call `validateDsl` and repair every blocking error. For edits, call `inspectDiagram`, use only returned targets and operations, then pass its exact revision to `applyDiagramEdits`.
 
 ## License
 

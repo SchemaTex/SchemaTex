@@ -21,15 +21,15 @@ O Schematex inclui oito ferramentas para LLMs que permitem **descobrir**, **gera
 
 Todos os caminhos expõem as mesmas oito ferramentas com semântica idêntica.
 
-### `listDiagrams()`
+### `listDiagrams({ query?, cluster?, detail? })`
 Retorna todos os 52 tipos de diagrama e suas capacidades interativas. Chame primeiro para escolher um tipo.
 
-### `getSyntax({ type, detail? })`
+### `getSyntax({ type, detail?, examples? })`
 Sintaxe canônica para um diagrama. Chame após escolher um tipo.
 
 A resposta padrão `detail: "canonical"` é projetada para geração LLM de primeiro disparo: header canônico, modo preferido, formas core, orientações de avoid/repair, e regras gerais de geração. Use `detail: "reference"` apenas quando a solicitação precisar de um recurso avançado ou um adaptador importado; isso retorna o slice de docs públicos aparado de `## 1.` até a seção de gramática.
 
-### `getExamples({ type, limit?, preferFeatured?, maxComplexity? })`
+### `getExamples({ type, query?, limit?, preferFeatured?, maxComplexity? })`
 Exemplos DSL curados do mundo real com notas de cenário. Use como contexto few-shot antes da geração.
 
 ### `validateDsl({ type?, dsl })`
@@ -81,9 +81,10 @@ const result = streamText({
   model: 'anthropic/claude-opus-4-7',
   tools: schematexTools,
   maxSteps: 5,
-  system: `You write Schematex DSL. First call listDiagrams to pick a type.
-Then call getSyntax and getExamples for that type. Write the DSL, then
-call validateDsl and self-correct on errors before returning to the user.`,
+  system: `You write Schematex DSL. If you don't know the type, call
+listDiagrams({ query }) to find the closest match. Then call
+getSyntax({ type, examples: 1 }) for the syntax card and a worked example.
+Write the DSL, then call validateDsl and self-correct on blocking errors.`,
   prompt: userMessage,
 });
 ```
@@ -171,9 +172,9 @@ npx @schematex/mcp
 O maior ganho único de confiabilidade é fazer o agente validar sua própria saída e se autocorrigir.
 
 ```
-1. listDiagrams()                          → escolher o tipo certo
-2. getSyntax({ type })                     → obter sintaxe canônica de geração
-3. getExamples({ type, maxComplexity: 2 }) → obter contexto few-shot
+1. listDiagrams({ query })                 → escolher o tipo certo
+2. getSyntax({ type, examples: 1 })        → obter sintaxe canônica de geração
+3. getExamples({ type, query })            → obter contexto few-shot
 4. escrever DSL
 5. validateDsl({ type, dsl })
    ├─ ok:    retornar DSL ao usuário
@@ -187,13 +188,13 @@ Um system prompt simples que implementa esse loop:
 You generate Schematex DSL for diagrams. Always follow this procedure:
 
 1. If you don't already know which diagram type matches the user's request,
-   call listDiagrams and pick the best match.
-2. Call getSyntax for the chosen type. Stay on the canonical path unless an
-   advanced feature requires getSyntax({ type, detail: "reference" }).
-3. Call getExamples (maxComplexity: 2) for few-shot context.
+   call listDiagrams({ query }) with domain keywords and pick the best match.
+2. Call getSyntax({ type, examples: 1 }) for the chosen type. Stay on the
+   canonical path unless an advanced feature requires detail: "reference".
+3. Call getExamples({ type, query }) only if you need another scenario example.
 4. Write the DSL.
-5. Call validateDsl. If ok:false, read the error's line, column, and message,
-   fix the DSL, and call validateDsl again. Repeat up to 3 times.
+5. Call validateDsl. If ok:false, read the error's line, column, message, and
+   hint, fix the DSL, and call validateDsl again. Repeat up to 3 times.
 6. Return the validated DSL to the user, inside a ```schematex code block.
 ```
 
